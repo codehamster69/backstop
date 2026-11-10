@@ -1,0 +1,67 @@
+// The only door between the UI and the world. Method names and types mirror
+// BackstopClient (docs/SPEC.md section 6) plus getPerpPositions (section 7), so
+// WP09 swaps MockData for a real implementation by changing getData() only.
+//
+// Differences from BackstopClient, all additive:
+//  - fetchCovers takes the owner as a base58 string-or-PublicKey (UI holds strings).
+//  - VaultView.state is "open" | "live"; epochHistory is optional.
+//  - getSpotPrices and getUsdcBalance are UI helpers the SDK does not define yet.
+
+import type { PublicKey } from "@solana/web3.js";
+import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
+import { DATA_MODE } from "./config";
+import { MockData } from "./mock";
+
+export interface VaultView {
+  state: "open" | "live";
+  epoch: number;
+  tvlUsd: number;
+  sharePrice: number; // USDC per share
+  userShares: number;
+  totalShares: number;
+  activeAllocations: number;
+  /** Realised return of past epochs, newest last. Optional: the UI hides it when absent. */
+  epochHistory?: { epoch: number; returnPct: number }[];
+}
+
+export interface CoverHolding {
+  market: TouchMarketView;
+  tokens: number;
+  valueUsd: number;
+}
+
+export type SpotPrices = Record<Asset, number>;
+
+export interface DataLayer {
+  // reads
+  fetchTouchMarkets(filter?: { activeOnly?: boolean }): Promise<TouchMarketView[]>;
+  fetchVault(): Promise<VaultView>;
+  fetchCovers(owner: PublicKey | string): Promise<CoverHolding[]>;
+  getPerpPositions(wallet: string): Promise<PerpPosition[]>;
+  // trader
+  quoteCover(market: TouchMarketView, tokens: number): Promise<CoverQuote>;
+  buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string>;
+  sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string>;
+  claim(market: TouchMarketView): Promise<string>;
+  // underwriter
+  vaultDeposit(usdc: number): Promise<string>;
+  vaultWithdraw(shares: number): Promise<string>;
+  // UI helpers
+  getSpotPrices(): Promise<SpotPrices>;
+  getUsdcBalance(owner: PublicKey | string): Promise<number>;
+}
+
+export class NotConnectedError extends Error {
+  constructor() {
+    super("Connect a wallet to continue.");
+    this.name = "NotConnectedError";
+  }
+}
+
+/** `owner` is the connected wallet's base58 address, or null when none is connected. */
+export function getData(owner: string | null): DataLayer {
+  if (DATA_MODE === "live") {
+    throw new Error("Live data is wired in WP09. Set NEXT_PUBLIC_DATA=mock.");
+  }
+  return new MockData(owner);
+}
