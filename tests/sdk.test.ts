@@ -21,6 +21,7 @@ import {
 } from "./harness/backstop";
 import { ComputeBudgetProgram } from "@solana/web3.js";
 import { SvmConnection } from "./harness/connection";
+import { initVaultIx, fetchVault as fetchVaultRaw, fetchAllocation, shareSupply } from "./harness/vault";
 
 const WEEK = 7 * 86_400;
 const END_TS = Number(START_TS) + WEEK;
@@ -174,5 +175,73 @@ describe("BackstopClient: full cover lifecycle", () => {
     const [market] = await trader.fetchTouchMarkets();
     await expect(trader.quoteCover(market!, 1_000_000)).rejects.toThrow(/liquidity/);
     await expect(trader.quoteCover(market!, 0)).rejects.toThrow(RangeError);
+  });
+});
+
+
+describe("BackstopClient: vault epoch", () => {
+  it("deposit, start, allocate, trade, resolve NO, settle, end, sweep, withdraw", async () => {
+    const { env, keeper, trader, traderKp, traderUsdc, conn } = setup();
+    send(env.svm, [initVaultIx({ admin: env.admin.publicKey, usdc: env.usdc })], env.admin);
+    const mk = (kp: Keypair) => new BackstopClient(conn.asConnection(), new KeypairWallet(kp), { cluster: "devnet", now: () => Number(env.svm.getClock().unixTimestamp) });
+    const under = (usdc: bigint) => {
+      const kp = fundedKeypair(env.svm);
+      mintTo(env.svm, env.admin, env.usdc, createAta(env.svm, kp, env.usdc, kp.publicKey), usdc);
+      return { kp, usdc: ata(env.usdc, kp.publicKey), client: mk(kp) };
+    };
+    const a = under(100n * USDC);
+    const b = under(50n * USDC);
+
+    let v = await a.client.fetchVault();
+    expect(v).toMatchObject({ state: "open", epoch: 0, tvlUsd: 0, sharePrice: 1, userShares: 0 });
+    await a.client.vaultDeposit(100); // 99 shares + 1 locked
+    await b.client.vaultDeposit(50);
+    v = await a.client.fetchVault();
+    expect(v).toMatchObject({ state: "open", epoch: 0, tvlUsd: 150, sharePrice: 1, userShares: 99 });
+    expect((await b.client.fetchVault()).userShares).toBe(50);
+
+    await keeper.startEpoch();
+    expect((await a.client.fetchVault()).state).toBe("live");
+    await expect(a.client.vaultDeposit(1)).rejects.toThrow(/VaultNotOpen/);
+
+    const { touchMarket, pmMarket } = await keeper.createTouchMarket({ asset: "SOL", direction: "down", barrier: 142.5, endTs: END_TS, initialPriceBps: 3416 });
+    await keeper.allocate(pmMarket, 100);
+    expect(fetchAllocation(env.svm, pmMarket)).toMatchObject({ amount: 100n * USDC, settled: false });
+    expect(fetchVaultRaw(env.svm).activeAllocations).toBe(1);
+    // idle 50 + 100 deployed at cost
+    expect(await a.client.fetchVault()).toMatchObject({ state: "live", tvlUsd: 150, sharePrice: 1 });
+
+    // a trader buys cover from the vault-funded pool
+    const [market] = await trader.fetchTouchMarkets();
+    expect(market!.liquidityUsd).toBeGreaterThan(50);
+    const quote = await trader.quoteCover(market!, 20);
+    await trader.buyCover(quote, 100);
+
+    const anyone = fundedKeypair(env.svm);
+    await expect(mk(anyone).settle(pmMarket)).rejects.toThrow(/PmMarketNotResolved/);
+    await expect(mk(anyone).endEpoch()).rejects.toThrow(/AllocationsOutstanding/);
+    setTime(env.svm, BigInt(END_TS) + 601n);
+    await mk(anyone).resolve(touchMarket);
+    await mk(anyone).settle(pmMarket);
+    expect(fetchAllocation(env.svm, pmMarket)!.settled).toBe(true);
+    await mk(anyone).endEpoch();
+    await mk(anyone).sweepFees();
+
+    // NO outcome: underwriters gain the premium and the creator fees
+    v = await a.client.fetchVault();
+    expect(v.state).toBe("open");
+    expect(v.epoch).toBe(1);
+    expect(v.tvlUsd).toBeGreaterThan(150);
+    expect(v.sharePrice).toBeGreaterThan(1);
+    expect(v.sharePrice).toBeCloseTo(v.tvlUsd / (Number(shareSupply(env.svm)) / 1e6), 9);
+
+    const before = tokenBalance(env.svm, a.usdc);
+    await a.client.vaultWithdraw(99);
+    const out = Number(tokenBalance(env.svm, a.usdc) - before) / 1e6;
+    expect(out).toBeCloseTo(99 * v.sharePrice, 3);
+    expect(out).toBeGreaterThan(99);
+    expect((await a.client.fetchVault()).userShares).toBe(0);
+    void traderKp;
+    void traderUsdc;
   });
 });
