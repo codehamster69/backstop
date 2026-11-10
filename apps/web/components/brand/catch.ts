@@ -86,6 +86,13 @@ export const easeOutCubic = (k: number): number => 1 - Math.pow(1 - Math.min(1, 
 /** Damped cosine used by the cover line (and the sting's bar): 1 at dt=0, decaying. */
 export const ringDip = (dt: number, amp: number): number => amp * Math.exp(-dt / 240) * Math.cos(dt / 34);
 
+/** Peak dip of the cover line at the touch, in viewBox units (the 3D bar uses the same). */
+export const DIP = 13;
+/** Half width of the cover line's dip around the touch, in viewBox units. */
+export const DIP_HALF_WIDTH = 90;
+/** Duration of the ring pulse after the touch, ms. */
+export const RING_MS = 640;
+
 export function catchFrame(t: number): CatchFrame {
   const { T_TOUCH, T_END, T_HOLD, liqIndex, coverY } = CATCH;
   const pathLength = LENGTH;
@@ -97,14 +104,14 @@ export function catchFrame(t: number): CatchFrame {
       : touchLen + (pathLength - touchLen) * Math.min(1, (t - T_TOUCH) / (T_END - T_TOUCH));
   const dt = t - T_TOUCH;
   const touched = dt >= 0;
-  const d = touched ? ringDip(dt, 13) : 0;
+  const d = touched ? ringDip(dt, DIP) : 0;
   const tx = TOUCH.x;
-  const rp = touched ? Math.min(1, dt / 640) : 0;
+  const rp = touched ? Math.min(1, dt / RING_MS) : 0;
   const fade = t > T_HOLD ? 1 - (t - T_HOLD) / 400 : Math.min(1, Math.max(0, t) / 300);
   return {
     dashOffset: pathLength - len,
     head: pointAt(len),
-    coverPath: `M0 ${coverY} L${tx - 90} ${coverY} Q${tx} ${coverY + 2 * d} ${tx + 90} ${coverY} L600 ${coverY}`,
+    coverPath: `M0 ${coverY} L${tx - DIP_HALF_WIDTH} ${coverY} Q${tx} ${coverY + 2 * d} ${tx + DIP_HALF_WIDTH} ${coverY} L600 ${coverY}`,
     coverWidth: touched ? 2.5 + 1.5 * Math.exp(-dt / 500) : 2.5,
     ringR: 4 + 40 * rp,
     ringOpacity: touched ? 0.8 * (1 - rp) : 0,

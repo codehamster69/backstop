@@ -15,6 +15,8 @@ Regenerate: `pnpm --filter web build`, then `NEXT_PUBLIC_DATA=mock pnpm --filter
 | `how-it-works` | How it works scroll story and risks |
 | `sting` | Logo sting end frame (`/brand/sting`, for the video) |
 
+PX02 (Underwater hero): `protect`, `protect-390`, `protect-connected` and `protect-connected-390` now show the GL hero at t = 6000; `hero-touch` / `hero-touch-390` are the touch (t = 3650); `px02-svg-vs-gl-1440` / `-390` put the SVG Catch (left) beside the GL scene (right) at t ≈ 3900. Regenerate with `node apps/web/scripts/hero-capture.mjs apps/web/screenshots` (it uses `?gl=force&hero_t=…` so a software GPU renders the scene).
+
 Kept from DS02: `ds02-catch-t*.png` (frames of the Catch), `ds02-catch-vs-reference.png`, `ds02-sting-sequence.png`.
 
 The social card is `app/opengraph-image.png` (source `scripts/og.html`, render with `node apps/web/scripts/og.mjs`).
