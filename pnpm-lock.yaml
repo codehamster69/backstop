@@ -23,6 +23,10 @@ importers:
   packages/core: {}
 
   packages/positions:
+    dependencies:
+      '@backstop/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       tsx:
         specifier: ^4.19.2
