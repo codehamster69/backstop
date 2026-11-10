@@ -24,7 +24,7 @@ const START_DELAY = 900;
 const TWEEN_MS = 600;
 const UI_FONT = '"Geist Variable", Geist, sans-serif';
 const ARIA =
-  "A price line falls, touches the cover line just above the liquidation price, and the cover pays out.";
+  "A price line falls, touches the cover line just above the point of liquidation, and the cover pays out.";
 
 type Refs = {
   svg: SVGSVGElement | null;

@@ -77,4 +77,11 @@ pub enum BackstopError {
     InvalidPmAccount,
     #[msg("pm-AMM market is not resolved")]
     PmMarketNotResolved,
+    // ---- WP11 security review ----
+    #[msg("Signer is not the program's upgrade authority")]
+    NotUpgradeAuthority,
+    #[msg("Market has reached end_ts")]
+    MarketExpired,
+    #[msg("pm-AMM market is resolved; use settle")]
+    MarketResolvedUseSettle,
 }
