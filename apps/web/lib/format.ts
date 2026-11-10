@@ -60,8 +60,8 @@ export function marketStatus(
 export const STATUS_LABEL: Record<MarketStatus, string> = {
   active: "Active",
   touched: "Touched",
-  "resolved-yes": "Resolved YES",
-  "resolved-no": "Resolved NO",
+  "resolved-yes": "Paid",
+  "resolved-no": "Lapsed",
   awaiting: "Awaiting resolution",
 };
 

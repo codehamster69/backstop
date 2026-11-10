@@ -8,30 +8,19 @@ import { STATUS_LABEL, type MarketStatus } from "@/lib/format";
 import type { TxState } from "@/lib/hooks";
 import { useApp } from "./Providers";
 
-export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  );
+export function Spinner({ className = "" }: { className?: string }) {
+  return <span className={`line-loader ${className}`} aria-hidden />;
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-raised ${className}`} />;
+  return <div className={`skel ${className}`} aria-hidden />;
 }
-
-const ASSET_STYLE: Record<Asset, string> = {
-  SOL: "from-[#9945ff] to-[#14f195]",
-  BTC: "from-[#f7931a] to-[#ffc46b]",
-  ETH: "from-[#627eea] to-[#a3b6ff]",
-};
 
 export function AssetIcon({ asset, size = 28 }: { asset: Asset; size?: number }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[10px] font-bold text-black/80 ${ASSET_STYLE[asset]}`}
-      style={{ width: size, height: size }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-seam2 bg-deep font-semibold text-bone"
+      style={{ width: size, height: size, fontSize: 11 }}
       aria-hidden
     >
       {asset}
@@ -40,27 +29,25 @@ export function AssetIcon({ asset, size = 28 }: { asset: Asset; size?: number })
 }
 
 const STATUS_STYLE: Record<MarketStatus, string> = {
-  active: "border-sky/40 bg-sky/10 text-sky",
-  touched: "border-amber/40 bg-amber/10 text-amber",
-  "resolved-yes": "border-mint/40 bg-mint/10 text-mint",
-  "resolved-no": "border-line bg-raised text-dim",
-  awaiting: "border-amber/40 bg-amber/10 text-amber",
+  active: "",
+  touched: "tag-brass",
+  "resolved-yes": "tag-brass",
+  "resolved-no": "tag-quiet",
+  awaiting: "tag-quiet",
 };
 
 export function StatusChip({ status }: { status: MarketStatus }) {
+  const dot = status === "active" || status === "touched";
   return (
     <span className={`chip ${STATUS_STYLE[status]}`} data-testid="status-chip">
+      {dot && <i />}
       {STATUS_LABEL[status]}
     </span>
   );
 }
 
 export function DirectionChip({ direction }: { direction: "down" | "up" }) {
-  return (
-    <span className={`chip ${direction === "down" ? "border-coral/40 text-coral" : "border-mint/40 text-mint"}`}>
-      {direction === "down" ? "▼ Down" : "▲ Up"}
-    </span>
-  );
+  return <span className="chip">{direction === "down" ? "Down" : "Up"}</span>;
 }
 
 export function Stat({
@@ -76,37 +63,35 @@ export function Stat({
   tone?: "mint" | "coral" | "amber";
   testId?: string;
 }) {
-  const color = tone === "mint" ? "text-mint" : tone === "coral" ? "text-coral" : tone === "amber" ? "text-amber" : "text-ink";
+  const color = tone === "mint" ? "text-brass" : tone === "coral" ? "text-flare" : tone === "amber" ? "text-brasshi" : "text-bone";
   return (
-    <div className="card-pad !p-4">
-      <div className="label">{label}</div>
-      <div className={`num mt-1.5 text-xl font-semibold ${color}`} data-testid={testId}>
+    <div className="border-l border-seam pl-5 first:border-l-0 first:pl-0">
+      <div className="t-label">{label}</div>
+      <div className={`t-figure mt-1.5 ${color}`} data-testid={testId}>
         {value}
       </div>
-      {sub && <div className="mt-1 text-xs text-dim">{sub}</div>}
+      {sub && <div className="mt-1 text-[13px] text-mist">{sub}</div>}
     </div>
   );
 }
 
 export function KV({ k, v, testId, hint }: { k: string; v: ReactNode; testId?: string; hint?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
-      <span className="text-dim" title={hint}>
-        {k}
-      </span>
-      <span className="num text-right text-ink" data-testid={testId}>
+    <div className="kv first:border-t">
+      <span title={hint}>{k}</span>
+      <b className="num text-right" data-testid={testId}>
         {v}
-      </span>
+      </b>
     </div>
   );
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" data-testid="error-note" className="rounded-lg border border-coral/40 bg-coral/10 px-3 py-2 text-sm text-coral">
+    <div role="alert" data-testid="error-note" className="rounded-ctl border px-3 py-2 text-sm text-flare" style={{ borderColor: "rgba(255, 92, 74, 0.45)" }}>
       {message}
       {onRetry && (
-        <button className="ml-3 underline" onClick={onRetry}>
+        <button className="ml-3 underline underline-offset-[3px]" onClick={onRetry}>
           Retry
         </button>
       )}
@@ -117,7 +102,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 /** Pending / success (with explorer link) / error for one action. */
 export function TxStatus({
   state,
-  pendingLabel = "Waiting for confirmation…",
+  pendingLabel = "Waiting for confirmation",
   successLabel = "Transaction confirmed",
   after,
   onDismiss,
@@ -131,7 +116,7 @@ export function TxStatus({
   if (state.status === "idle") return null;
   if (state.status === "pending") {
     return (
-      <div role="status" data-testid="tx-pending" className="flex items-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-dim">
+      <div role="status" data-testid="tx-pending" className="flex items-center gap-3 text-sm text-mist">
         <Spinner /> {pendingLabel}
       </div>
     );
@@ -141,7 +126,7 @@ export function TxStatus({
       <div data-testid="tx-error">
         <ErrorNote message={state.message} />
         {onDismiss && (
-          <button className="mt-1 text-xs text-dim underline" onClick={onDismiss}>
+          <button className="mt-1 text-[13px] text-mist underline underline-offset-[3px]" onClick={onDismiss}>
             Dismiss
           </button>
         )}
@@ -149,9 +134,14 @@ export function TxStatus({
     );
   }
   return (
-    <div role="status" data-testid="tx-success" className="rounded-lg border border-mint/40 bg-mint/10 px-3 py-2 text-sm text-mint">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-semibold">✓ {successLabel}</span>
+    <div
+      role="status"
+      data-testid="tx-success"
+      className="rounded-paper bg-paper text-paperink [&_a]:underline [&_a]:underline-offset-[3px]"
+      style={{ padding: "12px 14px", animation: "receipt 320ms var(--ease-out) both" }}
+    >
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <span className="font-semibold">{successLabel}</span>
         <ExplorerLink signature={state.signature} />
         {after}
       </div>
@@ -166,20 +156,24 @@ export function ExplorerLink({ signature }: { signature: string }) {
       href={explorerTxUrl(signature)}
       target="_blank"
       rel="noreferrer"
-      className="underline decoration-mint/50 underline-offset-2 hover:decoration-mint"
+      className="underline underline-offset-[3px]"
       data-testid="explorer-link"
       title={account.isDemo ? "Demo transaction: signature is simulated" : signature}
     >
-      View on Explorer ↗
+      View on Explorer
     </a>
   );
+}
+
+export function Stamp({ children }: { children: ReactNode }) {
+  return <span className="stamp">{children}</span>;
 }
 
 export function SlippageControl() {
   const { slippageBps, setSlippageBps } = useApp();
   const presets = [50, 100, 200];
   return (
-    <div className="flex items-center gap-2 text-xs text-dim" data-testid="slippage-control">
+    <div className="flex items-center gap-4 text-[13px] text-mist" data-testid="slippage-control">
       <span>Max slippage</span>
       {presets.map((p) => (
         <button
@@ -187,7 +181,7 @@ export function SlippageControl() {
           type="button"
           onClick={() => setSlippageBps(p)}
           aria-pressed={slippageBps === p}
-          className={`rounded-md border px-2 py-0.5 font-mono ${slippageBps === p ? "border-mint/60 bg-mint/10 text-mint" : "border-line hover:border-faint"}`}
+          className={`num border-b-2 py-0.5 transition-colors ${slippageBps === p ? "border-brass text-bone" : "border-transparent text-mist hover:text-bone"}`}
         >
           {(p / 100).toFixed(1)}%
         </button>
@@ -199,8 +193,8 @@ export function SlippageControl() {
 export function ConnectPrompt({ message }: { message: string }) {
   const { account } = useApp();
   return (
-    <div className="card-pad flex flex-col items-center gap-3 py-12 text-center" data-testid="connect-prompt">
-      <p className="max-w-sm text-sm text-dim">{message}</p>
+    <div className="card-pad flex flex-col items-start gap-4" data-testid="connect-prompt">
+      <p className="max-w-[62ch] text-mist">{message}</p>
       <button className="btn-primary" onClick={account.connect}>
         {account.address ? "Connected" : "Connect wallet"}
       </button>
@@ -210,10 +204,10 @@ export function ConnectPrompt({ message }: { message: string }) {
 
 export function PageTitle({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-10 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {sub && <p className="mt-1 max-w-2xl text-sm text-dim">{sub}</p>}
+        <h1 className="t-title">{title}</h1>
+        {sub && <p className="mt-2 max-w-[62ch] text-mist">{sub}</p>}
       </div>
       {right}
     </div>
@@ -222,8 +216,11 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: ReactNod
 
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-sm text-dim hover:text-ink">
-      ← {children}
+    <Link href={href} className="inline-flex items-center gap-1.5 text-sm text-mist hover:text-bone">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
+        <path d="M7.5 2 3.5 6l4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {children}
     </Link>
   );
 }
