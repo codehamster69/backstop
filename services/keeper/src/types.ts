@@ -1,0 +1,108 @@
+import type { PublicKey } from "@solana/web3.js";
+import type { Asset, Direction, TouchMarketView } from "@backstop/core";
+
+export type { Asset, Direction, TouchMarketView };
+
+export type LiquiditySourceKind = "wallet" | "vault";
+
+export interface KeeperConfig {
+  assets: Asset[];
+  pctSteps: number[];
+  expirySchedule: "daily" | "weekly";
+  liquidityPerMarketUsdc: number;
+  liquiditySource: LiquiditySourceKind;
+  dryRun: boolean;
+  /** Smallest time-to-expiry (seconds) a new ladder may have. */
+  minLeadSecs: number;
+  /** Do not top up markets that expire sooner than this. */
+  minFundLeadSecs: number;
+}
+
+/**
+ * The slice of `BackstopClient` the keeper uses. `BackstopClient` satisfies it (through
+ * `adapter.ts`), and tests pass a mock.
+ */
+export interface KeeperClient {
+  fetchConfig(): Promise<{ graceSecs: number }>;
+  fetchTouchMarkets(): Promise<TouchMarketView[]>;
+  fetchTouchMarket(touchMarket: PublicKey): Promise<{ touched: boolean; resolved: boolean }>;
+  createTouchMarket(p: {
+    asset: Asset;
+    direction: Direction;
+    barrier: number;
+    endTs: number;
+    initialPriceBps: number;
+  }): Promise<{ touchMarket: PublicKey; pmMarket: PublicKey }>;
+  resolve(touchMarket: PublicKey): Promise<string>;
+  sweepFees(): Promise<string>;
+  /** USDC sitting in the MarketAuthority's ATA (creator fees waiting to be swept). */
+  feeBalanceUsd(): Promise<number>;
+  /** USDC in the keeper wallet. */
+  walletUsdcBalance(): Promise<number>;
+  /** Wallet path: deposit USDC from the keeper wallet into the pm-AMM market. */
+  depositLiquidity(pmMarket: PublicKey, usdc: number): Promise<string>;
+  // vault module (SPEC section 4.2)
+  fetchVault(): Promise<{ state: "open" | "live"; epoch: number; tvlUsd: number }>;
+  startEpoch(): Promise<string>;
+  allocate(pmMarket: PublicKey, usdc: number): Promise<string>;
+  settle(pmMarket: PublicKey): Promise<string>;
+  endEpoch(): Promise<string>;
+  /** Optional: null when the vault has no allocation for this market. Absent until the SDK offers it. */
+  fetchAllocation?(pmMarket: PublicKey): Promise<{ settled: boolean } | null>;
+}
+
+export interface PriceUpdate {
+  /** Base64 Hermes update, ready for `postAndRecordTouch`. */
+  base64: string;
+  price: number;
+  publishTime: number;
+}
+
+export interface PriceSource {
+  latest(asset: Asset): Promise<PriceUpdate>;
+  /** The update published at (or right after) `ts`. */
+  at(asset: Asset, ts: number): Promise<PriceUpdate | null>;
+}
+
+export interface Candle {
+  t: number;
+  low: number;
+  high: number;
+  close: number;
+}
+
+export interface HistorySource {
+  /** Candles with `resolutionMinutes` (1 or 60) between `from` and `to` (unix seconds). */
+  candles(asset: Asset, resolutionMinutes: 1 | 60, from: number, to: number): Promise<Candle[]>;
+}
+
+export interface Logger {
+  info(msg: string, extra?: Record<string, unknown>): void;
+  warn(msg: string, extra?: Record<string, unknown>): void;
+  error(msg: string, extra?: Record<string, unknown>): void;
+}
+
+/** In-memory hints that make the long-running loop cheaper. Losing them is always safe. */
+export interface KeeperState {
+  /** TouchMarket address -> last scanned unix second, for `catchUp`. */
+  scanned: Map<string, number>;
+}
+
+export interface KeeperDeps {
+  client: KeeperClient;
+  prices: PriceSource;
+  history: HistorySource;
+  config: KeeperConfig;
+  log: Logger;
+  /** Posts Hermes updates and calls `record_touch`; returns signatures. */
+  postTouch(touchMarket: PublicKey, updatesBase64: string[]): Promise<string[]>;
+  now(): number;
+  state: KeeperState;
+}
+
+export interface JobResult {
+  job: string;
+  done: number;
+  skipped: number;
+  failed: number;
+}

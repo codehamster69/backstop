@@ -1,0 +1,104 @@
+import { Keypair, PublicKey } from "@solana/web3.js";
+import { vi } from "vitest";
+import type { Candle, KeeperConfig, KeeperDeps, PriceUpdate, TouchMarketView } from "./types.js";
+
+export const NOW = 1_800_000_000; // a fixed "now"
+export const newKey = () => Keypair.generate().publicKey;
+
+export const baseConfig: KeeperConfig = {
+  assets: ["SOL"],
+  pctSteps: [0.05, 0.1],
+  expirySchedule: "daily",
+  liquidityPerMarketUsdc: 50,
+  liquiditySource: "wallet",
+  dryRun: false,
+  minLeadSecs: 6 * 3600,
+  minFundLeadSecs: 900,
+};
+
+export function market(over: Partial<TouchMarketView> = {}): TouchMarketView {
+  const pm = newKey().toBase58();
+  return {
+    address: newKey().toBase58(),
+    pmMarket: pm,
+    asset: "SOL",
+    direction: "down",
+    barrier: 140,
+    startTs: NOW - 3600,
+    endTs: NOW + 3600,
+    touched: false,
+    resolved: false,
+    yesPrice: 0.3,
+    liquidityUsd: 50,
+    ...over,
+  };
+}
+
+export const update = (price: number, publishTime = NOW): PriceUpdate => ({ base64: `upd-${price}-${publishTime}`, price, publishTime });
+
+export interface Mocks {
+  markets: TouchMarketView[];
+  deps: KeeperDeps;
+  client: Record<string, ReturnType<typeof vi.fn>>;
+  prices: { latest: ReturnType<typeof vi.fn>; at: ReturnType<typeof vi.fn> };
+  history: { candles: ReturnType<typeof vi.fn> };
+  postTouch: ReturnType<typeof vi.fn>;
+}
+
+/** Deps with an in-memory chain: created markets show up in later `fetchTouchMarkets` calls. */
+export function mockDeps(opts: { markets?: TouchMarketView[]; config?: Partial<KeeperConfig>; spot?: number; candles?: Candle[] } = {}): Mocks {
+  const markets = [...(opts.markets ?? [])];
+  const touched = new Set<string>();
+  const client = {
+    fetchConfig: vi.fn(async () => ({ graceSecs: 600 })),
+    fetchTouchMarkets: vi.fn(async () => markets.map((m) => ({ ...m }))),
+    fetchTouchMarket: vi.fn(async (a: PublicKey) => {
+      const m = markets.find((x) => x.address === a.toBase58());
+      return { touched: touched.has(a.toBase58()) || !!m?.touched, resolved: !!m?.resolved };
+    }),
+    createTouchMarket: vi.fn(async (p: { asset: "SOL"; direction: "down" | "up"; barrier: number; endTs: number; initialPriceBps: number }) => {
+      const m = market({ ...p, startTs: NOW, liquidityUsd: 0 });
+      markets.push(m);
+      return { touchMarket: new PublicKey(m.address), pmMarket: new PublicKey(m.pmMarket) };
+    }),
+    resolve: vi.fn(async () => "sig-resolve"),
+    sweepFees: vi.fn(async () => "sig-sweep"),
+    feeBalanceUsd: vi.fn(async () => 0),
+    walletUsdcBalance: vi.fn(async () => 1000),
+    depositLiquidity: vi.fn(async (pm: PublicKey) => {
+      const m = markets.find((x) => x.pmMarket === pm.toBase58());
+      if (m) m.liquidityUsd = 50;
+      return "sig-deposit";
+    }),
+    fetchVault: vi.fn(async () => ({ state: "open" as "open" | "live", epoch: 1, tvlUsd: 1000 })),
+    startEpoch: vi.fn(async () => "sig-start"),
+    allocate: vi.fn(async (pm: PublicKey) => {
+      const m = markets.find((x) => x.pmMarket === pm.toBase58());
+      if (m) m.liquidityUsd = 50;
+      return "sig-alloc";
+    }),
+    settle: vi.fn(async () => "sig-settle"),
+    endEpoch: vi.fn(async () => "sig-end"),
+  };
+  const prices = {
+    latest: vi.fn(async () => update(opts.spot ?? 150)),
+    at: vi.fn(async (): Promise<PriceUpdate | null> => null),
+  };
+  const history = { candles: vi.fn(async (_a: string, res: number): Promise<Candle[]> => (res === 1 ? (opts.candles ?? []) : [])) };
+  const postTouch = vi.fn(async (a: PublicKey) => {
+    touched.add(a.toBase58());
+    return ["sig-touch"];
+  });
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const deps: KeeperDeps = {
+    client: client as never,
+    prices,
+    history,
+    config: { ...baseConfig, ...opts.config },
+    log,
+    postTouch,
+    now: () => NOW,
+    state: { scanned: new Map() },
+  };
+  return { markets, deps, client, prices, history, postTouch };
+}
