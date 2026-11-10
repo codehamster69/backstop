@@ -155,3 +155,76 @@ input[type="range"]:active::-webkit-slider-thumb { box-shadow: 0 0 0 8px rgba(23
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
+
+/* premium motion */
+:root {
+  --t-arrive: 480ms;
+  --t-headline: 700ms;
+  --stagger: 60ms;
+}
+
+/* route transition: CSS only, no exit, so navigation stays instant */
+.route-in { animation: route-in 240ms var(--ease-out) both; }
+@keyframes route-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* header on scroll: sticky, Deepwater at 94%, Seam hairline, no blur */
+.site-header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid transparent; transition: background-color 120ms var(--ease), border-color 120ms var(--ease); }
+.site-header[data-scrolled="true"] { background: rgba(7, 22, 26, 0.94); border-bottom-color: var(--seam); }
+
+/* header nav: one Brass underline slides between items (positioned by Header.tsx) */
+.nav-slide { position: relative; }
+.nav-slide .nav-link::after { content: none; }
+.nav-slider { position: absolute; left: 0; bottom: 0; height: 2px; width: 1px; background: var(--brass); transform-origin: left center; pointer-events: none; transition: transform 320ms var(--ease-out), width 320ms var(--ease-out), opacity 120ms var(--ease); }
+.nav-slider[data-ready="false"] { opacity: 0; transition: none; }
+.nav-slider[data-ready="first"] { transition: none; }
+
+/* reveals: the server markup is the final state; the client adds rv-armed (hidden) then rv-shown */
+.rv { transition: opacity var(--t-arrive) var(--ease-out), transform var(--t-arrive) var(--ease-out); }
+.rv-armed { opacity: 0; transform: translateY(12px); }
+.rv-shown { opacity: 1; transform: none; }
+
+/* headline lines slide up from behind a mask */
+.hl-mask { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.hl-line { display: block; transition: transform var(--t-headline) var(--ease-out); }
+.hl-armed .hl-line { transform: translateY(110%); }
+.hl-shown .hl-line { transform: none; }
+
+/* data arrival */
+.arrive-wrap { position: relative; }
+.arrive-skel { position: absolute; inset: 0; pointer-events: none; animation: arrive-out 200ms var(--ease) both; }
+.arrive-in { animation: arrive-in 200ms var(--ease) both; }
+.arrive-list > * { animation: arrive-in 200ms var(--ease) both; }
+.arrive-list > :nth-child(2) { animation-delay: 20ms; }
+.arrive-list > :nth-child(3) { animation-delay: 40ms; }
+.arrive-list > :nth-child(4) { animation-delay: 60ms; }
+.arrive-list > :nth-child(5) { animation-delay: 80ms; }
+.arrive-list > :nth-child(6) { animation-delay: 100ms; }
+.arrive-list > :nth-child(7) { animation-delay: 120ms; }
+.arrive-list > :nth-child(8) { animation-delay: 140ms; }
+.arrive-list > :nth-child(9) { animation-delay: 160ms; }
+.arrive-list > :nth-child(10) { animation-delay: 180ms; }
+.arrive-list > :nth-child(11) { animation-delay: 200ms; }
+.arrive-list > :nth-child(n+12) { animation-delay: 220ms; }
+@keyframes arrive-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes arrive-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* live numbers: Mist -> Bone -> back, 600ms. Two identical keyframes so a second change restarts it. */
+.tick-a { animation: tick-a 600ms var(--ease-out) both; }
+.tick-b { animation: tick-b 600ms var(--ease-out) both; }
+@keyframes tick-a { 0% { color: var(--mist); } 20% { color: var(--bone); } 100% { color: inherit; } }
+@keyframes tick-b { 0% { color: var(--mist); } 20% { color: var(--bone); } 100% { color: inherit; } }
+
+/* controls */
+.btn { position: relative; }
+tbody tr, [role="tab"] { transition: background-color 120ms var(--ease); }
+.line-loader-edge { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; border-radius: 0 0 5px 5px; pointer-events: none; }
+.line-loader-edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: currentColor; animation: skel 1100ms linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .route-in, .arrive-in, .arrive-list > *, .arrive-skel, .tick-a, .tick-b { animation: none !important; }
+  .arrive-skel { display: none; }
+  .rv, .hl-line, .nav-slider, .site-header { transition: none !important; }
+  .rv-armed { opacity: 1; transform: none; }
+  .hl-armed .hl-line { transform: none; }
+  .line-loader-edge::after { animation: none; width: 100%; opacity: .5; }
+}
