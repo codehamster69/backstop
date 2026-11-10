@@ -90,8 +90,33 @@ export class ChainData implements DataLayer {
         ...v,
         totalShares: v.sharePrice > 0 ? v.tvlUsd / v.sharePrice : 0,
         activeAllocations: 0,
+        ...(v.state === "live" ? { epochProgress: await this.epochProgress() } : {}),
       };
     });
+  }
+
+  /**
+   * The chain stores no epoch start time, so progress is measured over the funded markets:
+   * from the earliest start to the latest expiry among unsettled allocations.
+   */
+  private async epochProgress(): Promise<number | undefined> {
+    const sdk = await loadSdk();
+    const client = await this.sdk();
+    const rows = await this.connection.getProgramAccounts(client.programId, { commitment: "confirmed" });
+    const open = new Set<string>();
+    for (const r of rows) {
+      try {
+        const a = sdk.decodeAllocation(r.account.data);
+        if (!a.settled) open.add(a.pmMarket.toBase58());
+      } catch {
+        /* not an Allocation account */
+      }
+    }
+    const funded = (await this.fetchTouchMarkets()).filter((m) => open.has(m.pmMarket));
+    if (funded.length === 0) return undefined;
+    const start = Math.min(...funded.map((m) => m.startTs));
+    const end = Math.max(...funded.map((m) => m.endTs));
+    return end > start ? Math.min(1, Math.max(0, (Date.now() / 1000 - start) / (end - start))) : undefined;
   }
 
   async fetchCovers(owner: PublicKey | string): Promise<CoverHolding[]> {

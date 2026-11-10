@@ -21,6 +21,8 @@ export interface VaultView {
   userShares: number;
   totalShares: number;
   activeAllocations: number;
+  /** 0..1 progress of the live epoch, derived from its funded markets. Absent when unknown. */
+  epochProgress?: number;
   /** Realised return of past epochs, newest last. Optional: the UI hides it when absent. */
   epochHistory?: { epoch: number; returnPct: number }[];
 }
