@@ -36,12 +36,12 @@ anchor build output` fails if the committed IDL is stale.
 
 | Instruction | Who | Accounts (in order) | What it does |
 |---|---|---|---|
-| `initialize(keeper, fee_destination, grace_secs)` | anyone, once; signer becomes `admin` | `admin` (signer, mut), `config`, `market_authority`, `collateral_mint`, `authority_usdc`, `fee_destination`, system, token, associated token programs | Creates `Config` and the authority USDC ATA. Collateral mint must have 6 decimals; `fee_destination` must be a token account of that mint and equal the argument; `0 <= grace_secs <= 7 days`. |
+| `initialize(keeper, fee_destination, grace_secs)` | the program's upgrade authority, once; signer becomes `admin` | `admin` (signer, mut), `config`, `market_authority`, `collateral_mint`, `authority_usdc`, `fee_destination`, system, token, associated token programs, `program_data` (this program's `ProgramData`, PDA `[program_id]` of the upgradeable loader) | Creates `Config` and the authority USDC ATA (or reuses it if someone created it first). Fails with `NotUpgradeAuthority` unless `admin` is the upgrade authority. Collateral mint must have 6 decimals; `fee_destination` must be a token account of that mint and equal the argument; `0 <= grace_secs <= 7 days`. |
 | `set_config(keeper, fee_destination, grace_secs)` | `config.admin` | `admin` (signer), `config`, `fee_destination` | Replaces the three fields, same checks as `initialize`. |
 | `create_touch_market(market_id, feed_id, direction, barrier_e8, end_ts, initial_price_bps, name)` | `config.keeper` | `keeper` (signer, mut), `config`, `market_authority`, `touch_market`, `pm_market`, `collateral_mint`, `yes_mint`, `no_mint`, `pm_vault`, `yes_metadata`, `no_metadata`, `token_metadata_program`, `pm_amm_program`, system, token programs, rent sysvar | Tops up `MarketAuthority` from the keeper to a fixed budget (rent of every account pm-AMM creates plus a Metaplex fee allowance), CPIs pm-AMM `initialize_market` signed by `MarketAuthority`, refunds the unspent lamports to the keeper, creates `TouchMarket`. Requires `market_id >= config.next_market_nonce`, then sets `next_market_nonce = market_id + 1`. pm-AMM still enforces `end_ts > now + 300`, a 1..64 byte `name` and `initial_price_bps` of 0 or 100..=9900. Costs about 140k CU and about 0.036 SOL of rent in total. |
 | `record_touch()` | anyone | `touch_market` (mut), `price_update` | Latches a touch from a Pyth `PriceUpdateV2`. Checks in order: not touched, not resolved, owner is the Pyth receiver, discriminator, verification level `Full`, feed id, `start_ts <= publish_time <= end_ts`, price > 0, and the raw price (not the confidence band) against the barrier. When the Pyth exponent is finer than 1e-8 the barrier is scaled up instead of the price being truncated, so rounding never makes a false touch; `touched_price_e8` stores the truncated e8 value. |
 | `resolve()` | anyone | `config`, `touch_market` (mut), `market_authority`, `pm_market` (mut, must equal `touch_market.pm_market`), `pm_amm_program` | Allowed when `now >= end_ts` and either touched, or `now >= end_ts + grace_secs`. CPIs pm-AMM `resolve_market` with YES if touched, otherwise NO, and sets `resolved`. |
-| `sweep_fees()` | anyone | `config`, `market_authority`, `authority_usdc` (mut), `fee_destination` (mut, must equal `config.fee_destination`), token program | Moves the whole authority USDC balance to `fee_destination`. A zero balance is a no-op. |
+| `sweep_fees()` | anyone | `config`, `market_authority`, `authority_usdc` (mut), `fee_destination` (mut, must equal `config.fee_destination`), token program, `vault` (PDA `["vault"]`, may not exist) | Moves the whole authority USDC balance to `fee_destination`. A zero balance is a no-op. When `fee_destination` is the vault USDC and the vault is Open, the sweep is deferred (emits `FeeSweepDeferred`, moves nothing) so fees cannot be sniped; sweep while Live. |
 
 CPI depth: `create_touch_market` runs backstop [1] → pm-AMM [2] → Metaplex [3] → System [4],
 inside the runtime limit. The integration test asserts the `invoke [4]` log line.
@@ -89,14 +89,15 @@ build against Anchor 1.0.1); the source files it mirrors are linked in that file
 | `Touched` | `record_touch` | `touch_market`, `pm_market`, `price_e8`, `publish_time` |
 | `Resolved` | `resolve` | `touch_market`, `pm_market`, `yes`, `resolved_at` |
 | `FeesSwept` | `sweep_fees` (non-zero amount only) | `amount`, `fee_destination` |
+| `FeeSweepDeferred` | `sweep_fees` while the vault is Open (no transfer) | `amount`, `epoch` |
 
 ### Notes for later packages
 
 - **Keeper (WP07):** pm-AMM market ids are global across every pm-AMM user, so pick ids that
   others are unlikely to use (for example a high fixed prefix) and keep them increasing;
   `next_market_nonce` in `Config` is the lowest id the program will accept next.
-- **Security review (WP11):** `initialize` makes its first caller the admin. Run it in the
-  same session as the deploy, or front-running it would hand over the config.
+- **Security review (WP11, done):** `initialize` now requires the program's upgrade
+  authority, so it cannot be front-run. See `docs/SECURITY.md`.
 - pm-AMM swaps need more than the default 200k CU (deposit and swap used ~200k+ in tests);
   clients should add a compute budget instruction.
 
@@ -129,12 +130,13 @@ withdrawals are rejected while Live.
 | `deposit(amount)` | anyone, Open only | `user` (signer, mut), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_usdc` (mut, owned by user), `user_shares` (mut, user's share ATA, created if missing), `locked_shares` (mut), system, token, associated token programs | Shares = `amount * supply / vault_usdc_balance`, rounded down (u128). When supply is 0: `amount >= 10 USDC`, 1 USDC of shares go to `locked_shares`, `amount - 1 USDC` to the user. Rejects 0 shares, and a vault with shares but no USDC. |
 | `withdraw(shares)` | share holder, Open only | `user` (signer), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_shares` (mut, owned by user), `user_usdc` (mut, any collateral token account), token program | Burns `shares`, pays `shares * vault_usdc_balance / supply` rounded down (u128). Rejects a zero payout. |
 | `start_epoch()` | `config.keeper` | `keeper` (signer), `config`, `vault` (mut), `vault_usdc`, `share_mint` | Open to Live. |
-| `allocate(amount)` | `config.keeper`, Live only | `keeper` (signer, mut), `config`, `vault` (mut), `vault_authority` (mut), `vault_usdc` (mut), `touch_market`, `allocation`, `pm_market` (mut), `collateral_mint`, `pm_vault` (mut), `lp_position` (mut), `yes_mint`, `no_mint`, `vault_yes`, `vault_no`, `pm_amm_program`, system, token, associated token programs | Requires the `TouchMarket` PDA for `pm_market` (exists, owned by this program, not resolved) and `amount <= vault_usdc`. Tops up `VaultAuthority` from the keeper with the `LpPosition` rent, creates the vault YES/NO ATAs if missing (keeper pays), CPIs pm-AMM `deposit_liquidity` signed by `VaultAuthority`, creates `Allocation`, `active_allocations += 1`. About 710k CU: add a compute budget instruction. |
+| `allocate(amount)` | `config.keeper`, Live only | `keeper` (signer, mut), `config`, `vault` (mut), `vault_authority` (mut), `vault_usdc` (mut), `touch_market`, `allocation`, `pm_market` (mut), `collateral_mint`, `pm_vault` (mut), `lp_position` (mut), `yes_mint`, `no_mint`, `vault_yes`, `vault_no`, `pm_amm_program`, system, token, associated token programs | Requires the `TouchMarket` PDA for `pm_market` (exists, owned by this program, not resolved, not touched, `now < end_ts`) and `amount <= vault_usdc`. Tops up `VaultAuthority` from the keeper with the `LpPosition` rent, creates the vault YES/NO ATAs if missing (keeper pays), CPIs pm-AMM `deposit_liquidity` signed by `VaultAuthority`, creates `Allocation`, `active_allocations += 1`. About 710k CU: add a compute budget instruction. |
 | `settle()` | anyone | `vault` (mut), `vault_authority` (mut), `allocation` (mut), `pm_market` (mut), `collateral_mint`, `yes_mint` (mut), `no_mint` (mut), `pm_vault` (mut), `lp_position` (mut), `vault_yes` (mut), `vault_no` (mut), `vault_usdc` (mut), `pm_amm_program`, token program | Requires the pm-AMM market resolved and the allocation unsettled. Reads `winning_side`; CPIs `claim_lp_residuals` (skipped when the position has nothing pending, which pm-AMM would reject), then `claim_winnings` for the vault's whole winning balance (skipped when both YES and NO balances are zero). pm-AMM burns the losing tokens too and closes the emptied YES/NO accounts, returning their rent to `VaultAuthority`. Marks settled, `active_allocations -= 1`. |
 | `end_epoch()` | anyone | `vault` (mut), `vault_usdc`, `share_mint` | Requires Live and `active_allocations == 0`. Live to Open, `epoch += 1`. |
+| `abandon_allocation()` | `config.admin`, Live only | `admin` (signer), `config`, `vault` (mut), `allocation` (mut), `pm_market` | Escape hatch (WP11): writes off an unsettled allocation whose pm-AMM market is not resolved (or no longer reads as a pm-AMM market), marks it settled and decrements `active_allocations`, so `end_epoch` cannot be blocked forever. The LP position stays with `VaultAuthority`; recovering it needs a program upgrade. |
 
 A full epoch: `deposit`* → `start_epoch` → (`create_touch_market` → `allocate`)* → trading →
-`resolve`* → `settle`* → `end_epoch` → `sweep_fees` → `withdraw`*. Swept creator fees land in
+`resolve`* → `settle`* → `sweep_fees` → `end_epoch` → `withdraw`*. Swept creator fees land in
 the vault USDC and raise the share price.
 
 ### Errors (continued)
@@ -158,6 +160,12 @@ not match `touch_market` or `allocation`) and `MathOverflow`.
 | 6033 | `AlreadySettled` | `settle` on a settled allocation |
 | 6034 | `InvalidPmAccount` | pm-AMM market / LP position / token account fails the owner, discriminator, mint or address checks |
 | 6035 | `PmMarketNotResolved` | `settle` before the pm-AMM market is resolved |
+| 6036 | `NotUpgradeAuthority` | `initialize` signed by anyone but the program's upgrade authority |
+| 6037 | `MarketExpired` | `allocate` at or after the market's `end_ts` |
+| 6038 | `MarketResolvedUseSettle` | `abandon_allocation` on a resolved market (settle it instead) |
+
+`allocate` also fails with `AlreadyTouched` on a touched market. `abandon_allocation` uses
+`NotAdmin`, `VaultNotLive` and `AlreadySettled`.
 
 ### Events
 
@@ -171,6 +179,7 @@ not match `touch_market` or `allocation`) and `MathOverflow`.
 | `Allocated` | `allocate` | `pm_market`, `amount`, `epoch`, `active_allocations` |
 | `AllocationSettled` | `settle` | `pm_market`, `winning_side` (1 YES, 2 NO), `residual_yes`, `residual_no`, `usdc_received`, `active_allocations` |
 | `EpochEnded` | `end_epoch` | `epoch` (the one that ended), `usdc_balance`, `share_supply` |
+| `AllocationAbandoned` | `abandon_allocation` | `pm_market`, `amount`, `epoch`, `active_allocations` |
 
 ### Notes for later packages
 
@@ -180,15 +189,15 @@ not match `touch_market` or `allocation`) and `MathOverflow`.
   deployed capital sits in pm-AMM, so the vault USDC balance alone understates TVL.
   `allocate` and `settle` need a compute budget instruction (`allocate` ~710k CU).
 - **Keeper (WP07):** `allocate` before trading starts, and at most once per market; `settle`
-  every resolved market, then `end_epoch`, then `sweep_fees` (sweeping while Live is fine,
-  since nobody can deposit or withdraw then).
+  every resolved market, then `sweep_fees` while still Live, then `end_epoch`. A sweep while
+  Open is deferred (WP11 F3).
 - **Deploy (WP10):** run `init_vault` right after `initialize`; it repoints
   `config.fee_destination` at the vault. `initialize` still needs some collateral token account
   as its initial `fee_destination`.
-- **Security review (WP11), worth a look:**
-  - Fee sniping: `sweep_fees` is permissionless and raises the share price in one step. While
-    Open, someone can deposit just before a sweep and withdraw right after. Small (fees are
-    1% of volume) but real. Options: sweep only while Live, or keeper-only sweep.
+- **Deploy (WP10), after WP11:** `initialize` must be signed by the program's upgrade
+  authority (the deploy wallet) and takes `program_data` as its last account.
+- **Security review (WP11):** done, see `docs/SECURITY.md`. The notes below were its inputs.
+  - Fee sniping (fixed, F3): a sweep into the vault now only moves funds while Live.
   - `end_epoch` is permissionless, so with zero allocations anyone can flip Live back to Open
     right after `start_epoch` (griefing only; the keeper can start again).
   - `settle` predicts pm-AMM's pending residuals from raw I80F48 bits (`vault/math.rs`

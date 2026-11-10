@@ -5,8 +5,23 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "backstop-keeper": "dist/cli.js"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "build": "tsup && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "tick": "node dist/cli.js tick",
+    "run": "node dist/cli.js run"
+  },
+  "dependencies": {
+    "@backstop/core": "workspace:*",
+    "@backstop/sdk": "workspace:*",
+    "@solana/web3.js": "^1.98.4",
+    "@solana/spl-token": "^0.4.14",
+    "@pythnetwork/pyth-solana-receiver": "^0.17.0"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0"
   }
 }

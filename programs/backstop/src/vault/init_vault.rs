@@ -35,9 +35,10 @@ pub struct InitVault<'info> {
     )]
     pub share_mint: Box<Account<'info, Mint>>,
 
-    /// The vault's USDC: ATA of (`VaultAuthority`, collateral mint).
+    /// The vault's USDC: ATA of (`VaultAuthority`, collateral mint). `init_if_needed` because
+    /// anyone can create this ATA ahead of time, which would block a plain `init` forever.
     #[account(
-        init,
+        init_if_needed,
         payer = admin,
         associated_token::mint = collateral_mint,
         associated_token::authority = vault_authority,

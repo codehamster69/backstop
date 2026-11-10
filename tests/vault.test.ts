@@ -259,12 +259,12 @@ function runEpoch(outcome: "yes" | "no") {
   expect(tokenBalance(svm, ata(m.noMint, auth))).toBe(0n);
   expectErr(sendFail(svm, [CU, settleIx({ usdc: env.usdc, marketId })], anyone), "AlreadySettled");
 
+  // Creator fees sweep into the vault (fee_destination = vault USDC) while Live (WP11 F3).
+  send(svm, [sweepFeesIx({ collateralMint: env.usdc, feeDestination: env.vaultUsdc })], anyone);
+
   send(svm, [endEpochIx({ usdc: env.usdc })], anyone);
   expect(fetchVault(svm).state).toBe(0);
   expect(fetchVault(svm).epoch).toBe(1n);
-
-  // Creator fees sweep into the vault (fee_destination = vault USDC).
-  send(svm, [sweepFeesIx({ collateralMint: env.usdc, feeDestination: env.vaultUsdc })], anyone);
   const final = tokenBalance(svm, env.vaultUsdc);
   expect(final).toBe(50n * USDC + paidBack + fee);
 
