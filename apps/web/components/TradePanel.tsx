@@ -7,6 +7,8 @@ import { marketStatus, num, pct, price, usd } from "@/lib/format";
 import { dateLabel } from "@/lib/marketText";
 import { messageOf, useAsync, useNow, useTx } from "@/lib/hooks";
 import { useApp } from "./Providers";
+import { RollingNumber } from "./brand/RollingNumber";
+import { TxButton } from "./TxButton";
 import { ErrorNote, KV, SlippageControl, Spinner, TxStatus } from "./ui";
 
 export function TradePanel({ market }: { market: TouchMarketView }) {
@@ -27,10 +29,17 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
   const n = Number(amount);
   const valid = Number.isFinite(n) && n > 0;
 
+  // A new market or side drops the old quote; a new amount keeps it on screen until the next one arrives, so the figures roll.
   useEffect(() => {
     setQuote(null);
+  }, [market.address, side]);
+
+  useEffect(() => {
     setQuoteError(null);
-    if (side !== "buy" || !valid || !tradable) return;
+    if (side !== "buy" || !valid || !tradable) {
+      setQuote(null);
+      return;
+    }
     let cancelled = false;
     const t = setTimeout(() => {
       data
@@ -57,7 +66,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
     !tradable ||
     !valid ||
     tx.state.status === "pending" ||
-    (side === "buy" && !quote) ||
+    (side === "buy" && (!quote || quote.tokens !== n)) ||
     (!!account.address && side === "sell" && (held <= 0 || sellTooMuch));
 
   const deal =
@@ -65,15 +74,15 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       ? side === "buy"
         ? quote && (
             <>
-              Pay <b className="num font-normal text-bone">{usd(quote.premiumUsd)}</b> now.{" "}
+              Pay <b className="num font-normal text-bone"><RollingNumber value={quote.premiumUsd} format={usd} /></b> now.{" "}
               {status === "touched" ? (
                 <>
-                  Get <b className="num font-normal text-brass">{usd(n)}</b> at expiry, {dateLabel(market.endTs)}. {market.asset} already touched{" "}
+                  Get <b className="num font-normal text-brass"><RollingNumber value={n} format={usd} /></b> at expiry, {dateLabel(market.endTs)}. {market.asset} already touched{" "}
                   <b className="num font-normal text-bone">{price(market.barrier)}</b>.
                 </>
               ) : (
                 <>
-                  Get <b className="num font-normal text-brass">{usd(n)}</b> if {market.asset} touches{" "}
+                  Get <b className="num font-normal text-brass"><RollingNumber value={n} format={usd} /></b> if {market.asset} touches{" "}
                   <b className="num font-normal text-bone">{price(market.barrier)}</b> before {dateLabel(market.endTs)}.
                 </>
               )}
@@ -81,7 +90,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
           )
         : (
             <>
-              Sell <b className="num font-normal text-bone">{num(n)}</b> cover now for about <b className="num font-normal text-bone">{usd(sellProceeds)}</b>.
+              Sell <b className="num font-normal text-bone">{num(n)}</b> cover now for about <b className="num font-normal text-bone"><RollingNumber value={sellProceeds} format={usd} /></b>.
             </>
           )
       : null;
@@ -165,16 +174,20 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       {sellTooMuch && <ErrorNote message={`You only hold ${num(held)} cover. Lower the amount or use Max.`} />}
       <SlippageControl />
 
-      <button className="btn-primary btn-lg" disabled={account.address ? disabled : false} onClick={submit} data-testid="trade-submit">
-        {tx.state.status === "pending" && <Spinner />}
-        {!account.address
-          ? "Connect wallet"
-          : tx.state.status === "pending"
-            ? "Confirming"
+      <TxButton
+        className="btn-primary btn-lg"
+        status={tx.state.status}
+        idle={
+          !account.address
+            ? "Connect wallet"
             : side === "buy"
               ? `Buy ${valid ? usd(n) + " of " : ""}cover`
-              : `Sell ${valid ? num(n) + " " : ""}cover`}
-      </button>
+              : `Sell ${valid ? num(n) + " " : ""}cover`
+        }
+        disabled={account.address ? disabled : false}
+        onClick={submit}
+        data-testid="trade-submit"
+      />
         </>
       )}
       <TxStatus state={tx.state} successLabel={side === "buy" ? "Cover purchased" : "Cover sold"} onDismiss={tx.reset} />

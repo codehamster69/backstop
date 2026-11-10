@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { marketName, type TouchMarketView } from "@backstop/core";
 import { TradePanel } from "@/components/TradePanel";
+import { Timeline } from "@/components/Timeline";
 import { useApp } from "@/components/Providers";
 import { StatsStrip } from "@/components/StatsStrip";
 import { AssetIcon, BackLink, ErrorNote, Skeleton, StatusChip } from "@/components/ui";
@@ -102,7 +103,7 @@ export default function MarketDetailPage() {
 
       <StatsStrip
         items={[
-          { label: "Touch probability", value: pct(market.yesPrice, 1), sub: `1 cover costs ${market.yesPrice.toFixed(3)} USDC` },
+          { label: "Touch probability", value: pct(market.yesPrice, 1), count: { value: market.yesPrice, format: (n) => pct(n, 1) }, sub: `1 cover costs ${market.yesPrice.toFixed(3)} USDC` },
           {
             label: "Cover line",
             value: price(market.barrier),
@@ -111,7 +112,7 @@ export default function MarketDetailPage() {
           now < market.endTs
             ? { label: "Expires in", value: countdown(market.endTs, now), sub: dateLabel(market.endTs) }
             : { label: "Expired", value: dateLabel(market.endTs).replace(" UTC", ""), sub: "UTC" },
-          { label: "Pool liquidity", value: usd(market.liquidityUsd, 0) },
+          { label: "Pool liquidity", value: usd(market.liquidityUsd, 0), count: { value: market.liquidityUsd, format: (n) => usd(n, 0) } },
         ]}
       />
 
@@ -119,21 +120,7 @@ export default function MarketDetailPage() {
         <div className="space-y-6 lg:col-span-7">
           <section className="card-pad">
             <h2 className="t-h3">How this market resolves</h2>
-            <ol className="ml-1 mt-5 border-l border-seam">
-              {flow.map((s, i) => (
-                <li key={s.title} className="relative pb-5 pl-6 last:pb-0">
-                  <span
-                    aria-hidden
-                    className={`absolute -left-[4.5px] top-[7px] h-2 w-2 rounded-full ${s.reached ? "bg-brass" : "bg-seam2"}`}
-                  />
-                  <div className={`font-medium ${s.reached ? "text-bone" : "text-mist"}`}>
-                    <span className="num mr-2 text-fog">{i + 1}</span>
-                    {s.title}
-                  </div>
-                  <div className="num mt-0.5 text-[14.5px] text-mist">{s.detail}</div>
-                </li>
-              ))}
-            </ol>
+            <Timeline steps={flow} />
             <p className="mt-6 max-w-[62ch] text-[14.5px] leading-relaxed text-mist">
               Each cover pays 1 USDC if the Pyth {market.asset}/USD price is {op} {price(market.barrier)} at any publish time between{" "}
               {dateLabel(market.startTs)} and {dateLabel(market.endTs)}. Anyone can post the touching Pyth update on-chain, and the program then
