@@ -19,39 +19,31 @@ const NAV = [
 export function ClusterBanner() {
   const devnet = CLUSTER === "devnet";
   return (
-    <div
-      data-testid="cluster-banner"
-      className={`border-b px-4 py-1.5 text-center text-xs ${devnet ? "border-amber/30 bg-amber/10 text-amber" : "border-coral/30 bg-coral/10 text-coral"}`}
-    >
-      <span className="font-semibold uppercase tracking-wider">{devnet ? "Devnet" : "Mainnet"}</span>
-      <span className="mx-2 opacity-60">·</span>
-      {devnet ? "test funds only, nothing here has real value" : "real funds"}
-      {DATA_MODE === "mock" && (
-        <>
-          <span className="mx-2 opacity-60">·</span>
-          <span data-testid="mock-pill">mock data</span>
-        </>
-      )}
-      {devnet && (
-        <>
-          <span className="mx-2 opacity-60">·</span>
-          <a href={PM_AMM_FAUCET_URL} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
-            Get test USDC ↗
+    <div data-testid="cluster-banner" className="t-fine border-b border-seam">
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5 md:px-6">
+        <span className={devnet ? "font-medium text-mist" : "font-medium text-flare"}>{devnet ? "Devnet" : "Mainnet"}</span>
+        <span>{devnet ? "Test funds only. Nothing here has real value." : "Real funds."}</span>
+        {DATA_MODE === "mock" && <span data-testid="mock-pill">Mock data</span>}
+        {devnet && (
+          <a href={PM_AMM_FAUCET_URL} target="_blank" rel="noreferrer" className="text-mist underline underline-offset-[3px] hover:text-bone">
+            Get test USDC
           </a>
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="Backstop home">
-      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden>
-        <path d="M13 2 4 5.5v6.2c0 5.4 3.6 9.9 9 12.3 5.4-2.4 9-6.9 9-12.3V5.5L13 2Z" fill="#0e1218" stroke="#3ddc97" strokeWidth="1.6" />
-        <path d="M7.5 15.5 11 12l3 2.5 4.5-5" stroke="#3ddc97" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <Link href="/" className="inline-flex items-center gap-2.5" aria-label="Backstop home">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden>
+        <circle cx="16" cy="13" r="7.5" fill="#EFE9DC" />
+        <rect x="3" y="21.5" width="26" height="4" rx="1" fill="#E8B04A" />
       </svg>
-      <span className="text-lg font-semibold tracking-tight">Backstop</span>
+      <span className="font-display" style={{ fontSize: 23, fontWeight: 500, letterSpacing: "-0.02em", fontVariationSettings: '"opsz" 40' }}>
+        Backstop
+      </span>
     </Link>
   );
 }
@@ -64,7 +56,7 @@ function Balance() {
   );
   if (bal == null) return null;
   return (
-    <span className="num hidden rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-dim sm:inline" data-testid="usdc-balance">
+    <span className="num hidden text-[13.5px] text-mist sm:inline" data-testid="usdc-balance">
       {num(bal)} {CLUSTER === "devnet" ? "mUSDC" : "USDC"}
     </span>
   );
@@ -82,22 +74,21 @@ function AccountButton() {
 
   if (!account.address) {
     return (
-      <button className="btn-primary !py-1.5" onClick={account.connect} data-testid="connect-button">
+      <button className="btn-primary btn-sm" onClick={account.connect} data-testid="connect-button">
         Connect wallet
       </button>
     );
   }
   return (
     <div className="relative" ref={ref}>
-      <button className="btn-ghost !py-1.5" onClick={() => setOpen((o) => !o)} data-testid="account-button" aria-expanded={open}>
-        <span className="h-2 w-2 rounded-full bg-mint" />
-        <span className="num">{account.isDemo ? "Demo wallet" : shortAddr(account.address)}</span>
+      <button className="btn-ghost btn-sm" onClick={() => setOpen((o) => !o)} data-testid="account-button" aria-expanded={open}>
+        <span className={account.isDemo ? "" : "t-mono"}>{account.isDemo ? "Demo wallet" : shortAddr(account.address)}</span>
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-56 rounded-lg border border-line bg-panel p-2 shadow-xl">
-          <div className="px-2 py-1 font-mono text-xs text-dim">{shortAddr(account.address, 6)}</div>
+        <div className="absolute right-0 z-20 mt-2 w-56 rounded-ctl border border-seam bg-hull p-2">
+          <div className="t-mono px-2 py-1 text-mist">{shortAddr(account.address, 6)}</div>
           <button
-            className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-raised"
+            className="w-full rounded-tag px-2 py-1.5 text-left text-sm hover:bg-hull2"
             onClick={() => {
               setOpen(false);
               account.disconnect();
@@ -112,47 +103,33 @@ function AccountButton() {
   );
 }
 
+function NavLinks({ path, className, label }: { path: string; className: string; label: string }) {
+  return (
+    <nav className={className} aria-label={label}>
+      {NAV.map((n) => {
+        const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
+        return (
+          <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className="nav-link">
+            {n.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function Header() {
   const path = usePathname();
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-bg/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
-        <div className="flex items-center gap-8">
-          <Logo />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-            {NAV.map((n) => {
-              const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
-              return (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 text-sm transition ${active ? "bg-raised text-ink" : "text-dim hover:text-ink"}`}
-                >
-                  {n.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-        <div className="flex items-center gap-2">
+    <header>
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-9 gap-y-3 px-4 py-4 md:px-6">
+        <Logo />
+        <NavLinks path={path} className="hidden items-center gap-x-[26px] md:flex" label="Main" />
+        <div className="ml-auto flex items-center gap-3">
           <Balance />
           <AccountButton />
         </div>
-        <nav className="-mx-1 flex w-full gap-1 overflow-x-auto md:hidden" aria-label="Main mobile">
-          {NAV.map((n) => {
-            const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm ${active ? "bg-raised text-ink" : "text-dim"}`}
-              >
-                {n.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <NavLinks path={path} className="flex w-full gap-x-[26px] overflow-x-auto md:hidden" label="Main mobile" />
       </div>
     </header>
   );
