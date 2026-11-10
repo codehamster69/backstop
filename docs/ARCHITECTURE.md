@@ -1,0 +1,70 @@
+# Backstop architecture
+
+Backstop sells liquidation insurance ("cover") to perp traders. A cover is the YES token of a binary
+pm-AMM market that pays 1 USDC per token if a Pyth price touches a barrier before expiry. Our program
+creates those markets, is their only resolver, and resolves them from Pyth with no human in the loop.
+Underwriters fund the markets through a vault and earn the creator half of swap fees.
+
+The binding interface contract is `docs/SPEC.md`. This file explains how the pieces fit; if the two
+disagree, SPEC wins and this file is stale.
+
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| `programs/backstop` oracle module | `Config` + `MarketAuthority` PDAs; creates pm-AMM markets via CPI (`create_touch_market`), latches touches from Pyth `PriceUpdateV2` (`record_touch`), resolves at expiry (`resolve`), sweeps creator fees (`sweep_fees`) |
+| `programs/backstop` vault module | Share-based USDC vault (`Vault`, `VaultAuthority`, `share_mint`); epochs Open/Live; `allocate` deposits pm-AMM liquidity, `settle` claims residuals + winnings |
+| `@backstop/core` | Pure math and shared types: touch probability, seed price, barrier ladder, market selection for a position, cover sizing, market names |
+| `@backstop/sdk` | `BackstopClient`: reads (config, markets joined with pool state, vault), trader actions (quote/buy/sell/claim), underwriter and keeper instructions. Only place raw units exist off chain |
+| `@backstop/positions` | Read-only Jupiter Perps decoder for any mainnet wallet, returns `PerpPosition[]` |
+| `services/keeper` | Stateless cron jobs: list markets, watch touches, catch up from history, resolve, settle and sweep |
+| `apps/web` | Next.js UI; one data interface (`lib/data.ts`) with a mock and a chain implementation |
+| `tests/`, `scripts/` | LiteSVM/bankrun integration tests with vendored pm-AMM, Pyth and Metaplex binaries; devnet deploy and e2e |
+
+Dependency direction: `core` <- `sdk` <- `keeper`, `web`; `positions` <- `web`. `core` has no chain deps.
+
+## On-chain accounts (all PDAs of `backstop`)
+- `["config"]` admin, keeper, collateral mint, fee destination (= vault USDC account), grace secs, nonce.
+- `["authority"]` system-owned signer: pays rent for, and is `market.authority` of, every Backstop market. Its USDC ATA collects the creator fee.
+- `["touch", pm_market]` per-market barrier, feed, direction, window, touched/resolved flags and proof price/time.
+- `["vault"]`, `["vault_authority"]`, `["share_mint"]`, `["alloc", pm_market]` for underwriters.
+
+## Main flows
+
+### 1. Market listing (keeper)
+1. Keeper reads spot from Hermes and 7-day hourly history from Pyth Benchmarks; realized vol clamped to 0.3..2.0.
+2. `barrierLadder` picks Down and Up barriers (default ±5/10/15%); `touchProbability` -> `seedPriceBps` sets the opening YES price.
+3. `create_touch_market` (keeper signer): funds `MarketAuthority` with lamports, CPIs `pm_amm::initialize_market` signed by the PDA, writes `TouchMarket`.
+4. Liquidity: `LIQUIDITY_SOURCE=wallet` deposits from the keeper wallet; `vault` runs `start_epoch` + `allocate`.
+
+### 2. Buying cover (trader)
+1. Web gets positions: connected wallet or pasted address via `@backstop/positions`, or manual entry.
+2. `selectCoverMarket`: longs use Down markets (lowest barrier >= liq price), shorts use Up markets (highest barrier <= liq price); prefer latest expiry.
+3. `coverTokens` = collateral x coverage %; `quoteCover` binary-searches pm-AMM pool math for the USDC in.
+4. `buyCover` is a plain pm-AMM `swap` UsdcToYes. Backstop's program is not in the trade path.
+5. After a touch YES trades near 1, so the trader may sell early or wait for expiry and `claim_winnings`.
+
+### 3. Touch, resolution, settlement
+1. `record_touch` is permissionless: anyone posts a Pyth `PriceUpdateV2` (owner = receiver, Full verification, matching feed, publish time inside window, price crosses barrier). It latches `touched`.
+2. pm-AMM can't resolve before `end_ts`, so `resolve` (permissionless) runs at `end_ts` if touched, else at `end_ts + grace_secs` (default 600s) to allow late proofs. YES if touched, NO otherwise.
+3. Keeper `catchUp` scans Benchmarks 1-minute history so a touch during keeper downtime is still proven.
+4. Vault `settle` claims LP residuals and winnings; `end_epoch` reopens deposits; `sweep_fees` moves creator fees into the vault, raising share price.
+
+## External services
+- **pm-AMM** (`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, devnet + mainnet): the markets, pool, swaps, LP. Unaudited and upgradeable by one key; not ours.
+- **Pyth**: pull oracle receiver `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ`, Hermes for live and historical updates, Benchmarks for history.
+- **Metaplex Token Metadata**: pm-AMM creates metadata for both outcome mints during `initialize_market`.
+- **Jupiter Perps** (mainnet, read only): source of trader positions.
+- **RPC**: devnet for Backstop markets, mainnet for positions (OrbitFlare free RPC is a hackathon sponsor).
+
+## Key decisions and why
+- **Build on pm-AMM, not our own AMM**: enters the pm-AMM bounty and reuses an existing pool and LP model; our value is trustless resolution, which pm-AMM lacks.
+- **Program PDA as `market.authority`**: only the program can resolve, so resolution is trustless, and the creator fee lands in a PDA we can route to underwriters.
+- **Latch touch, resolve at expiry**: forced by pm-AMM having no early resolution; grace period covers late proofs.
+- **Raw Pyth price, not confidence band; wicks count**: matches how liquidations actually trigger.
+- **Vault routes creator fee to LPs**: pm-AMM gives LPs no fees and they bear adverse selection on touch markets; vault size stays small on purpose.
+- **Vault inflation guard**: first deposit >= 10 USDC and 1 USDC of shares locked forever.
+- **Stateless keeper**: all state on chain, every job idempotent, so cron restarts and double runs are safe.
+
+## Cut order if short on time
+Mainnet launch, then the vault (keeper funds from its wallet, Underwrite page hidden), then BTC/ETH (SOL only).
