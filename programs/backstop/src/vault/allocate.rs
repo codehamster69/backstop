@@ -92,6 +92,16 @@ pub fn handler(ctx: Context<Allocate>, amount: u64) -> Result<()> {
         !ctx.accounts.touch_market.resolved,
         BackstopError::AlreadyResolved
     );
+    // A touched market resolves YES for certain, and an expired one can only resolve; new
+    // liquidity in either just hands traders the vault's USDC at a stale price.
+    require!(
+        !ctx.accounts.touch_market.touched,
+        BackstopError::AlreadyTouched
+    );
+    require!(
+        Clock::get()?.unix_timestamp < ctx.accounts.touch_market.end_ts,
+        BackstopError::MarketExpired
+    );
     require!(amount > 0, BackstopError::ZeroAmount);
     require!(
         ctx.accounts.vault_usdc.amount >= amount,
@@ -107,6 +117,11 @@ pub fn handler(ctx: Context<Allocate>, amount: u64) -> Result<()> {
     require_keys_eq!(
         m.no_mint,
         ctx.accounts.no_mint.key(),
+        BackstopError::InvalidPmAccount
+    );
+    require_keys_eq!(
+        m.vault,
+        ctx.accounts.pm_vault.key(),
         BackstopError::InvalidPmAccount
     );
     require_keys_eq!(
