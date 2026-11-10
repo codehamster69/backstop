@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LiteSVM } from "litesvm";
+import { TestSvm } from "./svm";
 import {
   Keypair,
   PublicKey,
@@ -27,9 +27,11 @@ export const PYTH_RECEIVER_ID = new PublicKey("rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQ
 /** Start of the simulated clock, unix seconds. */
 export const START_TS = 1_800_000_000n;
 
+export { TestSvm } from "./svm";
+
 /** A LiteSVM with pm-AMM, Metaplex Token Metadata and the Pyth receiver loaded. */
-export function createSvm(): LiteSVM {
-  const svm = new LiteSVM();
+export function createSvm(): TestSvm {
+  const svm = new TestSvm();
   svm.addProgramFromFile(PM_AMM_ID, join(FIXTURES, "programs", "pm_amm.so"));
   svm.addProgramFromFile(TOKEN_METADATA_ID, join(FIXTURES, "programs", "mpl_token_metadata.so"));
   svm.addProgramFromFile(PYTH_RECEIVER_ID, join(FIXTURES, "programs", "pyth_receiver.so"));
@@ -39,14 +41,14 @@ export function createSvm(): LiteSVM {
   return svm;
 }
 
-export function fundedKeypair(svm: LiteSVM, lamports = 100_000_000_000n): Keypair {
+export function fundedKeypair(svm: TestSvm, lamports = 100_000_000_000n): Keypair {
   const kp = Keypair.generate();
   svm.airdrop(kp.publicKey, lamports);
   return kp;
 }
 
 /** Sends a transaction and throws with program logs if it fails. */
-export function send(svm: LiteSVM, ixs: TransactionInstruction[], payer: Keypair, extraSigners: Keypair[] = []) {
+export function send(svm: TestSvm, ixs: TransactionInstruction[], payer: Keypair, extraSigners: Keypair[] = []) {
   const tx = new Transaction();
   tx.recentBlockhash = svm.latestBlockhash();
   tx.feePayer = payer.publicKey;
@@ -54,14 +56,16 @@ export function send(svm: LiteSVM, ixs: TransactionInstruction[], payer: Keypair
   tx.sign(payer, ...extraSigners);
   const res = svm.sendTransaction(tx);
   if ("err" in res) {
-    throw new Error(`transaction failed: ${String(res.err())}\n${res.meta().logs().join("\n")}`);
+    const msg = `transaction failed: ${String(res.err())}\n${res.meta().logs().join("\n")}`;
+    svm.expireBlockhash();
+    throw new Error(msg);
   }
   svm.expireBlockhash();
   return res;
 }
 
 /** Creates a 6-decimal mock USDC mint. */
-export function createMockUsdc(svm: LiteSVM, payer: Keypair): PublicKey {
+export function createMockUsdc(svm: TestSvm, payer: Keypair): PublicKey {
   const mint = Keypair.generate();
   const rent = svm.minimumBalanceForRentExemption(BigInt(MINT_SIZE));
   send(

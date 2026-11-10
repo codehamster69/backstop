@@ -32,6 +32,6 @@ jobs:
       - name: Install Anchor 1.0.1
         run: cargo install anchor-cli --version 1.0.1 --locked
       - run: pnpm install --frozen-lockfile
-      - run: anchor build
+      - run: anchor build --ignore-keys
       - run: pnpm -r build
       - run: pnpm -r test

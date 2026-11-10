@@ -16,7 +16,8 @@ Built for the Solana "Perps and Prediction Markets" hackathon.
 | Rust | 1.89.0 | `rust-toolchain.toml` |
 | Solana CLI (Agave) | 3.0.14 | `Anchor.toml` |
 | Anchor | 1.0.1 | `Anchor.toml`, `programs/backstop/Cargo.toml` |
-| LiteSVM (tests) | 0.8.x (web3.js v1 API) | `tests/package.json` |
+| Solana platform-tools | v1.52 (chosen by Anchor 1.0.1) | `anchor-cli` |
+| LiteSVM (tests) | 1.6.x, wrapped to the web3.js v1 API by `tests/harness/svm.ts` | `tests/package.json` |
 
 ## Setup
 
@@ -26,14 +27,17 @@ cargo install anchor-cli --version 1.0.1 --locked
 curl -sSfL -o /tmp/agave-install.sh https://release.anza.xyz/v3.0.14/install && sh /tmp/agave-install.sh
 
 pnpm install
-anchor build        # builds programs/backstop, writes target/idl/backstop.json
+anchor build --ignore-keys   # builds programs/backstop, writes target/idl/backstop.json
 pnpm -r build       # type-checks and builds every package
 pnpm -r test        # unit tests plus the LiteSVM harness test
 ```
 
-The CI workflow runs exactly `pnpm install && anchor build && pnpm -r build && pnpm -r test`, but it is manual-only (`workflow_dispatch`) while Actions minutes are exhausted.
+The CI workflow runs exactly `pnpm install && anchor build --ignore-keys && pnpm -r build && pnpm -r test`, but it is manual-only (`workflow_dispatch`) while Actions minutes are exhausted.
 
-**Known gap:** `anchor build` has not been verified yet. The scaffold was created in a sandbox that could not install the Solana CLI. The first person with a working toolchain should run `anchor build` and fix any issue in `programs/backstop` or the toolchain pins.
+`anchor build` was first verified on Nov 10, 2026 (WP03) with Agave 3.0.14 and Anchor CLI 1.0.1. Notes:
+- `--ignore-keys`: without the devnet program keypair in `target/deploy/`, Anchor generates a random one and refuses to build. With the keypair (deploys only) plain `anchor build` works.
+- The Anchor macro crates (`anchor-syn`, `anchor-derive-*`, `anchor-attribute-*`) are pinned to 1.0.1 in `Cargo.lock`. Letting them float to 1.2.x breaks the build (their codegen calls functions anchor-lang 1.0.1 does not have). Don't run a blanket `cargo update`.
+- Anchor 1.0.1 builds with platform-tools v1.52. `cargo-build-sbf` downloads it on first use, which needs api.github.com.
 
 Copy `.env.example` to `.env` for local config. Never commit `.env` or keypairs.
 
