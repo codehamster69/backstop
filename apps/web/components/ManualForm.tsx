@@ -29,7 +29,7 @@ export function ManualForm({ onAdd }: { onAdd: (p: PerpPosition) => void }) {
     <label className="block">
       <span className="label">{label}</span>
       <input
-        className="input mt-1"
+        className="input mt-1.5"
         inputMode="decimal"
         placeholder={ph}
         value={f[k]}
@@ -41,11 +41,11 @@ export function ManualForm({ onAdd }: { onAdd: (p: PerpPosition) => void }) {
   );
 
   return (
-    <form onSubmit={submit} className="card-pad space-y-4" data-testid="manual-form">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <form onSubmit={submit} className="card-pad space-y-5" data-testid="manual-form">
+      <div className="grid gap-x-4 gap-y-4 min-[640px]:grid-cols-2">
         <label className="block">
           <span className="label">Asset</span>
-          <select className="input mt-1" value={f.asset} onChange={(e) => set("asset")(e.target.value as Asset)} aria-label="Asset">
+          <select className="input mt-1.5" value={f.asset} onChange={(e) => set("asset")(e.target.value as Asset)} aria-label="Asset">
             <option>SOL</option>
             <option>BTC</option>
             <option>ETH</option>
@@ -53,7 +53,7 @@ export function ManualForm({ onAdd }: { onAdd: (p: PerpPosition) => void }) {
         </label>
         <div>
           <span className="label">Side</span>
-          <div className="mt-1 grid grid-cols-2 gap-1 rounded-lg border border-line bg-bg p-1" role="radiogroup" aria-label="Side">
+          <div className="mt-1.5 flex h-11 gap-[22px] border-b border-seam" role="radiogroup" aria-label="Side">
             {(["long", "short"] as const).map((s) => (
               <button
                 type="button"
@@ -61,11 +61,10 @@ export function ManualForm({ onAdd }: { onAdd: (p: PerpPosition) => void }) {
                 role="radio"
                 aria-checked={f.side === s}
                 onClick={() => set("side")(s)}
-                className={`rounded-md py-1 text-sm font-semibold capitalize ${
-                  f.side === s ? (s === "long" ? "bg-mint/15 text-mint" : "bg-coral/15 text-coral") : "text-dim"
-                }`}
+                className={`relative text-[14.5px] transition-colors ${f.side === s ? "text-bone" : "text-mist hover:text-bone"}`}
               >
-                {s}
+                {s === "long" ? "Long" : "Short"}
+                {f.side === s && <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-brass" aria-hidden />}
               </button>
             ))}
           </div>
@@ -83,7 +82,7 @@ export function ManualForm({ onAdd }: { onAdd: (p: PerpPosition) => void }) {
         <button className="btn-ghost" type="button" onClick={example}>
           Fill an example
         </button>
-        <span className="text-xs text-faint">Find the liquidation price in your perp venue's position panel.</span>
+        <span className="t-fine">Find the liquidation price in your perp venue's position panel.</span>
       </div>
     </form>
   );

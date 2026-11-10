@@ -1,0 +1,147 @@
+# Backstop program security review (WP11)
+
+Reviewed: `programs/backstop` at `36439bb` (WP03 oracle + WP04 vault, both merged).
+Fixes: commit `2b6e380`. Regression tests: `tests/security.test.ts` (one test per finding;
+each fails against the pre-fix binary and passes after). Date: Nov 10, 2026.
+
+Scope is the Backstop program only. pm-AMM, Pyth and Metaplex are treated as external
+dependencies (see Trust assumptions).
+
+## Findings and fixes
+
+| ID | Severity | Finding | Fix |
+|---|---|---|---|
+| F1 | High | `initialize` made its first caller the admin. Anyone watching the deploy could call it first, become admin and keeper, and own the config (keeper, fee destination, grace) forever, since `Config` is a singleton. | `initialize` takes this program's `ProgramData` (PDA `[program_id]` of the upgradeable loader) and requires `admin == upgrade_authority` (`NotUpgradeAuthority`). An immutable program cannot be initialized. |
+| F2 | Medium | `initialize` and `init_vault` created the `MarketAuthority` and `VaultAuthority` USDC ATAs with `init`. ATA creation is permissionless, so anyone could create either ATA first and make `initialize` / `init_vault` fail forever (the PDAs are fixed, so there is no retry). | Both use `init_if_needed`. Safe for ATAs: the ATA program fixes owner and mint, and only the PDA owner can set a delegate or close authority. A pre-funded ATA's balance just becomes fees / first-depositor money. |
+| F3 | Medium | Fee sniping. `sweep_fees` is permissionless and raises the vault share price in one step. While the vault was Open, anyone could deposit, sweep and withdraw in one transaction and take a pro-rata cut of fees earned before they joined (test: a 1,000 USDC sniper took 9.09 of 10 USDC of fees from a 100 USDC holder). | When `fee_destination` is the vault USDC and the vault is Open, `sweep_fees` moves nothing and emits `FeeSweepDeferred`. Fees are swept while Live, when deposits and withdrawals are closed. `sweep_fees` now takes the `vault` PDA as its last account (it may not exist). |
+| F4 | Medium | `allocate` only checked `!resolved`. The keeper (or a compromised keeper) could allocate vault USDC into a market already **touched** (YES is certain, the pool still quotes the old price) or already **expired** (no new risk to price, only arbitrage), handing traders vault money. | `allocate` requires `!touched` (`AlreadyTouched`) and `now < end_ts` (`MarketExpired`). It also checks `pm_vault == market.vault` (defense in depth; pm-AMM checks it too). |
+| F5 | Medium | `end_epoch` needs every allocation settled, and `settle` needs the pm-AMM market resolved. An allocation into a market that never resolves (far-future `end_ts` from a faulty or compromised keeper, or a pm-AMM upgrade that breaks `resolve_market` / the claims / the account layouts we read) kept the vault Live and every underwriter's USDC locked forever. | New admin-only `abandon_allocation()` (Live only). Refuses a resolved market (`MarketResolvedUseSettle`: settle it instead). Marks the allocation settled and decrements `active_allocations`, so the epoch can end. The LP position stays with `VaultAuthority`; recovering it needs a program upgrade, and its value is outside the share price after the write-off. |
+
+## Checklist (WP11 brief)
+
+1. **`record_touch`** — no issue. Owner must be the Pyth receiver (`InvalidPriceOwner`), the
+   8-byte `PriceUpdateV2` discriminator must match, verification must be `Full` (Partial is
+   rejected), `feed_id` must match, and `start_ts <= publish_time <= end_ts`. Only the
+   receiver can write accounts it owns, and it only writes Wormhole-verified messages, so a
+   price that passes is a real Pyth price for that feed at that time. Exponent handling is
+   exact: for exponents finer than e8 the barrier is scaled up instead of truncating the
+   price, so rounding cannot create a touch; every multiply is checked (`MathOverflow`);
+   `price <= 0` is rejected. Historical updates are accepted on purpose (late proofs).
+2. **`resolve`** — no code issue. Requires `!resolved`, `now >= end_ts`, and for NO
+   `now >= end_ts + grace_secs`; pm-AMM also rejects a second or early resolution. A NO
+   resolution can still beat a valid touch proof that nobody posts within the grace window:
+   that is the design (accepted risk A1). Admin can change `grace_secs` for live markets
+   (accepted risk A2).
+3. **PDA seeds and token accounts** — no issue. `TouchMarket` and `Allocation` are keyed by
+   the pm-AMM market, and every handler checks `pm_market == touch_market.pm_market` /
+   `allocation.pm_market`. A `TouchMarket` only exists for markets created through the
+   `MarketAuthority` CPI, so it proves the market is ours. Vault USDC, share mint and locked
+   shares are checked by address against `Vault`; the YES/NO accounts are the
+   `VaultAuthority` ATAs of the market's own mints (read from the pm-AMM `Market`, owner and
+   discriminator checked); the LP position is derived. User accounts are constrained by mint
+   and owner. Pre-created ATAs: F2.
+4. **Vault share math** — no issue in the math; one path fixed (F3). Both directions round
+   down (against the user), u128 intermediates; round-trip never profits (unit test). First
+   deposit >= 10 USDC with 1 USDC of shares locked forever defeats the inflation attack
+   (vault test 7). Donations go pro rata to holders. Deposits and withdrawals are rejected
+   while Live; the only other paths that move vault value are `settle` (Live only, since an
+   unsettled allocation implies Live), `sweep_fees` (F3) and plain transfers in (donations).
+   Edge: if a market loses the whole vault, shares exist with 0 USDC and deposits fail with
+   `VaultEmpty` until anyone donates one raw unit (accepted, A5).
+5. **`allocate` / `settle` / `end_epoch`** — fixed F4 and F5. The keeper cannot allocate to a
+   pm-AMM market it controls outside Backstop: `TouchMarket` must exist, which only
+   `create_touch_market` makes, with `MarketAuthority` as `market.authority` (test 6).
+   `settle` cannot be pointed at the wrong market or token accounts: every account is pinned
+   by the allocation, the pm-AMM market's fields or a derivation. It predicts pm-AMM's
+   pending residuals rounding down, so the residual CPI is never called when it would fail.
+6. **`sweep_fees` destination** — no issue. Destination must equal `config.fee_destination`,
+   which only the admin sets (`set_config`, `init_vault`). Fee sniping: F3.
+7. **Lamports of `MarketAuthority` / `VaultAuthority`** — no issue. Both are system-owned
+   PDAs that only this program can sign for. `create_touch_market` tops `MarketAuthority` up
+   to a fixed budget and refunds the rest to the keeper keeping `rent.minimum_balance(0)`;
+   `allocate` tops `VaultAuthority` up to the `LpPosition` rent plus its own minimum. Neither
+   has any instruction that moves lamports out to an arbitrary account. Lamports donated to
+   `MarketAuthority` go to the next keeper refund; rent from YES/NO accounts closed by
+   pm-AMM accumulates in `VaultAuthority` (small, not swept).
+8. **Keeper key compromise** — see below.
+
+## Keeper key compromise
+
+An attacker with the keeper key **can**:
+- Create markets with any feed id, barrier, expiry, seed price and name (names are free text,
+  so a market can be mislabeled; a bogus feed id can never touch).
+- Start an epoch and allocate up to all vault USDC into markets it created, then trade
+  against that liquidity. The worst case is a mispriced market: for example an Up market
+  whose barrier is already below spot, seeded at 1% YES. The attacker buys YES cheaply from
+  the vault's pool, posts the touch and collects at expiry. **This can drain allocated vault
+  capital.** F4 blocks the version where the touch is already recorded on chain, not the
+  version where it is merely already true off chain.
+- Lock the vault until its markets resolve by allocating to far-future markets (F5: the admin
+  can then write them off).
+- Spend its own SOL on rent.
+
+It **cannot**: move vault USDC anywhere except into pm-AMM pools of Backstop markets; mint or
+burn shares; withdraw for anyone; change config, the fee destination or the admin; resolve a
+market against Pyth (touches need a verified price, NO needs `end_ts + grace`); sweep fees
+elsewhere; take lamports from either PDA beyond its own top-up refunds.
+
+Response: the admin rotates the keeper with `set_config`, and uses `abandon_allocation` for
+markets that should not hold the vault hostage.
+
+Recommended follow-ups (interface changes, not made here; SPEC owner decides):
+- `create_touch_market` takes a Pyth price account and rejects a barrier already crossed,
+  and caps `end_ts` (for example 30 days).
+- An admin-set cap per allocation (fraction of vault USDC) in `Config`.
+- `Allocation.abandoned` flag so a written-off LP position can be recovered by `settle`
+  later instead of needing an upgrade.
+
+## Accepted risks
+
+- **A1 Unposted touches.** A touch only counts if someone posts the Pyth proof before
+  `end_ts + grace_secs` (default 600 s). If no one does (keeper down, RPC outage), the market
+  resolves NO. The keeper posts proofs; traders can too (Hermes keeps history).
+- **A2 Admin controls `grace_secs`** for live markets, including setting it to 0 while a
+  market is in grace. Admin is trusted.
+- **A3 Wicks and confidence.** A single Pyth print through the barrier counts; the confidence
+  interval is ignored (SPEC 9).
+- **A4 LP adverse selection.** After a touch the pool keeps trading until resolution and
+  arbitrageurs buy YES from it. Vault LPs carry this loss by design (SPEC 9); keep the vault
+  small.
+- **A5 Wiped vault.** If shares exist and vault USDC is 0, deposits fail until anyone
+  donates one raw unit.
+- **A6 pm-AMM market id squatting.** pm-AMM market ids are global; anyone can take an id
+  first. The keeper retries with another id (DoS only).
+- **A7 Fees between epochs.** Fees earned while the vault is Open wait in the
+  `MarketAuthority` ATA and are swept in the next Live epoch, so they go to whoever is in the
+  vault for that epoch.
+- **A8 Abandoned value.** Capital written off with `abandon_allocation` leaves the share
+  price; holders who withdraw before a recovery upgrade do not get it.
+- **A9 Fixed offsets.** `settle` reads pm-AMM `Market` / `LpPosition` by fixed offsets
+  (`vault/pm_amm_lp.rs`). A pm-AMM layout change breaks `settle`; F5 is the way out.
+
+## Trust assumptions
+
+- **pm-AMM** (`GV1FMG…N16y`) is unaudited and upgradeable by a single key we do not control.
+  Its upgrade authority could change swap, LP or claim logic and take every USDC in every
+  pool, including all allocated vault capital and all traders' collateral. Backstop cannot
+  defend against this. Keep mainnet amounts small.
+- **Pyth.** We trust the Pyth receiver program (`rec5EK…tFJ`) to write only
+  Wormhole-verified updates, Wormhole guardians to sign honestly, and Pyth publishers to
+  report real prices. A wrong Pyth price resolves markets wrong.
+- **Admin** (the program upgrade authority at `initialize`): can rotate the keeper, change
+  the fee destination and grace period, write off allocations, and upgrade the program,
+  which means it can do anything. Use a hardware wallet or multisig before mainnet.
+- **Keeper**: see above. Trusted for pricing and allocation sizing.
+- **Metaplex Token Metadata**: only used at market creation; a failure there only blocks
+  new markets.
+
+## Interface changes (for SDK, keeper, deploy)
+
+- `initialize`: new last account `program_data` (this program's `ProgramData`), and the
+  signer must be the upgrade authority. Run it from the deploy wallet.
+- `sweep_fees`: new last account `vault` (PDA `["vault"]`). Anchor's TS client resolves it
+  automatically, so `BackstopClient.sweepFees` needs no change (SDK tests pass). Sweep
+  before `end_epoch`, not after.
+- `allocate`: new failures `AlreadyTouched`, `MarketExpired`.
+- New instruction `abandon_allocation()` (admin). New errors 6036..6038, new events
+  `FeeSweepDeferred`, `AllocationAbandoned`. Account layouts are unchanged.

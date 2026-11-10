@@ -32,7 +32,7 @@ import {
 } from "./index";
 
 const ROOT = join(FIXTURES, "..", "..");
-export const BACKSTOP_SO = join(ROOT, "target", "deploy", "backstop.so");
+export const BACKSTOP_SO = process.env.BACKSTOP_SO ?? join(ROOT, "target", "deploy", "backstop.so");
 export const BACKSTOP_IDL_PATH = join(ROOT, "packages", "sdk", "src", "idl", "backstop.json");
 export const BACKSTOP_IDL = JSON.parse(readFileSync(BACKSTOP_IDL_PATH, "utf8"));
 export const BACKSTOP_ID = new PublicKey(BACKSTOP_IDL.address);
@@ -119,6 +119,7 @@ export function initializeIx(p: {
       r(SystemProgram.programId),
       r(TOKEN_PROGRAM_ID),
       r(ASSOCIATED_TOKEN_PROGRAM_ID),
+      r(programDataPda()),
     ],
     data: Buffer.concat([idlDisc("instructions", "initialize"), p.keeper.toBuffer(), p.feeDestination.toBuffer(), i64le(p.graceSecs)]),
   });
@@ -197,7 +198,7 @@ export function sweepFeesIx(p: { collateralMint: PublicKey; feeDestination: Publ
   const authority = marketAuthorityPda();
   return new TransactionInstruction({
     programId: BACKSTOP_ID,
-    keys: [r(configPda()), r(authority), w(ata(p.collateralMint, authority)), w(p.feeDestination), r(TOKEN_PROGRAM_ID)],
+    keys: [r(configPda()), r(authority), w(ata(p.collateralMint, authority)), w(p.feeDestination), r(TOKEN_PROGRAM_ID), r(vaultPdaAddr())],
     data: idlDisc("instructions", "sweep_fees"),
   });
 }
@@ -439,6 +440,33 @@ export function sendFail(svm: LiteSVM, ixs: TransactionInstruction[], payer: Key
   return logs;
 }
 
+// ---- upgradeable deploy --------------------------------------------------------
+export const BPF_UPGRADEABLE_LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
+export const programDataPda = () => PublicKey.findProgramAddressSync([BACKSTOP_ID.toBuffer()], BPF_UPGRADEABLE_LOADER)[0];
+const vaultPdaAddr = () => PublicKey.findProgramAddressSync([Buffer.from("vault")], BACKSTOP_ID)[0];
+
+/**
+ * Loads backstop as a BPF upgradeable program whose upgrade authority is `authority`
+ * (`null` = immutable), like a real `solana program deploy`. `initialize` checks it.
+ */
+export function addBackstopUpgradeable(svm: LiteSVM, authority: PublicKey | null) {
+  const elf = readFileSync(BACKSTOP_SO);
+  const programData = programDataPda();
+  // UpgradeableLoaderState::ProgramData { slot: u64, upgrade_authority_address: Option<Pubkey> } + ELF
+  const header = Buffer.alloc(4 + 8 + 1 + 32);
+  header.writeUInt32LE(3, 0);
+  if (authority) {
+    header[12] = 1;
+    authority.toBuffer().copy(header, 13);
+  }
+  const pdData = Buffer.concat([header, elf]);
+  svm.setAccount(programData, { lamports: svm.minimumBalanceForRentExemption(BigInt(pdData.length)), data: pdData, owner: BPF_UPGRADEABLE_LOADER });
+  const progData = Buffer.alloc(4 + 32);
+  progData.writeUInt32LE(2, 0);
+  programData.toBuffer().copy(progData, 4);
+  svm.setAccount(BACKSTOP_ID, { lamports: svm.minimumBalanceForRentExemption(36n), data: progData, owner: BPF_UPGRADEABLE_LOADER, executable: true });
+}
+
 export function setTime(svm: LiteSVM, ts: bigint) {
   const clock = svm.getClock();
   clock.unixTimestamp = ts;
@@ -460,8 +488,8 @@ export const GRACE_SECS = 600n;
 export function setupEnv(): Env {
   if (!existsSync(BACKSTOP_SO)) throw new Error(`${BACKSTOP_SO} missing: run \`anchor build --ignore-keys\` first`);
   const svm = createSvm();
-  svm.addProgramFromFile(BACKSTOP_ID, BACKSTOP_SO);
   const admin = fundedKeypair(svm);
+  addBackstopUpgradeable(svm, admin.publicKey);
   const keeper = fundedKeypair(svm);
   const usdc = createMockUsdc(svm, admin);
   const feeDestination = createAta(svm, admin, usdc, admin.publicKey);

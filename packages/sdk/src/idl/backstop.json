@@ -8,6 +8,94 @@
   },
   "instructions": [
     {
+      "name": "abandon_allocation",
+      "docs": [
+        "Admin only, Live only. Writes off an allocation whose market cannot be settled, so",
+        "`end_epoch` is never blocked forever. See `vault/abandon_allocation.rs`."
+      ],
+      "discriminator": [
+        59,
+        48,
+        198,
+        40,
+        83,
+        36,
+        254,
+        153
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "allocation",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  108,
+                  108,
+                  111,
+                  99
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "allocate",
       "docs": [
         "Keeper only, Live only. Deposits vault USDC as pm-AMM liquidity in a Backstop market."
@@ -986,7 +1074,8 @@
         {
           "name": "vault_usdc",
           "docs": [
-            "The vault's USDC: ATA of (`VaultAuthority`, collateral mint)."
+            "The vault's USDC: ATA of (`VaultAuthority`, collateral mint). `init_if_needed` because",
+            "anyone can create this ATA ahead of time, which would block a plain `init` forever."
           ],
           "writable": true,
           "pda": {
@@ -1251,7 +1340,9 @@
         {
           "name": "authority_usdc",
           "docs": [
-            "The `MarketAuthority` USDC ATA. pm-AMM pays the creator half of the swap fee here."
+            "The `MarketAuthority` USDC ATA. pm-AMM pays the creator half of the swap fee here.",
+            "`init_if_needed`: anyone can create an ATA for any owner, so a plain `init` could be",
+            "blocked forever by creating this account first. The ATA program fixes owner and mint."
           ],
           "writable": true,
           "pda": {
@@ -1355,6 +1446,92 @@
         {
           "name": "associated_token_program",
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "program_data",
+          "docs": [
+            "This program's `ProgramData`. Only the upgrade authority may initialize, so a",
+            "front-runner cannot claim `admin` between deploy and `initialize`. Last in the list so",
+            "clients that predate it can append it."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  181,
+                  41,
+                  77,
+                  1,
+                  150,
+                  162,
+                  80,
+                  251,
+                  132,
+                  94,
+                  191,
+                  230,
+                  147,
+                  3,
+                  19,
+                  80,
+                  39,
+                  251,
+                  231,
+                  52,
+                  236,
+                  38,
+                  141,
+                  177,
+                  140,
+                  23,
+                  138,
+                  15,
+                  105,
+                  133,
+                  70,
+                  241
+                ]
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                2,
+                168,
+                246,
+                145,
+                78,
+                136,
+                161,
+                176,
+                226,
+                16,
+                21,
+                62,
+                247,
+                99,
+                174,
+                43,
+                0,
+                194,
+                185,
+                61,
+                22,
+                193,
+                36,
+                210,
+                192,
+                83,
+                122,
+                16,
+                4,
+                128,
+                0,
+                0
+              ]
+            }
+          }
         }
       ],
       "args": [
@@ -1925,6 +2102,26 @@
         {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "Read in the handler. Last in the list so clients that predate it can append it."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
         }
       ],
       "args": []
@@ -2094,6 +2291,19 @@
       ]
     },
     {
+      "name": "AllocationAbandoned",
+      "discriminator": [
+        122,
+        71,
+        227,
+        16,
+        32,
+        218,
+        157,
+        191
+      ]
+    },
+    {
       "name": "AllocationSettled",
       "discriminator": [
         4,
@@ -2156,6 +2366,19 @@
         115,
         2,
         97
+      ]
+    },
+    {
+      "name": "FeeSweepDeferred",
+      "discriminator": [
+        37,
+        38,
+        46,
+        11,
+        187,
+        90,
+        32,
+        155
       ]
     },
     {
@@ -2430,6 +2653,21 @@
       "code": 6035,
       "name": "PmMarketNotResolved",
       "msg": "pm-AMM market is not resolved"
+    },
+    {
+      "code": 6036,
+      "name": "NotUpgradeAuthority",
+      "msg": "Signer is not the program's upgrade authority"
+    },
+    {
+      "code": 6037,
+      "name": "MarketExpired",
+      "msg": "Market has reached end_ts"
+    },
+    {
+      "code": 6038,
+      "name": "MarketResolvedUseSettle",
+      "msg": "pm-AMM market is resolved; use settle"
     }
   ],
   "types": [
@@ -2483,6 +2721,30 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AllocationAbandoned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "epoch",
+            "type": "u64"
+          },
+          {
+            "name": "active_allocations",
+            "type": "u16"
           }
         ]
       }
@@ -2650,6 +2912,22 @@
           },
           {
             "name": "share_supply",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeeSweepDeferred",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "epoch",
             "type": "u64"
           }
         ]

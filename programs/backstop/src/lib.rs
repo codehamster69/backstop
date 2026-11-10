@@ -129,4 +129,10 @@ pub mod backstop {
     pub fn end_epoch(ctx: Context<EndEpoch>) -> Result<()> {
         vault::end_epoch::handler(ctx)
     }
+
+    /// Admin only, Live only. Writes off an allocation whose market cannot be settled, so
+    /// `end_epoch` is never blocked forever. See `vault/abandon_allocation.rs`.
+    pub fn abandon_allocation(ctx: Context<AbandonAllocation>) -> Result<()> {
+        vault::abandon_allocation::handler(ctx)
+    }
 }

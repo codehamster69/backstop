@@ -110,3 +110,17 @@ pub struct EpochEnded {
     pub usdc_balance: u64,
     pub share_supply: u64,
 }
+
+#[event]
+pub struct AllocationAbandoned {
+    pub pm_market: Pubkey,
+    pub amount: u64,
+    pub epoch: u64,
+    pub active_allocations: u16,
+}
+
+#[event]
+pub struct FeeSweepDeferred {
+    pub amount: u64,
+    pub epoch: u64,
+}
