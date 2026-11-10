@@ -2,7 +2,7 @@
 // tokens) as numbers. We do not re-derive the pm-AMM curve; the only thing added here is the
 // time-decayed liquidity (L_eff = L0 * sqrt(seconds remaining), verified against on-chain
 // prices) and the inverse of `estimateSwapOutput` for selling.
-import { capitalPhi, estimateSwapOutput, i80f48ToNumber, phi, poolValue, priceFromReserves } from "@pm-amm/sdk/math";
+import { capitalPhi, estimateSwapOutput, i80f48ToNumber, phi, phiInv, poolValue, priceFromReserves } from "@pm-amm/sdk/math";
 import { SWAP_FEE_BPS } from "./constants";
 
 export interface Pool {
@@ -16,6 +16,7 @@ interface PmMarketLike {
   reserveNo: unknown;
   lZero: unknown;
   endTs: { toNumber(): number };
+  lastAccrualTs?: { toNumber(): number };
   resolved: boolean;
   winningSide: number;
 }
@@ -25,11 +26,21 @@ export function poolAt(m: PmMarketLike, now: number): Pool | null {
   const remaining = m.endTs.toNumber() - now;
   const lZero = i80f48ToNumber(m.lZero as never);
   if (m.resolved || remaining <= 0 || !(lZero > 0)) return null;
-  return {
-    reserveYes: i80f48ToNumber(m.reserveYes as never),
-    reserveNo: i80f48ToNumber(m.reserveNo as never),
-    lEff: lZero * Math.sqrt(remaining),
-  };
+  const reserveYes = i80f48ToNumber(m.reserveYes as never);
+  const reserveNo = i80f48ToNumber(m.reserveNo as never);
+  const lEff = lZero * Math.sqrt(remaining);
+  // The stored reserves are only on the curve for L_eff at `lastAccrualTs`; pm-AMM re-accrues them
+  // (keeping the price) at the next swap. Quote against the accrued state, not the stale one.
+  const lastRemaining = m.lastAccrualTs ? m.endTs.toNumber() - m.lastAccrualTs.toNumber() : remaining;
+  if (lastRemaining > remaining && lastRemaining > 0) {
+    const price = priceFromReserves(reserveYes, reserveNo, lZero * Math.sqrt(lastRemaining));
+    if (price > 0 && price < 1) {
+      const u = phiInv(price);
+      const y = lEff * (u * capitalPhi(u) + phi(u));
+      return { reserveYes: y - lEff * u, reserveNo: y, lEff };
+    }
+  }
+  return { reserveYes, reserveNo, lEff };
 }
 
 export const poolPrice = (p: Pool) => priceFromReserves(p.reserveYes, p.reserveNo, p.lEff);
