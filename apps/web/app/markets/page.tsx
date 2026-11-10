@@ -53,6 +53,7 @@ export default function MarketsPage() {
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const markets = useAsync(() => data.fetchTouchMarkets(), [data]);
   const spots = useAsync(() => data.getSpotPrices(), [data]);
+  const covers = useAsync(async () => (data.getCoversOutstanding ? data.getCoversOutstanding() : null), [data]);
 
   const rows = useMemo(() => {
     const list = (markets.data ?? []).filter((m) => {
@@ -98,6 +99,7 @@ export default function MarketsPage() {
           items={[
             { label: "Markets", value: open.length },
             { label: "Total liquidity", value: usd(open.reduce((s, m) => s + m.liquidityUsd, 0), 0) },
+            ...(covers.data != null ? [{ label: "Covers outstanding", value: usd(covers.data, 0) }] : []),
           ]}
         />
       ) : (

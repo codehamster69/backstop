@@ -5,7 +5,7 @@ export type Cluster = "devnet" | "mainnet-beta";
 export const CLUSTER: Cluster =
   process.env.NEXT_PUBLIC_CLUSTER === "mainnet-beta" ? "mainnet-beta" : "devnet";
 
-// Until WP09 wires the chain, anything other than "live" runs on the mock layer.
+// "live" reads the chain through ChainData; anything else runs on the mock layer.
 export const DATA_MODE: "mock" | "live" = process.env.NEXT_PUBLIC_DATA === "live" ? "live" : "mock";
 
 export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL || "";

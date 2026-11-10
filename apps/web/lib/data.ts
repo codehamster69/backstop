@@ -11,6 +11,7 @@ import type { PublicKey } from "@solana/web3.js";
 import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
 import { DATA_MODE } from "./config";
 import { MockData } from "./mock";
+import { ChainData, type ChainWallet } from "./chain";
 
 export interface VaultView {
   state: "open" | "live";
@@ -49,6 +50,8 @@ export interface DataLayer {
   // UI helpers
   getSpotPrices(): Promise<SpotPrices>;
   getUsdcBalance(owner: PublicKey | string): Promise<number>;
+  /** Live layer only: USD of cover outstanding across open markets. */
+  getCoversOutstanding?(): Promise<number>;
 }
 
 export class NotConnectedError extends Error {
@@ -59,9 +62,7 @@ export class NotConnectedError extends Error {
 }
 
 /** `owner` is the connected wallet's base58 address, or null when none is connected. */
-export function getData(owner: string | null): DataLayer {
-  if (DATA_MODE === "live") {
-    throw new Error("Live data is wired in WP09. Set NEXT_PUBLIC_DATA=mock.");
-  }
+export function getData(owner: string | null, wallet: ChainWallet | null = null): DataLayer {
+  if (DATA_MODE === "live") return new ChainData(owner, wallet);
   return new MockData(owner);
 }
