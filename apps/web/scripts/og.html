@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Source of app/opengraph-image.png. Render with: node scripts/og.mjs -->
+<style>
+  @font-face { font-family: "Fraunces"; src: url("../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist"; src: url("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; }
+  body { width: 1200px; height: 630px; background: #07161a; color: #efe9dc; position: relative; overflow: hidden; font-family: "Geist", sans-serif; }
+  .lockup { position: absolute; left: 88px; top: 92px; display: flex; align-items: center; gap: 15px; }
+  .lockup span { font-family: "Fraunces"; font-weight: 500; font-size: 34px; letter-spacing: -0.02em; font-variation-settings: "opsz" 144; }
+  h1 { position: absolute; left: 84px; top: 176px; margin: 0; font-family: "Fraunces"; font-weight: 400; font-size: 112px; line-height: 1.02; letter-spacing: -0.03em; font-variation-settings: "opsz" 144; }
+  p { position: absolute; left: 88px; top: 312px; margin: 0; font-size: 26px; color: #9fb2b5; }
+  svg.line { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+  <div class="lockup">
+    <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="13" r="7.5" fill="#efe9dc" />
+      <rect x="3" y="21.5" width="26" height="4" rx="1" fill="#e8b04a" />
+    </svg>
+    <span>Backstop</span>
+  </div>
+  <h1>Liquidation, covered.</h1>
+  <p>Liquidation insurance for perp traders, resolved by Pyth.</p>
+  <svg class="line" width="1200" height="630" viewBox="0 0 1200 630" aria-hidden="true">
+    <defs>
+      <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0">
+        <stop offset="0" stop-color="#e8b04a" stop-opacity="0" />
+        <stop offset=".1" stop-color="#e8b04a" />
+        <stop offset=".9" stop-color="#e8b04a" />
+        <stop offset="1" stop-color="#e8b04a" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="zone" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e8b04a" stop-opacity=".16" />
+        <stop offset="1" stop-color="#e8b04a" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <rect x="0" y="482" width="1200" height="148" fill="url(#zone)" />
+    <path d="M0 482 L1200 482" stroke="url(#fade)" stroke-width="4" />
+    <circle cx="840" cy="458" r="22" fill="#efe9dc" />
+  </svg>
+</body>
+</html>

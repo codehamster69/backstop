@@ -41,7 +41,7 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
             className="flex min-h-[60vh] items-center lg:min-h-[70vh]"
           >
             <div className="flex gap-4">
-              <span className="num font-display text-[30px] leading-[1.1] text-brass" aria-hidden>
+              <span className="num font-display text-[30px] leading-[1.1] text-fog" aria-hidden>
                 {i + 1}
               </span>
               <div>

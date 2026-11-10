@@ -277,7 +277,7 @@ export function PositionCard({
                 <b data-testid="premium-pct">{quote ? <RollingNumber value={quote.premiumUsd / pos.collateralUsd} format={(n) => pct(n)} /> : "–"}</b>
               </div>
               <div className="kv">
-                <span>Payout if touched</span>
+                <span>Payout at expiry if touched</span>
                 <b className="pay" data-testid="payout">
                   <RollingNumber value={tokens} format={usd} />
                 </b>

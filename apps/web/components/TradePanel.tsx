@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CoverQuote, TouchMarketView } from "@backstop/core";
 import { SWAP_FEE } from "@/lib/constants";
 import { marketStatus, num, pct, price, usd } from "@/lib/format";
+import { dateLabel } from "@/lib/marketText";
 import { messageOf, useAsync, useNow, useTx } from "@/lib/hooks";
 import { useApp } from "./Providers";
 import { ErrorNote, KV, SlippageControl, Spinner, TxStatus } from "./ui";
@@ -64,13 +65,23 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       ? side === "buy"
         ? quote && (
             <>
-              Pay <span className="text-bone">{usd(quote.premiumUsd)}</span> now. Get <span className="text-brass">{usd(n)}</span> if {market.asset} touches{" "}
-              <span className="text-bone">{price(market.barrier)}</span>.
+              Pay <b className="num font-normal text-bone">{usd(quote.premiumUsd)}</b> now.{" "}
+              {status === "touched" ? (
+                <>
+                  Get <b className="num font-normal text-brass">{usd(n)}</b> at expiry, {dateLabel(market.endTs)}. {market.asset} already touched{" "}
+                  <b className="num font-normal text-bone">{price(market.barrier)}</b>.
+                </>
+              ) : (
+                <>
+                  Get <b className="num font-normal text-brass">{usd(n)}</b> if {market.asset} touches{" "}
+                  <b className="num font-normal text-bone">{price(market.barrier)}</b> before {dateLabel(market.endTs)}.
+                </>
+              )}
             </>
           )
         : (
             <>
-              Sell <span className="text-bone">{num(n)}</span> cover for about <span className="text-bone">{usd(sellProceeds)}</span>.
+              Sell <b className="num font-normal text-bone">{num(n)}</b> cover now for about <b className="num font-normal text-bone">{usd(sellProceeds)}</b>.
             </>
           )
       : null;
@@ -98,15 +109,17 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       </div>
 
       {!tradable && (
-        <ErrorNote
-          message={
-            status === "awaiting"
-              ? "Trading is closed. This market expired and is waiting to be resolved."
-              : "This market is resolved. Claim winnings from your Portfolio."
-          }
-        />
+        <p className="text-[14px] text-mist" role="note">
+          {status === "awaiting"
+            ? "Trading is closed. This market expired and is waiting to be resolved."
+            : status === "resolved-yes"
+              ? "This market paid. If you hold cover, claim it from your Portfolio."
+              : "This market lapsed without a touch, so trading is closed."}
+        </p>
       )}
 
+      {tradable && (
+        <>
       <div>
         <div className="flex items-baseline justify-between">
           <label className="label" htmlFor="trade-amount">
@@ -139,7 +152,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
           <KV k="Premium (fee included)" v={quote ? usd(quote.premiumUsd) : valid && tradable ? <Spinner className="inline h-3 w-3" /> : "–"} testId="trade-premium" />
           <KV k="Average price" v={quote ? quote.avgPrice.toFixed(3) : "–"} />
           <KV k="Price impact" v={quote ? pct(quote.priceImpact) : "–"} />
-          <KV k="Payout if touched" v={<span className="text-brass">{valid ? usd(n) : "–"}</span>} />
+          <KV k={status === "touched" ? "Payout at expiry" : "Payout at expiry if touched"} v={<span className="text-brass">{valid ? usd(n) : "–"}</span>} />
         </div>
       ) : (
         <div>
@@ -154,8 +167,16 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
 
       <button className="btn-primary btn-lg" disabled={account.address ? disabled : false} onClick={submit} data-testid="trade-submit">
         {tx.state.status === "pending" && <Spinner />}
-        {!account.address ? "Connect wallet" : tx.state.status === "pending" ? "Confirming" : side === "buy" ? "Buy cover" : "Sell cover"}
+        {!account.address
+          ? "Connect wallet"
+          : tx.state.status === "pending"
+            ? "Confirming"
+            : side === "buy"
+              ? `Buy ${valid ? usd(n) + " of " : ""}cover`
+              : `Sell ${valid ? num(n) + " " : ""}cover`}
       </button>
+        </>
+      )}
       <TxStatus state={tx.state} successLabel={side === "buy" ? "Cover purchased" : "Cover sold"} onDismiss={tx.reset} />
     </div>
   );

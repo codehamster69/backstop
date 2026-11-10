@@ -66,11 +66,11 @@ const RISKS = [
 
 export default function HowItWorksPage() {
   return (
-    <div>
+    <div className="page">
       <PageTitle title="How it works" sub="One rule, one oracle, no claim forms." />
       <ScrollStory steps={STEPS} />
 
-      <section className="card-pad mt-12">
+      <section className="card-pad">
         <h2 className="t-title">Risks</h2>
         <ul className="mt-4">
           {RISKS.map((r) => (
@@ -81,7 +81,7 @@ export default function HowItWorksPage() {
         </ul>
       </section>
 
-      <div className="mt-8 flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3">
         <Link href="/" className="btn-primary">
           Protect a position
         </Link>

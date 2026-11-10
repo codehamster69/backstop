@@ -21,16 +21,16 @@ export function missingBarrierMessage(pos: PerpPosition, markets: TouchMarketVie
   }
   const need =
     direction === "down"
-      ? `a ${pos.asset} Down barrier at or above ${price(pos.liqPrice)}`
-      : `a ${pos.asset} Up barrier at or below ${price(pos.liqPrice)}`;
+      ? `a ${pos.asset} cover line at or above ${price(pos.liqPrice)}`
+      : `a ${pos.asset} cover line at or below ${price(pos.liqPrice)}`;
   if (live.length === 0) {
-    return `No active ${pos.asset} ${dirWord} markets are listed right now. Missing: ${need}.`;
+    return `No ${pos.asset} cover lines on the ${dirWord.toLowerCase()} side are listed right now. Backstop needs ${need}. Try again after the next listing, at 08:00 UTC.`;
   }
   const nearest = live.reduce((a, b) =>
     Math.abs(a.barrier - spot) <= Math.abs(b.barrier - spot) ? a : b,
   );
   const gap = Math.abs(distanceFrac(spot, nearest.barrier));
-  return `Missing barrier: ${need}. The closest listed ${dirWord} barrier is ${price(nearest.barrier)} (${pct(gap)} from spot), which is beyond your liquidation price, so it would pay too late.`;
+  return `Missing barrier: this position needs ${need}. The closest listed line is ${price(nearest.barrier)}, ${pct(gap)} from the mark, which is past your liquidation price, so it would pay too late. Lower your leverage or check back after the next listing.`;
 }
 
 export function isFiniteNumber(x: number): boolean {

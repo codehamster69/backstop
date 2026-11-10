@@ -49,8 +49,11 @@
 }
 .replay:hover { color: var(--bone); }
 @media (max-width: 520px) {
-  .top { inset: 12px 14px auto 14px; }
+  /* On a phone the caption gets its own row so it never sits on the price line. */
+  .top { position: static; padding: 12px 14px 0; }
   .readout strong { font-size: 26px; }
+  /* SVG labels are in viewBox units; raise them so they stay about 11px at 390px wide. */
+  .scene svg text { font-size: 18px; }
 }
 
 /* ---------- Cover slip (paper) ---------- */

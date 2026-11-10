@@ -7,6 +7,8 @@ export interface StatsItem {
   sub?: ReactNode;
   /** Brass value, for payout-like figures. */
   brass?: boolean;
+  /** data-testid on the value. */
+  testId?: string;
 }
 
 /**
@@ -19,7 +21,9 @@ export function StatsStrip({ items }: { items: StatsItem[] }) {
       {items.map((it, i) => (
         <div key={it.label} className={`min-w-0 md:pr-10 ${i > 0 ? "md:border-l md:border-seam md:pl-10" : ""}`}>
           <div className="t-label">{it.label}</div>
-          <div className={`t-figure num mt-1.5 ${it.brass ? "text-brass" : "text-bone"}`}>{it.value}</div>
+          <div className={`t-figure num mt-1.5 ${it.brass ? "text-brass" : "text-bone"}`} data-testid={it.testId}>
+            {it.value}
+          </div>
           {it.sub && <div className="num mt-1 text-[13px] text-mist">{it.sub}</div>}
         </div>
       ))}
