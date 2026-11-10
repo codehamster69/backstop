@@ -33,3 +33,26 @@ pub const SPL_TOKEN_ACCOUNT_LEN: usize = 165;
 pub const METADATA_MAX_LEN: usize = 679;
 /// Upper bound on the Metaplex protocol fee per `CreateMetadataAccountV3` (0.01 SOL today).
 pub const METAPLEX_FEE_ALLOWANCE: u64 = 15_000_000;
+
+// ---- vault module (SPEC 4.2) ----------------------------------------------
+pub const VAULT_SEED: &[u8] = b"vault";
+pub const VAULT_AUTHORITY_SEED: &[u8] = b"vault_authority";
+pub const SHARE_MINT_SEED: &[u8] = b"share_mint";
+pub const ALLOC_SEED: &[u8] = b"alloc";
+
+/// `Vault.state` values.
+pub const VAULT_OPEN: u8 = 0;
+pub const VAULT_LIVE: u8 = 1;
+
+/// Vault shares have the same 6 decimals as USDC (1 share = 1 USDC at a share price of 1).
+pub const SHARE_DECIMALS: u8 = 6;
+/// The first deposit must be at least 10 USDC.
+pub const MIN_FIRST_DEPOSIT: u64 = 10_000_000;
+/// Shares minted to the lock account on the first deposit and never movable (1 USDC worth).
+pub const LOCKED_SHARES: u64 = 1_000_000;
+
+/// pm-AMM `LpPosition::LEN`; `VaultAuthority` pays this rent inside `deposit_liquidity`.
+pub const PM_LP_POSITION_LEN: usize = 145;
+/// Anchor discriminators of pm-AMM accounts (vendored IDL).
+pub const PM_MARKET_DISC: [u8; 8] = [219, 190, 213, 55, 0, 227, 198, 154];
+pub const PM_LP_POSITION_DISC: [u8; 8] = [105, 241, 37, 200, 224, 2, 252, 90];

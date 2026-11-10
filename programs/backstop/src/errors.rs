@@ -50,4 +50,31 @@ pub enum BackstopError {
     MathOverflow,
     #[msg("Wrong pm-AMM market account")]
     WrongPmMarket,
+    // ---- vault module ----
+    #[msg("Vault is not Open")]
+    VaultNotOpen,
+    #[msg("Vault is not Live")]
+    VaultNotLive,
+    #[msg("Amount must be greater than zero")]
+    ZeroAmount,
+    #[msg("First deposit must be at least 10 USDC")]
+    FirstDepositTooSmall,
+    #[msg("Deposit would mint zero shares")]
+    ZeroShares,
+    #[msg("Withdrawal would pay zero USDC")]
+    ZeroPayout,
+    #[msg("Vault has shares outstanding but no USDC")]
+    VaultEmpty,
+    #[msg("Vault USDC balance is too low for this allocation")]
+    InsufficientVaultBalance,
+    #[msg("Epoch still has unsettled allocations")]
+    AllocationsOutstanding,
+    #[msg("Too many active allocations")]
+    TooManyAllocations,
+    #[msg("Allocation is already settled")]
+    AlreadySettled,
+    #[msg("Account is not a pm-AMM market or LP position")]
+    InvalidPmAccount,
+    #[msg("pm-AMM market is not resolved")]
+    PmMarketNotResolved,
 }

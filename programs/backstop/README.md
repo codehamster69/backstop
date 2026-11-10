@@ -100,6 +100,104 @@ build against Anchor 1.0.1); the source files it mirrors are linked in that file
 - pm-AMM swaps need more than the default 200k CU (deposit and swap used ~200k+ in tests);
   clients should add a compute budget instruction.
 
-## Vault module
+## Vault module (`src/vault/`)
 
-Not built yet (WP04).
+Underwriters deposit USDC for shares while the vault is **Open**. The keeper starts an
+epoch (**Live**), deploys vault USDC as pm-AMM liquidity in Backstop markets, and after
+the markets resolve anyone settles them back into the vault and ends the epoch. Shares
+are only priced while every unit of capital is idle USDC, which is why deposits and
+withdrawals are rejected while Live.
+
+### Accounts
+
+| Account | Seeds / address | Fields |
+|---|---|---|
+| `Vault` | `["vault"]` | `state: u8` (0 Open, 1 Live), `epoch: u64`, `active_allocations: u16`, `share_mint`, `usdc_account`, `bump` |
+| `VaultAuthority` | `["vault_authority"]` | none. System owned, no data. Owns the vault USDC, the locked shares and the per-market YES/NO accounts; mint authority of the shares; owner of the pm-AMM `LpPosition`s; signs every pm-AMM LP CPI. |
+| Share mint | `["share_mint"]` | SPL mint, 6 decimals, mint authority `VaultAuthority`, no freeze authority |
+| Vault USDC | ATA of (`VaultAuthority`, `collateral_mint`) | `vault.usdc_account`; `init_vault` also sets `config.fee_destination` to it |
+| Locked shares | ATA of (`VaultAuthority`, share mint) | receives the 1 USDC of shares locked by the first deposit; no instruction moves them |
+| Vault YES / NO | ATA of (`VaultAuthority`, market YES / NO mint) | created by `allocate`, closed by pm-AMM during `settle` |
+| `Allocation` | `["alloc", pm_market]` | `pm_market`, `amount: u64` (raw USDC deposited), `settled`, `bump`. One per market. |
+| pm-AMM `LpPosition` | pm-AMM PDA `["lp", pm_market, VaultAuthority]` | owned by pm-AMM |
+
+### Instructions
+
+| Instruction | Who | Accounts (in order) | What it does |
+|---|---|---|---|
+| `init_vault()` | `config.admin`, once | `admin` (signer, mut), `config` (mut), `vault`, `vault_authority`, `collateral_mint`, `share_mint`, `vault_usdc`, `locked_shares`, system, token, associated token programs | Creates the accounts above, state Open, epoch 0, and sets `config.fee_destination = vault_usdc` (emits `ConfigUpdated` too). |
+| `deposit(amount)` | anyone, Open only | `user` (signer, mut), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_usdc` (mut, owned by user), `user_shares` (mut, user's share ATA, created if missing), `locked_shares` (mut), system, token, associated token programs | Shares = `amount * supply / vault_usdc_balance`, rounded down (u128). When supply is 0: `amount >= 10 USDC`, 1 USDC of shares go to `locked_shares`, `amount - 1 USDC` to the user. Rejects 0 shares, and a vault with shares but no USDC. |
+| `withdraw(shares)` | share holder, Open only | `user` (signer), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_shares` (mut, owned by user), `user_usdc` (mut, any collateral token account), token program | Burns `shares`, pays `shares * vault_usdc_balance / supply` rounded down (u128). Rejects a zero payout. |
+| `start_epoch()` | `config.keeper` | `keeper` (signer), `config`, `vault` (mut), `vault_usdc`, `share_mint` | Open to Live. |
+| `allocate(amount)` | `config.keeper`, Live only | `keeper` (signer, mut), `config`, `vault` (mut), `vault_authority` (mut), `vault_usdc` (mut), `touch_market`, `allocation`, `pm_market` (mut), `collateral_mint`, `pm_vault` (mut), `lp_position` (mut), `yes_mint`, `no_mint`, `vault_yes`, `vault_no`, `pm_amm_program`, system, token, associated token programs | Requires the `TouchMarket` PDA for `pm_market` (exists, owned by this program, not resolved) and `amount <= vault_usdc`. Tops up `VaultAuthority` from the keeper with the `LpPosition` rent, creates the vault YES/NO ATAs if missing (keeper pays), CPIs pm-AMM `deposit_liquidity` signed by `VaultAuthority`, creates `Allocation`, `active_allocations += 1`. About 710k CU: add a compute budget instruction. |
+| `settle()` | anyone | `vault` (mut), `vault_authority` (mut), `allocation` (mut), `pm_market` (mut), `collateral_mint`, `yes_mint` (mut), `no_mint` (mut), `pm_vault` (mut), `lp_position` (mut), `vault_yes` (mut), `vault_no` (mut), `vault_usdc` (mut), `pm_amm_program`, token program | Requires the pm-AMM market resolved and the allocation unsettled. Reads `winning_side`; CPIs `claim_lp_residuals` (skipped when the position has nothing pending, which pm-AMM would reject), then `claim_winnings` for the vault's whole winning balance (skipped when both YES and NO balances are zero). pm-AMM burns the losing tokens too and closes the emptied YES/NO accounts, returning their rent to `VaultAuthority`. Marks settled, `active_allocations -= 1`. |
+| `end_epoch()` | anyone | `vault` (mut), `vault_usdc`, `share_mint` | Requires Live and `active_allocations == 0`. Live to Open, `epoch += 1`. |
+
+A full epoch: `deposit`* → `start_epoch` → (`create_touch_market` → `allocate`)* → trading →
+`resolve`* → `settle`* → `end_epoch` → `sweep_fees` → `withdraw`*. Swept creator fees land in
+the vault USDC and raise the share price.
+
+### Errors (continued)
+
+The vault also uses `NotAdmin` (`init_vault`), `NotKeeper` (`start_epoch`, `allocate`),
+`AlreadyResolved` (`allocate` on a resolved `TouchMarket`), `WrongPmMarket` (`pm_market` does
+not match `touch_market` or `allocation`) and `MathOverflow`.
+
+| Code | Name | When |
+|---|---|---|
+| 6023 | `VaultNotOpen` | `deposit`, `withdraw` or `start_epoch` while Live |
+| 6024 | `VaultNotLive` | `allocate` or `end_epoch` while Open |
+| 6025 | `ZeroAmount` | `deposit(0)`, `withdraw(0)`, `allocate(0)` |
+| 6026 | `FirstDepositTooSmall` | first deposit below 10 USDC |
+| 6027 | `ZeroShares` | deposit too small to mint one raw share |
+| 6028 | `ZeroPayout` | withdrawal too small to pay one raw USDC unit |
+| 6029 | `VaultEmpty` | deposit when shares exist but the vault holds no USDC |
+| 6030 | `InsufficientVaultBalance` | `allocate` above the vault USDC balance |
+| 6031 | `AllocationsOutstanding` | `end_epoch` with unsettled allocations |
+| 6032 | `TooManyAllocations` | `active_allocations` would overflow u16 |
+| 6033 | `AlreadySettled` | `settle` on a settled allocation |
+| 6034 | `InvalidPmAccount` | pm-AMM market / LP position / token account fails the owner, discriminator, mint or address checks |
+| 6035 | `PmMarketNotResolved` | `settle` before the pm-AMM market is resolved |
+
+### Events
+
+| Event | Emitted by | Fields |
+|---|---|---|
+| `VaultInitialized` | `init_vault` | `vault`, `share_mint`, `usdc_account` |
+| `ConfigUpdated` | `init_vault` (fee destination change) | as above |
+| `VaultDeposited` | `deposit` | `user`, `amount`, `shares`, `locked_shares`, `epoch` |
+| `VaultWithdrawn` | `withdraw` | `user`, `shares`, `amount`, `epoch` |
+| `EpochStarted` | `start_epoch` | `epoch`, `usdc_balance`, `share_supply` |
+| `Allocated` | `allocate` | `pm_market`, `amount`, `epoch`, `active_allocations` |
+| `AllocationSettled` | `settle` | `pm_market`, `winning_side` (1 YES, 2 NO), `residual_yes`, `residual_no`, `usdc_received`, `active_allocations` |
+| `EpochEnded` | `end_epoch` | `epoch` (the one that ended), `usdc_balance`, `share_supply` |
+
+### Notes for later packages
+
+- **SDK (WP05):** derive the vault USDC and locked-shares accounts as ATAs of
+  `VaultAuthority` (`allowOwnerOffCurve = true`). Share price = `vault_usdc.amount /
+  share_mint.supply` (both 6 decimals); TVL is the vault USDC balance while Open. While Live,
+  deployed capital sits in pm-AMM, so the vault USDC balance alone understates TVL.
+  `allocate` and `settle` need a compute budget instruction (`allocate` ~710k CU).
+- **Keeper (WP07):** `allocate` before trading starts, and at most once per market; `settle`
+  every resolved market, then `end_epoch`, then `sweep_fees` (sweeping while Live is fine,
+  since nobody can deposit or withdraw then).
+- **Deploy (WP10):** run `init_vault` right after `initialize`; it repoints
+  `config.fee_destination` at the vault. `initialize` still needs some collateral token account
+  as its initial `fee_destination`.
+- **Security review (WP11), worth a look:**
+  - Fee sniping: `sweep_fees` is permissionless and raises the share price in one step. While
+    Open, someone can deposit just before a sweep and withdraw right after. Small (fees are
+    1% of volume) but real. Options: sweep only while Live, or keeper-only sweep.
+  - `end_epoch` is permissionless, so with zero allocations anyone can flip Live back to Open
+    right after `start_epoch` (griefing only; the keeper can start again).
+  - `settle` predicts pm-AMM's pending residuals from raw I80F48 bits (`vault/math.rs`
+    `pending_tokens`) because a failing `claim_lp_residuals` CPI cannot be caught. It rounds
+    down, so it can skip a claim worth exactly 1 raw unit, never call one that fails.
+  - pm-AMM account layouts are read by fixed offsets (`vault/pm_amm_lp.rs`). A pm-AMM upgrade
+    that changes `Market` or `LpPosition` breaks settle; the integration tests catch that
+    against the vendored binary only.
+  - A donation to the vault USDC before the first deposit goes to the first depositor; after
+    that, donations go pro rata to share holders, mostly to the locked shares when the
+    supply is small (test 7).
+  - Lamports from closed YES/NO accounts accumulate in `VaultAuthority` and are not swept.
