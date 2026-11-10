@@ -8,14 +8,11 @@ import { PYTH_FEED_HEX, BackstopClient, postAndRecordTouch } from "@backstop/sdk
 import { seedPriceBps, touchProbability } from "@backstop/core";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
-import { createRequire } from "node:module";
+import { cleanupVault } from "./lib/cleanup.js";
 import {
   DEVNET_MUSDC, connection, faucetMusdc, latestUpdate, loadKeypair, providerFor, sleep, walletFor,
 } from "./lib/common.js";
 
-// @pm-amm/sdk's ESM build cannot be imported under raw Node (CJS @anchor-lang/core named import).
-const { PmAmmClient } = createRequire(import.meta.url)("@pm-amm/sdk") as typeof import("@pm-amm/sdk");
-const PM_AMM = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 
 const arg = (n: string, d: string) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -25,6 +22,9 @@ const expectYes = arg("outcome", "yes") === "yes";
 const WINDOW_SECS = Number(arg("window", "360"));
 const LP_USDC = Number(arg("lp", "300"));
 const COVER_TOKENS = Number(arg("tokens", "20"));
+// Pool prices near 0 or 1 are very thin in pm-AMM; the NO run seeds the pool at SEED_BPS (default 30%) so
+// the cover purchase is not dominated by curve extremes. The YES run seeds from touchProbability.
+const SEED_BPS = Number(arg("seed-bps", "3000"));
 const TOUCH_BPS = Number(arg("touch-bps", "3")); // YES barrier distance from spot (0.03%)
 
 const keeper = loadKeypair("keeper-devnet");
@@ -65,25 +65,38 @@ async function main() {
   const spot = first.price;
   const direction = expectYes ? "up" : "down";
   const barrier = Math.round(spot * (expectYes ? 1 + TOUCH_BPS / 1e4 : 0.9) * 100) / 100;
-  const endTs = now() + WINDOW_SECS;
-  const seed = seedPriceBps(touchProbability(spot, barrier, 0.9, WINDOW_SECS / 86400));
+  const seed = expectYes ? seedPriceBps(touchProbability(spot, barrier, 0.9, WINDOW_SECS / 86400)) : SEED_BPS;
   console.log(`spot ${spot}, ${direction} barrier ${barrier}, window ${WINDOW_SECS}s, seed ${seed} bps, expect ${expectYes ? "YES" : "NO"}`);
 
   const cfg = await keeperClient.fetchConfig();
   check(cfg.keeper.equals(keeper.publicKey), "config.keeper is the keeper wallet");
-  console.log("1. create market");
+  console.log("1. vault: wait for Open (settling leftovers), deposit as underwriter, start epoch");
+  for (let i = 0; ; i++) {
+    await cleanupVault(keeperClient);
+    if ((await keeperClient.fetchVault()).state === "open") break;
+    if (i > 60) throw new Error("vault did not return to Open");
+    await sleep(15000);
+  }
+  await ensureMusdc("keeper", keeper.publicKey, LP_USDC + 10);
+  note("vault_deposit", await keeperClient.vaultDeposit(LP_USDC));
+  let vault = await keeperClient.fetchVault();
+  console.log(`  vault: ${vault.state}, epoch ${vault.epoch}, tvl ${vault.tvlUsd}, share price ${vault.sharePrice}, my shares ${vault.userShares}`);
+  const sharePriceBefore = vault.sharePrice;
+  note("start_epoch", await keeperClient.startEpoch());
+
+  const endTs = now() + WINDOW_SECS;
+  console.log("2. create market");
   const { touchMarket, pmMarket } = await keeperClient.createTouchMarket({
     asset: "SOL", direction, barrier, endTs, initialPriceBps: seed,
   });
   console.log(`  touchMarket ${touchMarket.toBase58()} pmMarket ${pmMarket.toBase58()}`);
   const startTs = (await keeperClient.fetchTouchMarket(touchMarket)).startTs;
 
-  console.log("2. deposit liquidity (keeper)");
-  await ensureMusdc("keeper", keeper.publicKey, LP_USDC);
-  const pmKeeper = PmAmmClient.fromProvider(providerFor(keeper), PM_AMM, cfg.collateralMint);
-  note("deposit_liquidity", await pmKeeper.send.depositLiquidity(pmMarket, LP_USDC));
+  console.log("3. allocate vault liquidity to the market");
+  note("allocate", await keeperClient.allocate(pmMarket, LP_USDC));
+  check((await keeperClient.fetchVault()).state === "live", "vault is live after start_epoch");
 
-  console.log("3. buy cover (trader)");
+  console.log("4. buy cover (trader)");
   await ensureMusdc("trader", trader.publicKey, 60);
   const traderBefore = await musdc(trader.publicKey);
   const view = (await traderClient.fetchTouchMarkets()).find((v) => v.pmMarket === pmMarket.toBase58());
@@ -115,7 +128,7 @@ async function main() {
   const t1 = await keeperClient.fetchTouchMarket(touchMarket);
   check(t1.touched === expectYes, `touched=${t1.touched}, expected ${expectYes}${t1.touched ? ` (price_e8 ${t1.touchedPriceE8}, publish_time ${t1.touchedPublishTime})` : ""}`);
 
-  console.log("5. resolve");
+  console.log("6. resolve");
   const resolveAt = expectYes && t1.touched ? endTs : endTs + cfg.graceSecs;
   while (now() < resolveAt + 3) await sleep(3000);
   for (let attempt = 0; ; attempt++) {
@@ -134,7 +147,7 @@ async function main() {
   const m: any = await pm.fetchMarket(pmMarket);
   check(Boolean(m.resolved) && (m.winningSide === 1) === t1.touched, `pm-AMM market resolved (winningSide ${m.winningSide})`);
 
-  console.log("6. claim");
+  console.log("7. claim, settle, sweep, withdraw");
   const traderPreClaim = await musdc(trader.publicKey);
   if (t1.touched) {
     note("claim (trader)", await traderClient.claim({ ...view, resolved: true, touched: true }));
@@ -143,21 +156,20 @@ async function main() {
   } else {
     check(Math.abs(traderPreClaim - afterBuy) < 1e-6, "NO outcome: trader's YES tokens expire worthless, nothing to claim");
   }
-  for (const [label, fn] of [
-    ["claim_lp_residuals (keeper)", () => pmKeeper.send.claimLpResiduals(pmMarket)],
-    ["claim_winnings (keeper)", () => pmKeeper.send.claimWinnings(pmMarket)],
-  ] as const) {
-    try {
-      note(label, await fn());
-    } catch (e) {
-      console.log(`  ${label}: ${(e as Error).message.slice(0, 120)}`);
-    }
-  }
+  note("settle (vault)", await keeperClient.settle(pmMarket));
+  await cleanupVault(keeperClient); // also settles leftovers from earlier runs, then end_epoch
   try {
     note("sweep_fees", await keeperClient.sweepFees());
   } catch (e) {
     console.log(`  sweep_fees: ${(e as Error).message.slice(0, 120)}`);
   }
+
+  vault = await keeperClient.fetchVault();
+  console.log(`  vault after: ${vault.state}, epoch ${vault.epoch}, tvl ${vault.tvlUsd}, share price ${vault.sharePrice}`);
+  check(vault.state === "open", "vault back to open after end_epoch");
+  const before = await musdc(keeper.publicKey);
+  note("vault_withdraw", await keeperClient.vaultWithdraw(vault.userShares));
+  console.log(`  underwriter received ${((await musdc(keeper.publicKey)) - before).toFixed(4)} mUSDC for ${vault.userShares} shares (share price ${sharePriceBefore} -> ${vault.sharePrice})`);
 
   console.log("\nsignatures");
   for (const [l, s] of sigs) console.log(`  ${l}: ${s}`);

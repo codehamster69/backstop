@@ -32,7 +32,7 @@ OUT="$(solana program deploy target/deploy/backstop.so \
   --program-id "$PROGRAM_KEYPAIR" \
   --keypair "$DEPLOYER" \
   --url "$RPC_URL" \
-  --max-sign-attempts 20 2>&1 | tee /dev/stderr)"
+  --use-rpc --max-sign-attempts 20 2>&1 | tee /dev/stderr)"
 DEPLOY_SIGNATURE="$(echo "$OUT" | sed -n 's/^Signature: //p' | tail -1)"
 export DEPLOY_SIGNATURE
 

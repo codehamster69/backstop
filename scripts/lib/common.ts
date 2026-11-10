@@ -11,6 +11,13 @@ export const HERMES_URL = process.env.HERMES_URL ?? "https://hermes.pyth.network
 export const MUSDC_FAUCET_URL = process.env.MUSDC_FAUCET_URL ?? "https://pm-amm-devnet.vercel.app/api/faucet";
 export const DEVNET_MUSDC = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
 
+// Optional secrets file kept outside git (never print its contents).
+const hermesEnv = `${KEYS_DIR}/hermes.env`;
+if (!process.env.HERMES_API_KEY && fs.existsSync(hermesEnv)) {
+  const m = /^HERMES_API_KEY=(.+)$/m.exec(fs.readFileSync(hermesEnv, "utf8"));
+  if (m) process.env.HERMES_API_KEY = m[1]!.trim();
+}
+
 if (/mainnet/i.test(RPC_URL)) throw new Error("refusing to run: RPC_URL looks like mainnet. These scripts are devnet only.");
 
 export const connection = new Connection(RPC_URL, "confirmed");
@@ -58,11 +65,10 @@ export async function faucetMusdc(wallet: PublicKey): Promise<void> {
   if (!res.ok) throw new Error(`mUSDC faucet failed: HTTP ${res.status}`);
 }
 
-/** Pyth Hermes request. HERMES_API_KEY (optional) is sent as `x-api-key` and as a Bearer token. */
+/** Pyth Hermes request. HERMES_API_KEY (Pyth Pro key, from the environment or keys/hermes.env) is sent as a Bearer token. */
 export async function hermes(path: string): Promise<any> {
   const headers: Record<string, string> = { accept: "application/json" };
   if (process.env.HERMES_API_KEY) {
-    headers["x-api-key"] = process.env.HERMES_API_KEY;
     headers.authorization = `Bearer ${process.env.HERMES_API_KEY}`;
   }
   const res = await fetch(`${HERMES_URL}${path}`, { headers });
