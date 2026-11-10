@@ -6,7 +6,7 @@ import type { PerpPosition } from "@backstop/core";
 import { ManualForm } from "@/components/ManualForm";
 import { PositionCard } from "@/components/PositionCard";
 import { useApp } from "@/components/Providers";
-import { CatchScene } from "@/components/brand/CatchScene";
+import { CatchHero } from "@/components/brand/CatchHero";
 import { EmptyMark } from "@/components/EmptyMark";
 import { ErrorNote, Skeleton, Spinner } from "@/components/ui";
 import { DEMO_WALLET } from "@/lib/constants";
@@ -91,8 +91,11 @@ export default function ProtectPage() {
 
   return (
     <div>
-      <section className="grid items-center gap-x-12 gap-y-8 pb-7 pt-2 md:pt-6 min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-testid="hero">
-        <div>
+      <section
+        className="relative grid items-center gap-x-12 gap-y-8 pb-7 pt-2 md:pt-6 min-[900px]:-mt-10 min-[900px]:h-[clamp(560px,72vh,820px)] min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] min-[900px]:py-0"
+        data-testid="hero"
+      >
+        <div className="relative z-[2]">
           <h1 className="t-hero mb-5">Wicked out? Paid out.</h1>
           <p className="mb-[22px] max-w-[46ch] text-[17px] text-mist">
             Backstop is liquidation insurance for perp positions. Choose how much collateral to cover and pay a premium. If the Pyth price touches your cover
@@ -107,7 +110,7 @@ export default function ProtectPage() {
             ))}
           </ul>
         </div>
-        <CatchScene />
+        <CatchHero />
       </section>
 
       <div className="mb-5 mt-3.5 inline-flex gap-[22px] border-b border-seam" role="tablist" aria-label="Position source">

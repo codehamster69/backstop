@@ -1,0 +1,132 @@
+/* The Underwater hero stage (PX02). Tokens only. */
+
+/* The stage: on a phone a block under the copy, on a laptop a layer behind the whole hero. */
+.stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(360px, 100vw, 480px);
+}
+@media (min-width: 900px) {
+  /* The bleed layer then positions against the hero section. */
+  .stage { position: static; min-height: 0; }
+}
+
+.poster {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  transition: opacity 400ms var(--ease);
+}
+.posterHidden { opacity: 0; pointer-events: none; }
+/* the GL stage has its own Replay; the hidden poster's one leaves the tab order */
+.posterHidden button { visibility: hidden; }
+
+/* Full-bleed layer: left and width are set from the page (no 100vw, so no sideways scroll). */
+.bleed {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+  pointer-events: none;
+}
+.shown { opacity: 1; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, var(--deep) 0%, transparent 14%),
+    linear-gradient(0deg, var(--deep) 0%, transparent 22%);
+}
+@media (min-width: 900px) {
+  .shade {
+    background:
+      linear-gradient(90deg, color-mix(in srgb, var(--deep) 88%, transparent) 0%, color-mix(in srgb, var(--deep) 55%, transparent) 30%, transparent 50%),
+      linear-gradient(180deg, var(--deep) 0%, transparent 12%),
+      linear-gradient(0deg, var(--deep) 0%, transparent 18%);
+  }
+}
+
+/* ---- HTML labels over the scene ---- */
+.hud { position: absolute; inset: 0; z-index: 3; }
+.tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  will-change: transform;
+}
+.cover { color: var(--brass-hi); }
+.liq, .note { color: var(--flare); }
+.level { color: var(--fog); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+/* on a phone the readout owns the top right, where the level labels would sit */
+@media (max-width: 899px) { .level { display: none; } }
+
+.readout {
+  position: absolute;
+  top: 20px;
+  text-align: right;
+}
+@media (min-width: 900px) { .readout { top: 48px; } }
+.readout small {
+  display: block;
+  font-size: 13px;
+  color: var(--mist);
+  transition: color 200ms var(--ease);
+}
+.readout strong {
+  display: block;
+  font-family: "Fraunces Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-variation-settings: "opsz" 144;
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--fog);
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms var(--ease);
+}
+@media (min-width: 900px) { .readout strong { font-size: 54px; } }
+.readout .who { margin-top: 4px; font-size: 12.5px; color: var(--fog); }
+@media (max-width: 899px) { .readout .who { display: none; } }
+.paid small { color: var(--brass-hi); }
+.paid strong { color: var(--brass); }
+
+.replay {
+  position: absolute;
+  z-index: 4;
+  bottom: 12px;
+  padding: 6px;
+  margin-right: -6px;
+  border: 0;
+  background: none;
+  color: var(--fog);
+  font-size: 12.5px;
+  pointer-events: auto;
+  transition: color 120ms var(--ease);
+}
+@media (min-width: 900px) { .replay { bottom: 28px; } }
+.replay:hover { color: var(--bone); }
+
+/* ---- lab ---- */
+.labFrame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--seam);
+  border-radius: 14px;
+  background: var(--deep);
+  aspect-ratio: 600 / 380;
+}
+.labFrame .bleed { width: 100%; left: 0; }
+.labFrame .readout { top: 14px; }
+.labFrame .readout strong { font-size: 32px; }
+.labFrame .readout .who { display: none; }
