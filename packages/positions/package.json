@@ -12,5 +12,8 @@
   },
   "devDependencies": {
     "tsx": "^4.19.2"
+  },
+  "dependencies": {
+    "@backstop/core": "workspace:*"
   }
 }

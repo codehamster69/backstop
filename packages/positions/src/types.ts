@@ -1,17 +1,6 @@
-// Structurally identical to the SPEC section 5 types in @backstop/core.
-// Swap these for `import type { ... } from "@backstop/core"` once WP02 lands.
-export type Asset = "SOL" | "BTC" | "ETH";
+import type { Asset, PerpPosition } from "@backstop/core";
 
-export interface PerpPosition {
-  venue: "jupiter" | "manual";
-  asset: Asset;
-  side: "long" | "short";
-  sizeUsd: number; // notional
-  collateralUsd: number;
-  entryPrice: number;
-  liqPrice: number;
-  leverage: number;
-}
+export type { Asset, PerpPosition };
 
 export interface GetPerpPositionsOptions {
   rpcUrl: string;

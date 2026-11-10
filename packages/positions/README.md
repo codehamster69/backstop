@@ -23,6 +23,3 @@ Jupiter's docs do not publish the liquidation formula; it was derived from the a
 
 ## Fixtures
 `fixtures/jupiter-positions.json` holds raw bytes of three real mainnet positions (SOL long, SOL short, BTC short) and their custodies, plus the API's values at capture time. Tests assert entry, size and collateral within 0.5%, liquidation price within 1%. Refresh with `node scripts/capture-fixtures.mjs <wallet>:<positionPubkey> ...`.
-
-## Note
-`PerpPosition` and `Asset` are declared locally in `src/types.ts` (identical to SPEC section 5) because `@backstop/core` is built in parallel in WP02. Replace with an import once it merges.
