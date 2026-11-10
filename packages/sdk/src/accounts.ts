@@ -1,0 +1,78 @@
+import { BorshAccountsCoder } from "@anchor-lang/core";
+import { PublicKey } from "@solana/web3.js";
+import type { Direction } from "@backstop/core";
+import { BACKSTOP_IDL } from "./constants";
+
+/** On-chain `Config` (raw units). */
+export interface ConfigAccount {
+  admin: PublicKey;
+  keeper: PublicKey;
+  collateralMint: PublicKey;
+  feeDestination: PublicKey;
+  graceSecs: number;
+  nextMarketNonce: bigint;
+}
+
+/** On-chain `TouchMarket` (raw units: prices are e8). */
+export interface TouchMarketAccount {
+  pmMarket: PublicKey;
+  feedId: Uint8Array;
+  direction: Direction;
+  barrierE8: bigint;
+  startTs: number;
+  endTs: number;
+  touched: boolean;
+  touchedPriceE8: bigint;
+  touchedPublishTime: number;
+  resolved: boolean;
+}
+
+type Bn = { toString(): string; toNumber(): number };
+const big = (v: Bn) => BigInt(v.toString());
+
+/** BorshAccountsCoder returns snake_case field names (only `program.account.*` camel-cases them). */
+export function camelize<T extends Record<string, any>>(o: Record<string, any>): T {
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(o)) out[k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())] = v;
+  return out as T;
+}
+
+let coder: BorshAccountsCoder | undefined;
+const accountsCoder = () => (coder ??= new BorshAccountsCoder(BACKSTOP_IDL as never));
+
+/** Decodes a `Config` account; throws if the discriminator does not match. */
+export function decodeConfig(data: Buffer | Uint8Array): ConfigAccount {
+  const a = camelize(accountsCoder().decode("Config", Buffer.from(data)));
+  return {
+    admin: a.admin,
+    keeper: a.keeper,
+    collateralMint: a.collateralMint,
+    feeDestination: a.feeDestination,
+    graceSecs: a.graceSecs.toNumber(),
+    nextMarketNonce: big(a.nextMarketNonce),
+  };
+}
+
+/** Decodes a `TouchMarket` account; throws if the discriminator does not match. */
+export function decodeTouchMarket(data: Buffer | Uint8Array): TouchMarketAccount {
+  const a = camelize(accountsCoder().decode("TouchMarket", Buffer.from(data)));
+  return {
+    pmMarket: a.pmMarket,
+    feedId: Uint8Array.from(a.feedId),
+    direction: a.direction === 0 ? "down" : "up",
+    barrierE8: big(a.barrierE8),
+    startTs: a.startTs.toNumber(),
+    endTs: a.endTs.toNumber(),
+    touched: a.touched,
+    touchedPriceE8: big(a.touchedPriceE8),
+    touchedPublishTime: a.touchedPublishTime.toNumber(),
+    resolved: a.resolved,
+  };
+}
+
+/** Discriminator bytes of an account type, for getProgramAccounts memcmp filters. */
+export function accountDiscriminator(name: "Config" | "TouchMarket"): Buffer {
+  const item = BACKSTOP_IDL.accounts.find((x) => x.name === name);
+  if (!item) throw new Error(`${name} missing from the backstop IDL`);
+  return Buffer.from(item.discriminator);
+}
