@@ -70,6 +70,19 @@ export type SceneHud = {
 
 export type SceneInfo = { calls: number; triangles: number; pixelRatio: number; width: number; height: number };
 
+/** A camera framing in scene units. */
+export type CameraShot = { pos: Vector3; look: Vector3; fov: number };
+/** Overrides the hero's camera (PX03's scroll film): given the stage aspect, where to look from. */
+export type CameraRig = (aspect: number) => CameraShot;
+
+/** What `extend` hands a caller that adds its own objects (PX03). */
+export type SceneExtension = {
+  scene: Scene;
+  tokens: SceneTokens;
+  /** Register something to be disposed with the scene. */
+  own: <M extends { dispose(): void }>(m: M) => M;
+};
+
 const TUBE_SEG = 640;
 const RAD_SEG = 6;
 const TUBE_R = 0.028;
@@ -191,6 +204,7 @@ export class UnderwaterScene {
   private paid: boolean | null = null;
   private lastFigure = "";
   private mounted = false;
+  private rig: CameraRig | null = null;
 
   constructor(tokens: SceneTokens) {
     this.tokens = tokens;
@@ -358,6 +372,37 @@ export class UnderwaterScene {
     return this.t;
   }
 
+  /**
+   * Add objects to the scene (PX03). Called once after mount; whatever is passed to `own`
+   * is disposed with the scene. The hero never calls this.
+   */
+  extend(build: (x: SceneExtension) => void): void {
+    if (!this.mounted) return;
+    build({ scene: this.scene, tokens: this.tokens, own: (m) => (this.disposables.push(m), m) });
+  }
+
+  /** Replace the hero's camera move with a rig, or pass null for the hero's camera. */
+  setCameraRig(rig: CameraRig | null): void {
+    this.rig = rig;
+  }
+
+  /** Fog range for the scene and the water (PX03 pulls it back for the wide shot). */
+  setFog(near: number, far: number): void {
+    if (!this.mounted) return;
+    const fog = this.scene.fog as Fog | null;
+    if (fog) {
+      fog.near = near;
+      fog.far = far;
+    }
+    this.waterMat.uniforms.uFogNear!.value = near;
+    this.waterMat.uniforms.uFogFar!.value = far;
+  }
+
+  /** A scene point in CSS px from the canvas's top left, with the camera of the last frame. */
+  toScreen(x: number, y: number, z: number): [number, number] {
+    return this.project(x, y, z);
+  }
+
   info(): SceneInfo {
     const r = this.renderer.info.render;
     return { calls: r.calls, triangles: r.triangles, pixelRatio: this.dpr, width: this.width, height: this.height };
@@ -412,6 +457,12 @@ export class UnderwaterScene {
     this.waterMat.uniforms.uWarm!.value = f.warm;
     this.waterMat.uniforms.uRipple!.value = f.ripple;
 
+    if (this.rig) {
+      const shot = this.rig(this.camera.aspect);
+      this.placeCamera(shot.pos, shot.look, shot.fov);
+      return;
+    }
+
     // camera: framing by aspect, a slow push toward the touch, a short settle, pointer parallax
     const a = this.camera.aspect;
     const k = clamp01((a - TALL.aspect) / (WIDE.aspect - TALL.aspect));
@@ -429,6 +480,10 @@ export class UnderwaterScene {
     this.eased.y += (this.pointer.y - this.eased.y) * ease;
     pos.x += this.eased.x * 0.4;
     pos.y -= this.eased.y * 0.3;
+    this.placeCamera(pos, look, fov);
+  }
+
+  private placeCamera(pos: Vector3, look: Vector3, fov: number) {
     this.camera.position.copy(pos);
     if (this.camera.fov !== fov) {
       this.camera.fov = fov;

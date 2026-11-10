@@ -1,0 +1,145 @@
+/* The How it works scroll film (PX03). Tokens only. Native scroll: a tall section with a sticky stage. */
+
+.film { position: relative; }
+
+/* Phone: the stage is the top 46vh under the header; chapter text scrolls beneath it on Deepwater. */
+.stageWrap {
+  position: sticky;
+  top: var(--story-top, 0px);
+  height: 46vh;
+  height: 46svh;
+  z-index: 2;
+}
+/* Laptop: a full-viewport stage behind the text column. */
+@media (min-width: 900px) {
+  .stageWrap { top: 0; height: 100vh; height: 100svh; z-index: 0; }
+}
+
+/* Full bleed: left and width are set from the page, so there is no 100vw and no sideways scroll. */
+.stage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--deep);
+}
+
+.poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  transition: opacity 400ms var(--ease);
+}
+.poster > * { width: 100%; max-width: 520px; }
+@media (min-width: 900px) {
+  .poster { justify-content: flex-end; padding: 96px var(--story-right, 24px) 48px 0; }
+  .poster > * { width: 52%; max-width: 640px; }
+}
+.posterHidden { opacity: 0; pointer-events: none; }
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+.canvas.shown, .hud.shown { opacity: 1; }
+
+/* The Deepwater fade the text sits on. */
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, var(--deep) 0%, transparent 16%);
+}
+@media (min-width: 900px) {
+  .shade {
+    background:
+      linear-gradient(90deg, color-mix(in srgb, var(--deep) 92%, transparent) 0%, color-mix(in srgb, var(--deep) 74%, transparent) 34%, transparent 54%),
+      linear-gradient(180deg, var(--deep) 0%, transparent 16%),
+      linear-gradient(0deg, var(--deep) 0%, transparent 14%);
+  }
+}
+
+/* ---- HTML labels over the scene (positioned by the runtime) ---- */
+.hud { position: absolute; inset: 0; z-index: 3; opacity: 0; transition: opacity 400ms var(--ease); pointer-events: none; }
+.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  visibility: hidden;
+}
+.coverTag { color: var(--brass-hi); visibility: visible; }
+.liqTag, .noteTag { color: var(--flare); visibility: visible; }
+.expiry { color: var(--bone); font-size: 12.5px; letter-spacing: 0.04em; text-transform: uppercase; }
+.grace { color: var(--mist); font-size: 12.5px; }
+
+/* the Pyth proof: a Brass hairline and the price and publish time */
+.proof {
+  padding: 6px 10px 7px 11px;
+  border-left: 2px solid var(--brass);
+  background: color-mix(in srgb, var(--deep) 82%, transparent);
+  color: var(--bone);
+}
+.proof small { display: block; color: var(--brass-hi); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; }
+.proof span { display: block; font-variant-numeric: tabular-nums; }
+.proof em { display: block; font-style: normal; color: var(--mist); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.readout { position: absolute; bottom: 14px; right: var(--story-right, 16px); text-align: right; transition: opacity 200ms var(--ease); }
+/* low on the right, clear of the price line's high end */
+@media (min-width: 900px) { .readout { bottom: 56px; } }
+.readout small { display: block; font-size: 13px; color: var(--mist); transition: color 200ms var(--ease); }
+.readout strong {
+  display: block;
+  font-family: "Fraunces Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-variation-settings: "opsz" 144;
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--fog);
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms var(--ease);
+}
+@media (min-width: 900px) { .readout strong { font-size: 48px; } }
+.paid small { color: var(--brass-hi); }
+.paid strong { color: var(--brass); }
+
+/* the cover slip prints over the stage at expiry */
+.slip {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 12px;
+  width: 300px;
+  transform: translateX(-50%) scale(0.82);
+  transform-origin: 50% 100%;
+}
+@media (min-width: 900px) {
+  .slip { left: auto; right: var(--story-right, 24px); bottom: auto; top: 50%; width: 340px; transform: translateY(-38%); }
+}
+
+/* ---- the chapters ---- */
+.chapters { position: relative; z-index: 1; }
+@media (min-width: 900px) { .chapters { margin-top: -100vh; margin-top: -100svh; } }
+.chapter {
+  display: flex;
+  align-items: center;
+  min-height: 54vh;
+  min-height: 54svh;
+  padding: 28px 0;
+}
+@media (min-width: 900px) { .chapter { min-height: 100vh; min-height: 100svh; padding: 0; } }
+.copy { max-width: 460px; }
