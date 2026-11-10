@@ -12,10 +12,12 @@ Regenerate: `pnpm --filter web build`, then `NEXT_PUBLIC_DATA=mock pnpm --filter
 | `market-active`, `market-touched`, `market-resolved` | Market detail in each state |
 | `portfolio`, `portfolio-empty`, `portfolio-disconnected` | Portfolio with covers, with none, and without a wallet |
 | `underwrite`, `underwrite-live`, `underwrite-disconnected` | Underwrite with the epoch Open, Live, and without a wallet |
-| `how-it-works` | How it works scroll story and risks |
+| `how-it-works` | How it works: the scroll film (PX03) |
 | `sting` | Logo sting end frame (`/brand/sting`, for the video) |
 
 PX02 (Underwater hero): `protect`, `protect-390`, `protect-connected` and `protect-connected-390` now show the GL hero at t = 6000; `hero-touch` / `hero-touch-390` are the touch (t = 3650); `px02-svg-vs-gl-1440` / `-390` put the SVG Catch (left) beside the GL scene (right) at t ≈ 3900. Regenerate with `node apps/web/scripts/hero-capture.mjs apps/web/screenshots` (it uses `?gl=force&hero_t=…` so a software GPU renders the scene).
+
+PX03 (How it works scroll film): `how-it-works` and `how-it-works-390` are the page top with the film's stage (viewport shots, not full page, since the stage is pinned); `how-it-works-1` to `-5` hold the film on each chapter at 1440×900; `how-it-works-scroll.webm` is one full mouse-wheel scroll down and back up at 1280×800 (rendered by a software GPU, so about 18 fps). Regenerate with `node apps/web/scripts/story-capture.mjs apps/web/screenshots` (it uses `?gl=force&story_c=…`).
 
 Kept from DS02: `ds02-catch-t*.png` (frames of the Catch), `ds02-catch-vs-reference.png`, `ds02-sting-sequence.png`.
 

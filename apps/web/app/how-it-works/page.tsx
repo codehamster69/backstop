@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageTitle } from "@/components/ui";
 import { ScrollStory, type StoryStep } from "@/components/ScrollStory";
+import { Reveal } from "@/components/motion";
 
 const STEPS: StoryStep[] = [
   {
@@ -70,7 +71,7 @@ export default function HowItWorksPage() {
       <PageTitle title="How it works" sub="One rule, one oracle, no claim forms." />
       <ScrollStory steps={STEPS} />
 
-      <section className="card-pad">
+      <Reveal as="section" className="card-pad">
         <h2 className="t-title">Risks</h2>
         <ul className="mt-4">
           {RISKS.map((r) => (
@@ -79,16 +80,16 @@ export default function HowItWorksPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </Reveal>
 
-      <div className="flex flex-wrap gap-3">
+      <Reveal className="flex flex-wrap gap-3">
         <Link href="/" className="btn-primary">
           Protect a position
         </Link>
         <Link href="/markets" className="btn-ghost">
           See the markets
         </Link>
-      </div>
+      </Reveal>
     </div>
   );
 }
