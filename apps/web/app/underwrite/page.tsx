@@ -45,7 +45,7 @@ export default function UnderwritePage() {
       ) : (
         <div className="space-y-6">
           <div className="card-pad flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
-            <EpochRing state={v.state} epoch={v.epoch} />
+            <EpochRing state={v.state} epoch={v.epoch} progress={v.epochProgress} />
             <div className="min-w-0 flex-1">
               <StatsStrip
                 items={[

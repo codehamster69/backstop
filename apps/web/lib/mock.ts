@@ -109,9 +109,9 @@ export function buildMarkets(now: number): TouchMarketView[] {
   }
   const l0 = last0800(now);
   out.push(
-    makeMarket("SOL", "down", 135, l0 - 2 * DAY, now, { touched: true, resolved: true, yesPrice: 1, liquidityUsd: 1_180 }),
+    makeMarket("SOL", "down", 135, l0 - 2 * DAY, now, { touched: true, touchPrice: 134.6, touchTime: l0 - 2 * DAY - 5 * 3600, resolved: true, yesPrice: 1, liquidityUsd: 1_180 }),
     makeMarket("SOL", "up", 175, l0 - DAY, now, { resolved: true, yesPrice: 0, liquidityUsd: 940 }),
-    makeMarket("BTC", "down", 92_000, e1, now, { touched: true, yesPrice: 0.97, liquidityUsd: 2_240 }),
+    makeMarket("BTC", "down", 92_000, e1, now, { touched: true, touchPrice: 91_870, touchTime: now - 3 * 3600, yesPrice: 0.97, liquidityUsd: 2_240 }),
     makeMarket("ETH", "down", 3_200, Math.floor(now / 60) * 60 - 900, now, { yesPrice: 0.02, liquidityUsd: 1_420 }),
   );
   return out;

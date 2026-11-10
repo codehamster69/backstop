@@ -23,7 +23,11 @@ function steps(m: TouchMarketView, now: number): Step[] {
     { title: "Listed", detail: dateLabel(m.startTs), reached: true },
     {
       title: "Touch recorded",
-      detail: m.touched ? `The price touched ${price(m.barrier)}. Cover pays at expiry.` : "Not touched yet",
+      detail: m.touched
+        ? m.touchPrice !== undefined && m.touchTime
+          ? `Touched at ${price(m.touchPrice)} on ${dateLabel(m.touchTime)}. Cover pays at expiry.`
+          : `The price touched ${price(m.barrier)}. Cover pays at expiry.`
+        : "Not touched yet",
       reached: m.touched,
     },
     { title: "Expiry", detail: `${dateLabel(m.endTs)}, plus a 10 minute grace period for late proofs`, reached: expired },
