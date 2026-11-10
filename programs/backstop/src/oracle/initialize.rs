@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::bpf_loader_upgradeable;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
@@ -23,8 +24,10 @@ pub struct Initialize<'info> {
     pub collateral_mint: Box<Account<'info, Mint>>,
 
     /// The `MarketAuthority` USDC ATA. pm-AMM pays the creator half of the swap fee here.
+    /// `init_if_needed`: anyone can create an ATA for any owner, so a plain `init` could be
+    /// blocked forever by creating this account first. The ATA program fixes owner and mint.
     #[account(
-        init,
+        init_if_needed,
         payer = admin,
         associated_token::mint = collateral_mint,
         associated_token::authority = market_authority,
@@ -37,6 +40,17 @@ pub struct Initialize<'info> {
     pub system_program: Program<'info, System>,
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
+
+    /// This program's `ProgramData`. Only the upgrade authority may initialize, so a
+    /// front-runner cannot claim `admin` between deploy and `initialize`. Last in the list so
+    /// clients that predate it can append it.
+    #[account(
+        seeds = [crate::ID.as_ref()],
+        bump,
+        seeds::program = bpf_loader_upgradeable::ID,
+        constraint = program_data.upgrade_authority_address == Some(admin.key()) @ BackstopError::NotUpgradeAuthority,
+    )]
+    pub program_data: Box<Account<'info, ProgramData>>,
 }
 
 pub fn handler(

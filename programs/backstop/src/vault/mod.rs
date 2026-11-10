@@ -1,6 +1,7 @@
 //! Vault module (SPEC 4.2): underwriters pool USDC, the keeper deploys it as pm-AMM
 //! liquidity during a Live epoch, and settled markets pay back into the vault.
 
+pub mod abandon_allocation;
 pub mod allocate;
 pub mod deposit;
 pub mod end_epoch;
@@ -11,6 +12,8 @@ pub mod settle;
 pub mod start_epoch;
 pub mod withdraw;
 
+#[allow(ambiguous_glob_reexports)]
+pub use abandon_allocation::*;
 #[allow(ambiguous_glob_reexports)]
 pub use allocate::*;
 #[allow(ambiguous_glob_reexports)]
