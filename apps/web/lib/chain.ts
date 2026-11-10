@@ -1,0 +1,179 @@
+// Live data layer: BackstopClient on NEXT_PUBLIC_CLUSTER, Jupiter Perps positions on mainnet.
+// The SDK is imported lazily so the mock build and first paint never pay for it.
+
+import { Connection, PublicKey } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync, getAccount } from "@solana/spl-token";
+import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
+import { CLUSTER, MAINNET_RPC_URL, RPC_URL } from "./config";
+import { NotConnectedError, type CoverHolding, type DataLayer, type SpotPrices, type VaultView } from "./data";
+
+export interface ChainWallet {
+  publicKey: PublicKey;
+  signTransaction: <T>(tx: T) => Promise<T>;
+  signAllTransactions: <T>(txs: T[]) => Promise<T[]>;
+}
+
+const CACHE_MS = 15_000;
+const DEFAULT_RPC = { devnet: "https://api.devnet.solana.com", "mainnet-beta": "https://api.mainnet-beta.solana.com" };
+
+type Sdk = typeof import("@backstop/sdk");
+let sdkPromise: Promise<Sdk> | null = null;
+const loadSdk = () => (sdkPromise ??= import("@backstop/sdk"));
+
+/** Tiny TTL cache that also shares in-flight requests. The tab being hidden pauses refetching entirely. */
+class Ttl<T> {
+  private at = 0;
+  private val?: Promise<T>;
+  get(load: () => Promise<T>): Promise<T> {
+    const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    if (this.val && (hidden || Date.now() - this.at < CACHE_MS)) return this.val;
+    this.at = Date.now();
+    const p = load();
+    this.val = p;
+    p.catch(() => {
+      if (this.val === p) this.val = undefined;
+    });
+    return p;
+  }
+  clear() {
+    this.val = undefined;
+  }
+}
+
+export class ChainData implements DataLayer {
+  private readonly connection: Connection;
+  private readonly markets = new Ttl<TouchMarketView[]>();
+  private readonly vault = new Ttl<VaultView>();
+  private readonly spots = new Ttl<SpotPrices>();
+  private client?: Promise<InstanceType<Sdk["BackstopClient"]>>;
+
+  constructor(
+    private readonly owner: string | null,
+    private readonly wallet: ChainWallet | null,
+  ) {
+    this.connection = new Connection(RPC_URL || DEFAULT_RPC[CLUSTER], "confirmed");
+  }
+
+  private async sdk() {
+    const sdk = await loadSdk();
+    this.client ??= Promise.resolve(
+      new sdk.BackstopClient(
+        this.connection,
+        (this.wallet ?? sdk.readOnlyWallet(new PublicKey(this.owner ?? PublicKey.default.toBase58()))) as never,
+        { cluster: CLUSTER },
+      ),
+    );
+    return this.client;
+  }
+
+  private requireWallet() {
+    if (!this.wallet) throw new NotConnectedError();
+  }
+
+  private invalidate() {
+    this.markets.clear();
+    this.vault.clear();
+  }
+
+  // ---- reads ---------------------------------------------------------------
+  fetchTouchMarkets(filter?: { activeOnly?: boolean }): Promise<TouchMarketView[]> {
+    return this.markets
+      .get(async () => (await this.sdk()).fetchTouchMarkets())
+      .then((all) => (filter?.activeOnly ? all.filter((m) => !m.resolved && !m.touched && m.endTs > Date.now() / 1000) : all));
+  }
+
+  fetchVault(): Promise<VaultView> {
+    return this.vault.get(async () => {
+      const v = await (await this.sdk()).fetchVault();
+      // The SDK view has no supply or allocation counters; derive what we can.
+      return {
+        ...v,
+        totalShares: v.sharePrice > 0 ? v.tvlUsd / v.sharePrice : 0,
+        activeAllocations: 0,
+      };
+    });
+  }
+
+  async fetchCovers(owner: PublicKey | string): Promise<CoverHolding[]> {
+    return (await this.sdk()).fetchCovers(new PublicKey(owner.toString()));
+  }
+
+  async getPerpPositions(wallet: string): Promise<PerpPosition[]> {
+    const { getPerpPositions } = await import("@backstop/positions");
+    return getPerpPositions(wallet, { rpcUrl: MAINNET_RPC_URL || DEFAULT_RPC["mainnet-beta"] });
+  }
+
+  // ---- trader ----------------------------------------------------------------
+  async quoteCover(market: TouchMarketView, tokens: number): Promise<CoverQuote> {
+    return (await this.sdk()).quoteCover(market, tokens);
+  }
+
+  async buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
+    this.requireWallet();
+    const sig = await (await this.sdk()).buyCover(quote, maxSlippageBps);
+    this.invalidate();
+    return sig;
+  }
+
+  async sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string> {
+    this.requireWallet();
+    const sig = await (await this.sdk()).sellCover(market, tokens, maxSlippageBps);
+    this.invalidate();
+    return sig;
+  }
+
+  async claim(market: TouchMarketView): Promise<string> {
+    this.requireWallet();
+    const sig = await (await this.sdk()).claim(market);
+    this.invalidate();
+    return sig;
+  }
+
+  // ---- underwriter -----------------------------------------------------------
+  async vaultDeposit(usdc: number): Promise<string> {
+    this.requireWallet();
+    const sig = await (await this.sdk()).vaultDeposit(usdc);
+    this.invalidate();
+    return sig;
+  }
+
+  async vaultWithdraw(shares: number): Promise<string> {
+    this.requireWallet();
+    const sig = await (await this.sdk()).vaultWithdraw(shares);
+    this.invalidate();
+    return sig;
+  }
+
+  // ---- UI helpers --------------------------------------------------------------
+  /** Spot prices come from a server route so the Hermes key never reaches the browser. */
+  getSpotPrices(): Promise<SpotPrices> {
+    return this.spots.get(async () => {
+      const res = await fetch("/api/prices");
+      if (!res.ok) throw new Error(`Price feed unavailable (${res.status})`);
+      return (await res.json()) as Record<Asset, number>;
+    });
+  }
+
+  async getUsdcBalance(owner: PublicKey | string): Promise<number> {
+    const client = await this.sdk();
+    const config = await client.fetchConfig();
+    const ata = getAssociatedTokenAddressSync(config.collateralMint, new PublicKey(owner.toString()), true);
+    try {
+      return Number((await getAccount(this.connection, ata)).amount) / 1e6;
+    } catch {
+      return 0; // no token account yet
+    }
+  }
+
+  /** Outstanding cover in USD: YES token supply of every open market (1 YES pays 1 USDC on a touch). */
+  async getCoversOutstanding(): Promise<number> {
+    const markets = (await this.fetchTouchMarkets()).filter((m) => !m.resolved);
+    if (markets.length === 0) return 0;
+    const pm = await ((await this.sdk()) as any).pm();
+    const infos = await this.connection.getMultipleAccountsInfo(
+      markets.map((m) => pm.yesMint(new PublicKey(m.pmMarket))),
+    );
+    const { MintLayout } = await import("@solana/spl-token");
+    return infos.reduce((s, i) => s + (i ? Number(MintLayout.decode(i.data).supply) / 1e6 : 0), 0);
+  }
+}
