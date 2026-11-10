@@ -228,3 +228,55 @@ tbody tr, [role="tab"] { transition: background-color 120ms var(--ease); }
   .hl-armed .hl-line { transform: none; }
   .line-loader-edge::after { animation: none; width: 100%; opacity: .5; }
 }
+
+/* PX04: product page feedback */
+.t-deal { font-variant-numeric: tabular-nums; }
+
+/* transaction button: keeps the width of its widest label (idle or "Waiting for wallet"); "Confirming" is shorter than both */
+.txb { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; }
+.txb::before, .txb::after { height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.txb::before { content: attr(data-a); }
+.txb::after { content: attr(data-b); }
+
+/* markets table: left edge draws top to bottom on hover or focus; probability bars grow on first load */
+.mrow td:first-child { position: relative; }
+.mrow td:first-child::before { content: ""; position: absolute; left: -12px; top: 0; bottom: 0; width: 2px; background: var(--brass); transform: scaleY(0); transform-origin: top; transition: transform 200ms var(--ease-out); }
+.mrow[data-hot="true"] td:first-child::before { transform: scaleY(1); }
+.prob-grow i::after { transform-origin: left; animation: prob-grow 480ms var(--ease-out) both; }
+@keyframes prob-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* resolution timeline rail */
+.tl-rail { position: absolute; left: -1px; top: 0; width: 1px; background: var(--brass); pointer-events: none; transition: height 480ms var(--ease-out); }
+
+/* barrier ladder: lines slide outward from the mark on first load */
+@keyframes lad-out { from { transform: translateY(var(--dy, 0px)); opacity: 0; } to { transform: none; opacity: 1; } }
+.lad-intro .lad-line, .lad-intro .lad-text { animation: lad-out 480ms var(--ease-out) both; }
+
+/* position rail: draws mark -> liquidation, then the cover line drops in */
+.rail-draw { transform-box: fill-box; animation: rail-draw 480ms var(--ease-out) both; }
+.rail-draw-from-left { transform-origin: left center; }
+.rail-draw-from-right { transform-origin: right center; }
+@keyframes rail-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rail-drop { animation: rail-drop 320ms var(--ease-out) 480ms both; }
+@keyframes rail-drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rail-liq { animation: arrive-in 200ms var(--ease) 380ms both; }
+
+/* slider thumb grows 2px while held */
+input[type="range"]::-webkit-slider-thumb { transition: box-shadow 120ms var(--ease), transform 120ms var(--ease-out); }
+input[type="range"]::-moz-range-thumb { transition: transform 120ms var(--ease-out); }
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.111); }
+input[type="range"]:active::-moz-range-thumb { transform: scale(1.111); }
+
+/* chart (Underwrite) */
+.spark-line { stroke-dasharray: 1; animation: spark-draw 620ms var(--ease-out) both; }
+.spark-area { animation: arrive-in 320ms var(--ease) 620ms both; }
+@keyframes spark-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* receipt strip in a portfolio row */
+.claimed-strip { animation: receipt 320ms var(--ease-out) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .prob-grow i::after, .rail-draw, .rail-drop, .rail-liq, .lad-intro .lad-line, .lad-intro .lad-text, .spark-line, .spark-area, .claimed-strip { animation: none !important; }
+  .tl-rail, .mrow td:first-child::before { transition: none !important; }
+  .spark-line { stroke-dasharray: none; }
+}

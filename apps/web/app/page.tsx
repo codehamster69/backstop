@@ -7,6 +7,7 @@ import { ManualForm } from "@/components/ManualForm";
 import { PositionCard } from "@/components/PositionCard";
 import { useApp } from "@/components/Providers";
 import { CatchHero } from "@/components/brand/CatchHero";
+import { EmptyMark } from "@/components/EmptyMark";
 import { ErrorNote, Skeleton, Spinner } from "@/components/ui";
 import { DEMO_WALLET } from "@/lib/constants";
 import { messageOf, useAsync } from "@/lib/hooks";
@@ -124,6 +125,7 @@ export default function ProtectPage() {
         <section aria-label="Connected wallet positions">
           {!account.address ? (
             <div className="card-pad flex flex-col items-start gap-4" data-testid="wallet-empty">
+              <EmptyMark />
               <p className="max-w-[62ch] text-mist">Connect a wallet to read its open Jupiter Perps positions, or paste any wallet address.</p>
               <button className="btn-primary" onClick={account.connect}>Connect wallet</button>
             </div>
@@ -183,6 +185,7 @@ export default function ProtectPage() {
 function EmptyPositions({ onManual, address }: { onManual: () => void; address?: string }) {
   return (
     <div className="card-pad flex flex-col items-start gap-4" data-testid="no-positions">
+      <EmptyMark />
       <p className="text-mist">
         No open Jupiter Perps positions{address ? ` for ${shortAddr(address, 6)}` : " on this wallet"}.
       </p>

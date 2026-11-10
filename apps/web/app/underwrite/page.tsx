@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { EpochRing } from "@/components/EpochRing";
 import { Sparkline } from "@/components/Sparkline";
+import { RollingNumber } from "@/components/brand/RollingNumber";
 import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
-import { ConnectPrompt, ErrorNote, PageTitle, Skeleton, Spinner, TxStatus } from "@/components/ui";
+import { ConnectPrompt, ErrorNote, PageTitle, Skeleton, TxStatus } from "@/components/ui";
+import { TxButton } from "@/components/TxButton";
 import { CLUSTER } from "@/lib/config";
 import { num, usd } from "@/lib/format";
 import { useAsync, useTx } from "@/lib/hooks";
@@ -49,9 +51,9 @@ export default function UnderwritePage() {
             <div className="min-w-0 flex-1">
               <StatsStrip
                 items={[
-                  { label: "Vault value", value: usd(v.tvlUsd, 0), testId: "vault-tvl" },
-                  { label: "Share price", value: v.sharePrice.toFixed(4), sub: `${token} per share`, testId: "vault-share-price" },
-                  { label: "Your shares", value: num(v.userShares), sub: `Worth ${usd(v.userShares * v.sharePrice)}`, testId: "vault-user-shares" },
+                  { label: "Vault value", value: usd(v.tvlUsd, 0), count: { value: v.tvlUsd, format: (n) => usd(n, 0) }, testId: "vault-tvl" },
+                  { label: "Share price", value: v.sharePrice.toFixed(4), count: { value: v.sharePrice, format: (n) => n.toFixed(4) }, sub: `${token} per share`, testId: "vault-share-price" },
+                  { label: "Your shares", value: num(v.userShares), count: { value: v.userShares, format: num, roll: true }, sub: <>Worth <RollingNumber value={v.userShares * v.sharePrice} format={usd} /></>, testId: "vault-user-shares" },
                 ]}
               />
               <p className="mt-5 border-t border-seam pt-3 text-[14.5px] text-mist">
@@ -69,7 +71,7 @@ export default function UnderwritePage() {
                     <span className="t-fine">Simulated history</span>
                   </div>
                   <div className="mt-4">
-                    <Sparkline returnsPct={v.epochHistory.map((e) => e.returnPct)} current={v.sharePrice} />
+                    <Sparkline returnsPct={v.epochHistory.map((e) => e.returnPct)} epochs={v.epochHistory.map((e) => e.epoch)} current={v.sharePrice} />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
                     {v.epochHistory.map((e) => (
@@ -160,19 +162,14 @@ export default function UnderwritePage() {
                       ))}
                   </p>
                   {tooMuch && <ErrorNote message={mode === "deposit" ? "More than your wallet balance. Enter a smaller amount." : "More than the shares you hold. Enter a smaller amount."} />}
-                  <button
+                  <TxButton
                     className="btn-primary btn-lg"
+                    status={tx.state.status}
+                    idle={`${mode === "deposit" ? "Deposit" : "Withdraw"}${valid && !tooMuch ? ` ${num(n)} ${mode === "deposit" ? token : "shares"}` : ""}`}
                     disabled={!open || !valid || tooMuch || tx.state.status === "pending"}
                     onClick={submit}
                     data-testid="vault-submit"
-                  >
-                    {tx.state.status === "pending" && <Spinner />}
-                    {tx.state.status === "pending"
-                      ? mode === "deposit"
-                        ? "Depositing"
-                        : "Withdrawing"
-                      : `${mode === "deposit" ? "Deposit" : "Withdraw"}${valid && !tooMuch ? ` ${num(n)} ${mode === "deposit" ? token : "shares"}` : ""}`}
-                  </button>
+                  />
                   <TxStatus state={tx.state} successLabel={mode === "deposit" ? "Deposit confirmed" : "Withdrawal confirmed"} onDismiss={tx.reset} />
                 </>
               )}

@@ -8,6 +8,9 @@ import { countdown, distanceFrac, pct, price, usd } from "@/lib/format";
 import { messageOf, useNow, useTx } from "@/lib/hooks";
 import { CoverSlip } from "./brand/CoverSlip";
 import { RollingNumber } from "./brand/RollingNumber";
+import { Tick } from "./motion";
+import { useTickClass } from "./feedback";
+import { TxButton } from "./TxButton";
 import { useApp } from "./Providers";
 import { AssetIcon, ErrorNote, ExplorerLink, SlippageControl, Spinner, TxStatus } from "./ui";
 
@@ -37,6 +40,7 @@ function PriceRail({ pos, spot, barrier, coveragePct }: { pos: PerpPosition; spo
     return () => ro.disconnect();
   }, []);
 
+  const dotTick = useTickClass(spot);
   const pts = [pos.liqPrice, spot, pos.entryPrice, ...(barrier ? [barrier] : [])];
   const lo = Math.min(...pts);
   const hi = Math.max(...pts);
@@ -79,10 +83,20 @@ function PriceRail({ pos, spot, barrier, coveragePct }: { pos: PerpPosition; spo
           </pattern>
         </defs>
         <line x1="0" x2="100%" y1={mid} y2={mid} stroke="#2d525c" strokeWidth="1" />
+        <rect
+          className={`rail-draw ${spot <= pos.liqPrice ? "rail-draw-from-right" : "rail-draw-from-left"}`}
+          x={pctX(Math.min(spot, pos.liqPrice))}
+          width={`${(Math.abs(frac(spot) - frac(pos.liqPrice)) * 100).toFixed(2)}%`}
+          y={mid - 0.75}
+          height="1.5"
+          fill="#efe9dc"
+          opacity=".55"
+        />
         {zone && <rect x={zone.x} width={zone.width} y={mid - 9} height="18" fill={`url(#hatch-${uid})`} />}
-        <line x1={pctX(pos.liqPrice)} x2={pctX(pos.liqPrice)} y1={mid - 16} y2={mid + 16} stroke="#ff5c4a" strokeWidth="1.5" strokeDasharray="2 3" />
+        <line className="rail-liq" x1={pctX(pos.liqPrice)} x2={pctX(pos.liqPrice)} y1={mid - 16} y2={mid + 16} stroke="#ff5c4a" strokeWidth="1.5" strokeDasharray="2 3" />
         {barrier != null && (
           <line
+            className="rail-drop"
             x1={pctX(barrier)}
             x2={pctX(barrier)}
             y1={mid - 24}
@@ -93,7 +107,7 @@ function PriceRail({ pos, spot, barrier, coveragePct }: { pos: PerpPosition; spo
             data-testid="cover-bar"
           />
         )}
-        <circle cx={pctX(spot)} cy={mid} r="5.5" fill="#efe9dc" />
+        <circle className={dotTick} cx={pctX(spot)} cy={mid} r="5.5" fill="currentColor" style={{ color: "#efe9dc" }} />
         {marks.map((m) => (
           <text key={m.key} x={anchorX(m.p)} y={m.side === "above" ? (m.key === "cover" ? mid - 30 : mid - 16) : mid + 36} fill={m.fill} textAnchor="middle">
             {m.label}
@@ -196,11 +210,11 @@ export function PositionCard({
             ["Size", usd(pos.sizeUsd, 0), undefined, undefined],
             ["Collateral", usd(pos.collateralUsd, 0), undefined, undefined],
             ["Entry", price(pos.entryPrice), undefined, undefined],
-            ["Mark", price(spot), undefined, undefined],
+            ["Mark", <Tick key="m" value={price(spot)} />, undefined, undefined],
             ["Liquidation", price(pos.liqPrice), "text-flare", "liq-price"],
             ["Distance to liquidation", pct(dist), dist < 0.05 ? "text-flare" : "text-bone", "liq-distance"],
           ].map(([k, v, tone, id]) => (
-            <div key={k}>
+            <div key={k as string}>
               <span className="block text-[13px] text-mist">{k}</span>
               <b className={`text-[17px] font-medium ${tone ?? ""}`} data-testid={id}>
                 {v}
@@ -244,7 +258,7 @@ export function PositionCard({
             <div className="flex items-baseline justify-between gap-3 text-[13.5px] text-mist">
               <label htmlFor={sliderId}>Collateral covered</label>
               <output className="num text-bone" data-testid="coverage-label" htmlFor={sliderId}>
-                {coveragePct}% of collateral, {usd(tokens)}
+                {coveragePct}% of collateral, <RollingNumber value={tokens} format={usd} />
               </output>
             </div>
             <input
@@ -323,17 +337,14 @@ export function PositionCard({
               </div>
             )}
 
-            <button className="btn-primary btn-lg" disabled={!fresh || tx.state.status === "pending"} onClick={protect} data-testid="protect-button">
-              {tx.state.status === "pending" ? (
-                <>
-                  <Spinner /> Confirming
-                </>
-              ) : account.address ? (
-                "Protect position"
-              ) : (
-                "Connect wallet to protect"
-              )}
-            </button>
+            <TxButton
+              className="btn-primary btn-lg"
+              status={tx.state.status}
+              idle={account.address ? "Protect position" : "Connect wallet to protect"}
+              disabled={!fresh || tx.state.status === "pending"}
+              onClick={protect}
+              data-testid="protect-button"
+            />
 
             <div className="mt-4 empty:hidden">
               {tx.state.status === "success" && snap ? (

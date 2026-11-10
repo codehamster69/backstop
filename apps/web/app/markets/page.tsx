@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Asset, TouchMarketView } from "@backstop/core";
 import { BarrierLadder } from "@/components/BarrierLadder";
 import { ProbBar } from "@/components/MarketBits";
 import { useApp } from "@/components/Providers";
 import { StatsStrip } from "@/components/StatsStrip";
+import { useFlip } from "@/components/useFlip";
+import { Arrive, useFirstVisit } from "@/components/motion";
 import { AssetIcon, ErrorNote, PageTitle, Skeleton, StatusChip } from "@/components/ui";
 import { countdown, distanceFrac, marketStatus, usd, type MarketStatus } from "@/lib/format";
 import { dateLabel, marketSentence, signedPct } from "@/lib/marketText";
@@ -54,6 +56,8 @@ export default function MarketsPage() {
   const markets = useAsync(() => data.fetchTouchMarkets(), [data]);
   const spots = useAsync(() => data.getSpotPrices(), [data]);
   const covers = useAsync(async () => (data.getCoversOutstanding ? data.getCoversOutstanding() : null), [data]);
+  const firstVisit = useFirstVisit("markets");
+  const tbody = useRef<HTMLTableSectionElement>(null);
 
   const rows = useMemo(() => {
     const list = (markets.data ?? []).filter((m) => {
@@ -72,6 +76,7 @@ export default function MarketsPage() {
 
   const all = markets.data ?? [];
   const open = all.filter((m) => !m.resolved);
+  const liquidity = open.reduce((s, m) => s + m.liquidityUsd, 0);
   const ladderAsset: Asset = asset === "All" ? rows[0]?.asset ?? "SOL" : asset;
   const ladderMarkets = Array.from(
     all
@@ -86,6 +91,7 @@ export default function MarketsPage() {
   );
   const ladderHighlight = ladderMarkets.find((m) => lineKey(m) === highlighted)?.address ?? null;
   const ladderSpot = spots.data?.[ladderAsset];
+  useFlip(tbody, 40);
 
   return (
     <div className="page">
@@ -97,9 +103,9 @@ export default function MarketsPage() {
       {markets.data ? (
         <StatsStrip
           items={[
-            { label: "Markets", value: open.length },
-            { label: "Total liquidity", value: usd(open.reduce((s, m) => s + m.liquidityUsd, 0), 0) },
-            ...(covers.data != null ? [{ label: "Covers outstanding", value: usd(covers.data, 0) }] : []),
+            { label: "Markets", value: open.length, count: { value: open.length, format: (n) => String(Math.round(n)) } },
+            { label: "Total liquidity", value: usd(liquidity, 0), count: { value: liquidity, format: (n) => usd(n, 0) } },
+            ...(covers.data != null ? [{ label: "Covers outstanding", value: usd(covers.data, 0), count: { value: covers.data, format: (n: number) => usd(n, 0) } }] : []),
           ]}
         />
       ) : (
@@ -113,9 +119,8 @@ export default function MarketsPage() {
       </div>
 
       {markets.error && <ErrorNote message={markets.error} />}
-      {markets.loading && !markets.data ? (
-        !markets.error && <Skeleton className="h-[900px]" />
-      ) : markets.error ? null : (
+      {markets.error ? null : (
+        <Arrive ready={!!markets.data} skeleton={<Skeleton className="h-[900px]" />}>
         <div className="grid gap-6 xl:grid-cols-12">
           <section className="card-pad xl:col-span-4 xl:self-start" aria-labelledby="ladder-h">
             <h2 id="ladder-h" className="t-h3">
@@ -128,6 +133,7 @@ export default function MarketsPage() {
               <p className="text-mist">No active cover lines for {ladderAsset}.</p>
             ) : (
               <BarrierLadder
+                intro={firstVisit}
                 asset={ladderAsset}
                 spot={ladderSpot}
                 markets={ladderMarkets}
@@ -151,14 +157,16 @@ export default function MarketsPage() {
                     <th className="th">Status</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody ref={tbody} className={firstVisit ? "arrive-list" : undefined}>
                   {rows.map((m) => {
                     const st = marketStatus(m, now);
                     const spot = spots.data?.[m.asset];
                     return (
                       <tr
                         key={m.address}
-                        className={`cursor-pointer transition-colors hover:bg-hull2/70 ${highlighted === lineKey(m) ? "bg-hull2" : ""}`}
+                        className={`mrow cursor-pointer transition-colors hover:bg-hull2 ${highlighted === lineKey(m) ? "bg-hull2" : ""}`}
+                        data-flip={m.address}
+                        data-hot={highlighted === lineKey(m)}
                         onClick={() => router.push(`/markets/${m.address}`)}
                         onMouseEnter={() => setHighlighted(lineKey(m))}
                         onMouseLeave={() => setHighlighted(null)}
@@ -174,7 +182,7 @@ export default function MarketsPage() {
                         </td>
                         <td className="td num text-mist">{spot ? signedPct(distanceFrac(spot, m.barrier)) : "–"}</td>
                         <td className="td">
-                          <ProbBar p={m.yesPrice} />
+                          <ProbBar p={m.yesPrice} grow={firstVisit} />
                         </td>
                         <td className="td num">{usd(m.liquidityUsd, 0)}</td>
                         <td className="td">
@@ -199,6 +207,7 @@ export default function MarketsPage() {
             </div>
           </div>
         </div>
+        </Arrive>
       )}
       </div>
     </div>
