@@ -6,7 +6,8 @@ import type { PerpPosition } from "@backstop/core";
 import { ManualForm } from "@/components/ManualForm";
 import { PositionCard } from "@/components/PositionCard";
 import { useApp } from "@/components/Providers";
-import { ErrorNote, PageTitle, Skeleton, Spinner } from "@/components/ui";
+import { CatchScene } from "@/components/brand/CatchScene";
+import { ErrorNote, Skeleton, Spinner } from "@/components/ui";
 import { DEMO_WALLET } from "@/lib/constants";
 import { messageOf, useAsync } from "@/lib/hooks";
 import { shortAddr } from "@/lib/format";
@@ -61,15 +62,16 @@ export default function ProtectPage() {
       role="tab"
       aria-selected={tab === t}
       onClick={() => setTab(t)}
-      className={`rounded-md px-3.5 py-1.5 text-sm font-medium transition ${tab === t ? "bg-raised text-ink" : "text-dim hover:text-ink"}`}
+      className={`relative py-2.5 text-[14.5px] transition-colors ${tab === t ? "text-bone" : "text-mist hover:text-bone"}`}
       data-testid={`tab-${t}`}
     >
       {label}
+      {tab === t && <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-brass" aria-hidden />}
     </button>
   );
 
   function cards(list: PerpPosition[], removable?: boolean) {
-    if (!ready) return <Skeleton className="h-64" />;
+    if (!ready) return <Skeleton className="h-[420px]" />;
     return (
       <div className="space-y-4">
         {list.map((p, i) => (
@@ -87,18 +89,26 @@ export default function ProtectPage() {
 
   return (
     <div>
-      <section className="mb-8 max-w-3xl">
-        <p className="label text-mint">Liquidation insurance</p>
-        <h1 className="mt-2 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-          If your perp gets liquidated, <span className="text-mint">Backstop pays.</span>
-        </h1>
-        <p className="mt-3 text-dim">
-          Cover is a YES token in a Pyth-resolved touch market. If the price touches the barrier before your liquidation price, it pays 1 USDC per token. No
-          claims process, no human in the loop.
-        </p>
+      <section className="grid items-center gap-x-12 gap-y-8 pb-7 pt-10 min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-testid="hero">
+        <div>
+          <h1 className="t-hero mb-5">Wicked out? Paid out.</h1>
+          <p className="mb-[22px] max-w-[46ch] text-[17px] text-mist">
+            Backstop is liquidation insurance for perp positions. Choose how much collateral to cover and pay a premium. If the Pyth price touches your cover
+            line before expiry, every cover token pays 1 USDC.
+          </p>
+          <ul className="flex flex-wrap gap-x-[22px] gap-y-2 text-sm text-bone">
+            {["No claim forms", "Resolved by Pyth, not people", "Sell your cover any time"].map((f) => (
+              <li key={f} className="flex items-center gap-2">
+                <span className="h-0.5 w-3.5 bg-brass" aria-hidden />
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <CatchScene />
       </section>
 
-      <div className="mb-4 inline-flex gap-1 rounded-lg border border-line bg-panel p-1" role="tablist" aria-label="Position source">
+      <div className="mb-5 mt-3.5 inline-flex gap-[22px] border-b border-seam" role="tablist" aria-label="Position source">
         {tabBtn("wallet", "Connected wallet")}
         {tabBtn("paste", "Paste a wallet")}
         {tabBtn("manual", "Enter manually")}
@@ -109,12 +119,12 @@ export default function ProtectPage() {
       {tab === "wallet" && (
         <section aria-label="Connected wallet positions">
           {!account.address ? (
-            <div className="card-pad flex flex-col items-start gap-3" data-testid="wallet-empty">
-              <p className="text-sm text-dim">Connect a wallet to read its open Jupiter Perps positions, or use one of the other tabs.</p>
+            <div className="card-pad flex flex-col items-start gap-4" data-testid="wallet-empty">
+              <p className="max-w-[62ch] text-mist">Connect a wallet to read its open Jupiter Perps positions, or paste any wallet address.</p>
               <button className="btn-primary" onClick={account.connect}>Connect wallet</button>
             </div>
           ) : walletPositions.loading && !walletPositions.data ? (
-            <Skeleton className="h-64" />
+            <Skeleton className="h-[420px]" />
           ) : walletPositions.error ? (
             <ErrorNote message={walletPositions.error} />
           ) : (walletPositions.data ?? []).length === 0 ? (
@@ -144,10 +154,10 @@ export default function ProtectPage() {
                 {pasteBusy && <Spinner />} Load positions
               </button>
             </div>
-            <p className="text-xs text-faint">
-              Read only, no signature needed. Try the sample:{" "}
-              <button className="font-mono text-sky hover:underline" onClick={() => setPasteInput(DEMO_WALLET)}>
-                {shortAddr(DEMO_WALLET, 6)}
+            <p className="t-fine">
+              Read only. No signature needed.{" "}
+              <button className="text-mist underline decoration-seam2 underline-offset-4 hover:text-bone" onClick={() => setPasteInput(DEMO_WALLET)}>
+                Use the sample wallet
               </button>
             </p>
             {pasteError && <ErrorNote message={pasteError} />}
@@ -168,11 +178,11 @@ export default function ProtectPage() {
 
 function EmptyPositions({ onManual, address }: { onManual: () => void; address?: string }) {
   return (
-    <div className="card-pad text-center" data-testid="no-positions">
-      <p className="text-sm text-dim">
+    <div className="card-pad flex flex-col items-start gap-4" data-testid="no-positions">
+      <p className="text-mist">
         No open Jupiter Perps positions{address ? ` for ${shortAddr(address, 6)}` : " on this wallet"}.
       </p>
-      <button className="btn-ghost mt-3" onClick={onManual}>
+      <button className="btn-ghost" onClick={onManual}>
         Enter a position by hand
       </button>
     </div>
