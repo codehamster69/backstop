@@ -4,29 +4,40 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { Asset, TouchMarketView } from "@backstop/core";
+import { BarrierLadder } from "@/components/BarrierLadder";
 import { ProbBar } from "@/components/MarketBits";
 import { useApp } from "@/components/Providers";
-import { AssetIcon, DirectionChip, ErrorNote, PageTitle, Skeleton, StatusChip } from "@/components/ui";
-import { countdown, dateTime, distanceFrac, marketStatus, pct, price, usd, type MarketStatus } from "@/lib/format";
+import { StatsStrip } from "@/components/StatsStrip";
+import { AssetIcon, ErrorNote, PageTitle, Skeleton, StatusChip } from "@/components/ui";
+import { countdown, distanceFrac, marketStatus, usd, type MarketStatus } from "@/lib/format";
+import { dateLabel, marketSentence, signedPct } from "@/lib/marketText";
 import { useAsync, useNow } from "@/lib/hooks";
 
-const ASSETS: (Asset | "all")[] = ["all", "SOL", "BTC", "ETH"];
-const STATUSES = ["all", "active", "touched", "resolved"] as const;
+const ASSETS = ["All", "SOL", "BTC", "ETH"] as const;
+type AssetFilter = (typeof ASSETS)[number];
+const STATUSES = ["Active", "Touched", "Resolved", "All"] as const;
 type StatusFilter = (typeof STATUSES)[number];
+
+/** Markets that share a cover line (same asset, side and price) but differ in expiry draw one ladder line. */
+const lineKey = (m: TouchMarketView) => `${m.asset}-${m.direction}-${m.barrier}`;
 
 const ORDER: Record<MarketStatus, number> = { active: 0, touched: 1, awaiting: 2, "resolved-yes": 3, "resolved-no": 3 };
 
-function Pills<T extends string>({ options, value, onChange, label }: { options: readonly T[]; value: T; onChange: (v: T) => void; label: string }) {
+function Toggles<T extends string>({ options, value, onChange, label }: { options: readonly T[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
-    <div className="inline-flex gap-1 rounded-lg border border-line bg-panel p-1" role="group" aria-label={label}>
+    <div className="flex items-center gap-5" role="group" aria-label={label}>
+      <span className="t-label">{label}</span>
       {options.map((o) => (
         <button
           key={o}
+          type="button"
           aria-pressed={value === o}
           onClick={() => onChange(o)}
-          className={`rounded-md px-3 py-1 text-sm capitalize ${value === o ? "bg-raised text-ink" : "text-dim hover:text-ink"}`}
+          className={`relative py-1.5 text-[14.5px] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:bg-brass after:transition-transform after:duration-300 after:ease-out ${
+            value === o ? "text-bone after:scale-x-100" : "text-mist after:scale-x-0 hover:text-bone"
+          }`}
         >
-          {o === "all" ? `All ${label.toLowerCase()}` : o}
+          {o}
         </button>
       ))}
     </div>
@@ -37,18 +48,19 @@ export default function MarketsPage() {
   const { data } = useApp();
   const now = useNow(1000);
   const router = useRouter();
-  const [asset, setAsset] = useState<Asset | "all">("all");
-  const [status, setStatus] = useState<StatusFilter>("active");
+  const [asset, setAsset] = useState<AssetFilter>("SOL");
+  const [status, setStatus] = useState<StatusFilter>("Active");
+  const [highlighted, setHighlighted] = useState<string | null>(null);
   const markets = useAsync(() => data.fetchTouchMarkets(), [data]);
   const spots = useAsync(() => data.getSpotPrices(), [data]);
 
   const rows = useMemo(() => {
     const list = (markets.data ?? []).filter((m) => {
-      if (asset !== "all" && m.asset !== asset) return false;
+      if (asset !== "All" && m.asset !== asset) return false;
       const st = marketStatus(m, now);
-      if (status === "active") return st === "active";
-      if (status === "touched") return st === "touched" || st === "awaiting";
-      if (status === "resolved") return st === "resolved-yes" || st === "resolved-no";
+      if (status === "Active") return st === "active";
+      if (status === "Touched") return st === "touched" || st === "awaiting";
+      if (status === "Resolved") return st === "resolved-yes" || st === "resolved-no";
       return true;
     });
     return list.sort(
@@ -57,77 +69,132 @@ export default function MarketsPage() {
     );
   }, [markets.data, asset, status, now]);
 
+  const all = markets.data ?? [];
+  const open = all.filter((m) => !m.resolved);
+  const ladderAsset: Asset = asset === "All" ? rows[0]?.asset ?? "SOL" : asset;
+  const ladderMarkets = Array.from(
+    all
+      .filter((m) => {
+        if (m.asset !== ladderAsset) return false;
+        const st = marketStatus(m, now);
+        return st === "active" || st === "touched";
+      })
+      .sort((a, b) => b.endTs - a.endTs) // later expiries first, so the soonest one wins the map below
+      .reduce((acc, m) => acc.set(lineKey(m), m), new Map<string, TouchMarketView>())
+      .values(),
+  );
+  const ladderHighlight = ladderMarkets.find((m) => lineKey(m) === highlighted)?.address ?? null;
+  const ladderSpot = spots.data?.[ladderAsset];
+
   return (
     <div>
       <PageTitle
         title="Markets"
-        sub="Every touch market the keeper has listed. YES pays 1 USDC if the Pyth price touches the barrier before expiry, so its price is the market's implied touch probability."
+        sub="Every cover line listed right now. The touch probability is what the market charges for one dollar of cover."
       />
-      <div className="mb-4 flex flex-wrap gap-3">
-        <Pills options={ASSETS} value={asset} onChange={setAsset} label="Assets" />
-        <Pills options={STATUSES} value={status} onChange={setStatus} label="Status" />
+
+      {markets.data && (
+        <div className="mb-8">
+          <StatsStrip
+            items={[
+              { label: "Markets", value: open.length },
+              { label: "Total liquidity", value: usd(open.reduce((s, m) => s + m.liquidityUsd, 0), 0) },
+            ]}
+          />
+        </div>
+      )}
+
+      <div className="mb-5 flex flex-wrap gap-x-10 gap-y-2">
+        <Toggles options={ASSETS} value={asset} onChange={setAsset} label="Assets" />
+        <Toggles options={STATUSES} value={status} onChange={setStatus} label="Status" />
       </div>
 
       {markets.error && <ErrorNote message={markets.error} />}
       {markets.loading && !markets.data ? (
         <Skeleton className="h-96" />
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[820px]" data-testid="markets-table">
-            <thead className="border-b border-line">
-              <tr>
-                <th className="th">Market</th>
-                <th className="th">Direction</th>
-                <th className="th">Barrier</th>
-                <th className="th">Expiry</th>
-                <th className="th">Touch probability</th>
-                <th className="th text-right">Liquidity</th>
-                <th className="th">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/60">
-              {rows.map((m) => {
-                const st = marketStatus(m, now);
-                const spot = spots.data?.[m.asset];
-                return (
-                  <tr
-                    key={m.address}
-                    className="cursor-pointer transition hover:bg-raised/60"
-                    onClick={() => router.push(`/markets/${m.address}`)}
-                    data-testid="market-row"
-                  >
-                    <td className="td">
-                      <Link href={`/markets/${m.address}`} className="flex items-center gap-2.5 font-medium" onClick={(e) => e.stopPropagation()}>
-                        <AssetIcon asset={m.asset} size={24} />
-                        {m.asset}
-                      </Link>
-                    </td>
-                    <td className="td"><DirectionChip direction={m.direction} /></td>
-                    <td className="td num">
-                      {price(m.barrier)}
-                      {spot && <span className="ml-2 text-xs text-dim">{pct(distanceFrac(spot, m.barrier), 0)}</span>}
-                    </td>
-                    <td className="td">
-                      <div className="num">{countdown(m.endTs, now)}</div>
-                      <div className="text-xs text-faint">{dateTime(m.endTs)}</div>
-                    </td>
-                    <td className="td">
-                      <ProbBar p={m.yesPrice} />
-                    </td>
-                    <td className="td num text-right">{usd(m.liquidityUsd, 0)}</td>
-                    <td className="td"><StatusChip status={st} /></td>
+        <div className="grid gap-6 lg:grid-cols-12">
+          <section className="card-pad lg:col-span-4 lg:self-start" aria-labelledby="ladder-h">
+            <h2 id="ladder-h" className="t-h3">
+              {ladderAsset} cover lines
+            </h2>
+            <p className="t-fine mb-5 mt-1">Each line sits where its price sits, soonest expiry shown. Heavier lines have more liquidity.</p>
+            {ladderSpot === undefined ? (
+              <Skeleton className="h-72" />
+            ) : ladderMarkets.length === 0 ? (
+              <p className="text-mist">No active cover lines for {ladderAsset}.</p>
+            ) : (
+              <BarrierLadder
+                asset={ladderAsset}
+                spot={ladderSpot}
+                markets={ladderMarkets}
+                highlighted={ladderHighlight}
+                onHover={(a) => setHighlighted(a ? lineKey(ladderMarkets.find((m) => m.address === a)!) : null)}
+                onSelect={(a) => router.push(`/markets/${a}`)}
+              />
+            )}
+          </section>
+
+          <div className="card min-w-0 lg:col-span-8">
+            <div className="overflow-x-auto px-6 pb-2 pt-5">
+              <table className="w-full min-w-[640px]" data-testid="markets-table">
+                <thead>
+                  <tr>
+                    <th className="th">Market</th>
+                    <th className="th">From mark</th>
+                    <th className="th">Touch probability</th>
+                    <th className="th">Liquidity</th>
+                    <th className="th">Expires in</th>
+                    <th className="th">Status</th>
                   </tr>
-                );
-              })}
-              {rows.length === 0 && (
-                <tr>
-                  <td className="td py-10 text-center text-dim" colSpan={7}>
-                    No markets match these filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {rows.map((m) => {
+                    const st = marketStatus(m, now);
+                    const spot = spots.data?.[m.asset];
+                    return (
+                      <tr
+                        key={m.address}
+                        className={`cursor-pointer transition-colors hover:bg-hull2/70 ${highlighted === lineKey(m) ? "bg-hull2" : ""}`}
+                        onClick={() => router.push(`/markets/${m.address}`)}
+                        onMouseEnter={() => setHighlighted(lineKey(m))}
+                        onMouseLeave={() => setHighlighted(null)}
+                        onFocus={() => setHighlighted(lineKey(m))}
+                        onBlur={() => setHighlighted(null)}
+                        data-testid="market-row"
+                      >
+                        <td className="td">
+                          <Link href={`/markets/${m.address}`} className="flex items-center gap-3 font-medium" onClick={(e) => e.stopPropagation()}>
+                            <AssetIcon asset={m.asset} size={28} />
+                            {marketSentence(m)}
+                          </Link>
+                        </td>
+                        <td className="td num text-mist">{spot ? signedPct(distanceFrac(spot, m.barrier)) : "–"}</td>
+                        <td className="td">
+                          <ProbBar p={m.yesPrice} />
+                        </td>
+                        <td className="td num">{usd(m.liquidityUsd, 0)}</td>
+                        <td className="td">
+                          <div className="num">{countdown(m.endTs, now)}</div>
+                          <div className="t-fine">{dateLabel(m.endTs)}</div>
+                        </td>
+                        <td className="td">
+                          <StatusChip status={st} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {rows.length === 0 && (
+                    <tr>
+                      <td className="td py-8 text-mist" colSpan={6}>
+                        No markets match these filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
     </div>
