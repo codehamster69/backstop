@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CLUSTER, DATA_MODE, PM_AMM_FAUCET_URL } from "@/lib/config";
 import { num, shortAddr } from "@/lib/format";
 import { useAsync } from "@/lib/hooks";
@@ -103,9 +103,33 @@ function AccountButton() {
   );
 }
 
+const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 function NavLinks({ path, className, label }: { path: string; className: string; label: string }) {
+  const wrap = useRef<HTMLElement>(null);
+  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
+  const [animate, setAnimate] = useState(false);
+
+  // Measure the current link and slide one underline to it. Hidden navs (display: none) measure 0 and are skipped.
+  useIso(() => {
+    const place = () => {
+      const el = wrap.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!el || !el.offsetWidth) return setBar(null);
+      setBar({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    place();
+    window.addEventListener("resize", place);
+    const fonts = document.fonts?.ready.then(place);
+    void fonts;
+    return () => window.removeEventListener("resize", place);
+  }, [path]);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setAnimate(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
   return (
-    <nav className={className} aria-label={label}>
+    <nav ref={wrap} className={`nav-slide ${className}`} aria-label={label}>
       {NAV.map((n) => {
         const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
         return (
@@ -114,14 +138,27 @@ function NavLinks({ path, className, label }: { path: string; className: string;
           </Link>
         );
       })}
+      <span
+        className="nav-slider"
+        aria-hidden
+        data-ready={bar ? (animate ? "true" : "first") : "false"}
+        style={bar ? { transform: `translateX(${bar.x}px)`, width: bar.w } : undefined}
+      />
     </nav>
   );
 }
 
 export function Header() {
   const path = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   return (
-    <header>
+    <header className="site-header" data-scrolled={scrolled}>
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-9 gap-y-3 px-4 py-4 md:px-6">
         <Logo />
         <NavLinks path={path} className="hidden items-center gap-x-[26px] md:flex" label="Main" />

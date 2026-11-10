@@ -12,6 +12,11 @@ export function Spinner({ className = "" }: { className?: string }) {
   return <span className={`line-loader ${className}`} aria-hidden />;
 }
 
+/** Thin loader on the bottom edge of a button (the button is position: relative). Inherits the text colour. */
+export function LineLoader({ className = "" }: { className?: string }) {
+  return <span className={`line-loader-edge ${className}`} aria-hidden />;
+}
+
 export function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`skel ${className}`} aria-hidden />;
 }

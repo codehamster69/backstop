@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { clusterApiUrl } from "@solana/web3.js";
-import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-adapter-react";
+import { ConnectionProvider, WalletProvider, useAnchorWallet, useWallet } from "@solana/wallet-adapter-react";
 import { WalletModalProvider, useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { CLUSTER, DATA_MODE, RPC_URL } from "@/lib/config";
 import { DEMO_WALLET } from "@/lib/constants";
@@ -38,6 +38,7 @@ export function useApp(): AppContextValue {
 
 function AppState({ children }: { children: ReactNode }) {
   const wallet = useWallet();
+  const anchorWallet = useAnchorWallet();
   const { setVisible } = useWalletModal();
   const [demoOn, setDemoOn] = useState(false);
   const [slippageBps, setSlippage] = useState(100);
@@ -91,7 +92,7 @@ function AppState({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const data = useMemo(() => getData(address), [address]);
+  const data = useMemo(() => getData(address, anchorWallet as never), [address, anchorWallet]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   const value = useMemo<AppContextValue>(

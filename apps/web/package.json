@@ -12,6 +12,9 @@
   },
   "dependencies": {
     "@backstop/core": "workspace:*",
+    "@backstop/positions": "workspace:*",
+    "@backstop/sdk": "workspace:*",
+    "@solana/spl-token": "^0.4.14",
     "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",

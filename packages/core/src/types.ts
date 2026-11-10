@@ -26,6 +26,8 @@ export interface TouchMarketView {
   resolved: boolean;
   yesPrice: number; // 0..1 from the pm-AMM pool
   liquidityUsd: number;
+  touchPrice?: number; // USD price of the Pyth update that recorded the touch
+  touchTime?: number; // unix seconds of that update
 }
 
 export interface CoverQuote {

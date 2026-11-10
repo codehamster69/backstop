@@ -539,6 +539,7 @@ export class BackstopClient {
       resolved: t.resolved,
       yesPrice,
       liquidityUsd: pool ? poolDepth(pool) / USDC_UNIT : 0,
+      ...(t.touched ? { touchPrice: Number(t.touchedPriceE8) / E8, touchTime: t.touchedPublishTime } : {}),
     };
   }
 }
