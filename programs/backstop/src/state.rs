@@ -31,3 +31,29 @@ pub struct TouchMarket {
     pub resolved: bool,
     pub bump: u8,
 }
+
+/// Seeds `["vault"]`. Underwriter vault (SPEC 4.2).
+#[account]
+#[derive(InitSpace)]
+pub struct Vault {
+    /// 0 Open (deposits and withdrawals allowed), 1 Live (capital deployed to markets).
+    pub state: u8,
+    pub epoch: u64,
+    pub active_allocations: u16,
+    /// Seeds `["share_mint"]`, 6 decimals, mint authority `VaultAuthority`.
+    pub share_mint: Pubkey,
+    /// ATA of (`VaultAuthority`, `config.collateral_mint`).
+    pub usdc_account: Pubkey,
+    pub bump: u8,
+}
+
+/// Seeds `["alloc", pm_market]`. One vault LP position in one pm-AMM market.
+#[account]
+#[derive(InitSpace)]
+pub struct Allocation {
+    pub pm_market: Pubkey,
+    /// Raw USDC deposited into the pm-AMM pool.
+    pub amount: u64,
+    pub settled: bool,
+    pub bump: u8,
+}

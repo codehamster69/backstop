@@ -6,21 +6,26 @@
 //!
 //! Module `oracle` (SPEC 4.1): creates pm-AMM markets owned by the `MarketAuthority`
 //! PDA, latches barrier touches proven by Pyth `PriceUpdateV2` accounts, and resolves
-//! the markets at expiry. Module `vault` (SPEC 4.2) is WP04.
+//! the markets at expiry. Module `vault` (SPEC 4.2): underwriters deposit USDC for shares,
+//! the keeper deploys it as pm-AMM liquidity in Live epochs, and settled markets pay back.
 
 pub mod constants;
 pub mod errors;
 pub mod events;
 pub mod oracle;
 pub mod state;
+pub mod vault;
 
 use anchor_lang::prelude::*;
 
 pub use constants::*;
 pub use errors::*;
 pub use events::*;
+#[allow(ambiguous_glob_reexports)]
 pub use oracle::*;
 pub use state::*;
+#[allow(ambiguous_glob_reexports)]
+pub use vault::*;
 
 // Devnet program id. The matching keypair is NOT in git.
 declare_id!("DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa");
@@ -85,5 +90,43 @@ pub mod backstop {
     /// Permissionless. Moves the creator fees held by `MarketAuthority` to `config.fee_destination`.
     pub fn sweep_fees(ctx: Context<SweepFees>) -> Result<()> {
         oracle::sweep_fees::handler(ctx)
+    }
+
+    // ---- vault module (SPEC 4.2) ----
+
+    /// Admin only, once. Creates `Vault`, the share mint, the vault USDC ATA and the
+    /// locked-shares account, and points `config.fee_destination` at the vault USDC.
+    pub fn init_vault(ctx: Context<InitVault>) -> Result<()> {
+        vault::init_vault::handler(ctx)
+    }
+
+    /// Open only. Deposits raw USDC for shares (first deposit >= 10 USDC, 1 USDC of shares locked).
+    pub fn deposit(ctx: Context<VaultDeposit>, amount: u64) -> Result<()> {
+        vault::deposit::handler(ctx, amount)
+    }
+
+    /// Open only. Burns shares for their pro-rata USDC.
+    pub fn withdraw(ctx: Context<VaultWithdraw>, shares: u64) -> Result<()> {
+        vault::withdraw::handler(ctx, shares)
+    }
+
+    /// Keeper only. Open to Live.
+    pub fn start_epoch(ctx: Context<StartEpoch>) -> Result<()> {
+        vault::start_epoch::handler(ctx)
+    }
+
+    /// Keeper only, Live only. Deposits vault USDC as pm-AMM liquidity in a Backstop market.
+    pub fn allocate(ctx: Context<Allocate>, amount: u64) -> Result<()> {
+        vault::allocate::handler(ctx, amount)
+    }
+
+    /// Permissionless. Claims residuals and winnings of a resolved market back into the vault.
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        vault::settle::handler(ctx)
+    }
+
+    /// Permissionless. Live to Open once every allocation is settled; `epoch += 1`.
+    pub fn end_epoch(ctx: Context<EndEpoch>) -> Result<()> {
+        vault::end_epoch::handler(ctx)
     }
 }
