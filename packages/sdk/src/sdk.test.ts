@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PACKAGE_NAME, PROTOCOL_DAO, USDC_MINTS, assetForFeed, authorityUsdcAta, configPda, feedIdFor, marketAuthorityPda, touchMarketPda } from "./index";
 import { decodeTouchMarket } from "./accounts";
 import { BACKSTOP_IDL } from "./constants";
-import { poolPrice, usdcForSellingYes, usdcForYes, yesForUsdc, type Pool } from "./curve";
+import { poolAt, poolPrice, usdcForSellingYes, usdcForYes, yesForUsdc, type Pool } from "./curve";
 
 // 1000 USDC deposit at ~34% price, one week left (numbers from a real pm-AMM market).
 const pool: Pool = { reserveYes: 1_000_000_000, reserveNo: 358_090_469.01, lEff: 1_572_920_307.7 };
@@ -73,3 +73,35 @@ describe("pool math", () => {
     expect(back).toBeGreaterThan(q.amountIn * 0.9);
   });
 });
+
+describe("pool accrual", () => {
+  it("re-accrues stale reserves to the current L_eff while keeping the price", () => {
+    // Reserves stored when 360s remained (price 30%); 300s later 60s remain. i80f48 raw = value * 2^48.
+    const lZero = 1_000_000;
+    const lEffThen = lZero * Math.sqrt(360);
+    const u = -0.5244005101;
+    const Phi = (z: number) => 0.5 * (1 + erf(z / Math.SQRT2));
+    const phiD = (z: number) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+    const y = lEffThen * (u * Phi(u) + phiD(u));
+    const x = y - lEffThen * u;
+    const m = {
+      reserveYes: i80(x), reserveNo: i80(y), lZero: i80(lZero),
+      endTs: { toNumber: () => 1000 }, lastAccrualTs: { toNumber: () => 640 }, resolved: false, winningSide: 0,
+    };
+    const fresh = poolAt(m as never, 940)!;
+    expect(poolPrice(fresh)).toBeCloseTo(0.3, 3);
+    expect(fresh.lEff).toBeCloseTo(lZero * Math.sqrt(60), 0);
+    // Accrued just now: nothing to rescale.
+    const same = poolAt({ ...m, lastAccrualTs: { toNumber: () => 940 } } as never, 940)!;
+    expect(same.reserveYes).toBeCloseTo(x, -1);
+  });
+});
+
+function erf(x: number): number {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return x >= 0 ? y : -y;
+}
+function i80(v: number) {
+  return (BigInt(Math.round(v)) << 48n).toString() as never; // i80f48 raw: value * 2^48
+}

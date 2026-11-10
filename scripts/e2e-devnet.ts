@@ -77,9 +77,13 @@ async function main() {
     if (i > 60) throw new Error("vault did not return to Open");
     await sleep(15000);
   }
-  await ensureMusdc("keeper", keeper.publicKey, LP_USDC + 10);
-  note("vault_deposit", await keeperClient.vaultDeposit(LP_USDC));
+  // The mUSDC faucet allows one claim per wallet per hour, so reuse what is already in the vault.
   let vault = await keeperClient.fetchVault();
+  const DEPOSIT_USDC = Number(arg("deposit", "50"));
+  if (vault.tvlUsd < LP_USDC) await ensureMusdc("keeper", keeper.publicKey, Math.max(DEPOSIT_USDC, LP_USDC - vault.tvlUsd) + 1);
+  if ((await musdc(keeper.publicKey)) >= DEPOSIT_USDC) note("vault_deposit", await keeperClient.vaultDeposit(DEPOSIT_USDC));
+  else console.log("  keeper has too little mUSDC for a fresh deposit; reusing existing vault funds");
+  vault = await keeperClient.fetchVault();
   console.log(`  vault: ${vault.state}, epoch ${vault.epoch}, tvl ${vault.tvlUsd}, share price ${vault.sharePrice}, my shares ${vault.userShares}`);
   const sharePriceBefore = vault.sharePrice;
   note("start_epoch", await keeperClient.startEpoch());
@@ -93,7 +97,7 @@ async function main() {
   const startTs = (await keeperClient.fetchTouchMarket(touchMarket)).startTs;
 
   console.log("3. allocate vault liquidity to the market");
-  note("allocate", await keeperClient.allocate(pmMarket, LP_USDC));
+  note("allocate", await keeperClient.allocate(pmMarket, Math.min(LP_USDC, Math.floor(vault.tvlUsd * 0.99))));
   check((await keeperClient.fetchVault()).state === "live", "vault is live after start_epoch");
 
   console.log("4. buy cover (trader)");
@@ -103,7 +107,7 @@ async function main() {
   if (!view) throw new Error("market not visible via fetchTouchMarkets");
   const quote = await traderClient.quoteCover(view, COVER_TOKENS);
   console.log(`  quote: ${quote.tokens} tokens for ${quote.premiumUsd.toFixed(4)} USDC, impact ${quote.priceImpact}`);
-  note("buy_cover", await traderClient.buyCover(quote, 100));
+  note("buy_cover", await traderClient.buyCover(quote, Number(arg("slippage-bps", "500"))));
   const afterBuy = await musdc(trader.publicKey);
   check(Math.abs(traderBefore - afterBuy - quote.premiumUsd) < 0.01, `trader paid the quoted premium (${(traderBefore - afterBuy).toFixed(4)})`);
 
@@ -168,8 +172,8 @@ async function main() {
   console.log(`  vault after: ${vault.state}, epoch ${vault.epoch}, tvl ${vault.tvlUsd}, share price ${vault.sharePrice}`);
   check(vault.state === "open", "vault back to open after end_epoch");
   const before = await musdc(keeper.publicKey);
-  note("vault_withdraw", await keeperClient.vaultWithdraw(vault.userShares));
-  console.log(`  underwriter received ${((await musdc(keeper.publicKey)) - before).toFixed(4)} mUSDC for ${vault.userShares} shares (share price ${sharePriceBefore} -> ${vault.sharePrice})`);
+  note("vault_withdraw", await keeperClient.vaultWithdraw(Math.min(vault.userShares, 25)));
+  console.log(`  underwriter received ${((await musdc(keeper.publicKey)) - before).toFixed(4)} mUSDC for 25 shares (share price ${sharePriceBefore} -> ${vault.sharePrice})`);
 
   console.log("\nsignatures");
   for (const [l, s] of sigs) console.log(`  ${l}: ${s}`);

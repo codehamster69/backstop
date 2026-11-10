@@ -23,6 +23,8 @@ const keeper = loadKeypair("keeper-devnet");
 const trader = loadKeypair("trader-devnet");
 const client = new BackstopClient(connection, walletFor(deployer), { cluster: "devnet" });
 const pda = (seed: string) => PublicKey.findProgramAddressSync([Buffer.from(seed)], BACKSTOP_PROGRAM_ID)[0];
+const PROGRAM_DATA = PublicKey.findProgramAddressSync(
+  [BACKSTOP_PROGRAM_ID.toBuffer()], new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"))[0];
 const m = client.program.methods as any;
 
 async function send(label: string, ixs: any[]) {
@@ -47,7 +49,12 @@ async function main() {
     ]);
     const ix = await m
       .initialize(keeper.publicKey, deployerUsdc, new (await import("@anchor-lang/core")).BN(GRACE_SECS))
-      .accountsPartial({ admin: deployer.publicKey, collateralMint: DEVNET_MUSDC, feeDestination: deployerUsdc })
+      .accountsPartial({
+        admin: deployer.publicKey,
+        collateralMint: DEVNET_MUSDC,
+        feeDestination: deployerUsdc,
+        programData: PROGRAM_DATA, // initialize must be signed by the upgrade authority (the deployer)
+      })
       .instruction();
     sigs.initialize = await send("initialize", [ix]);
   } else console.log("Config exists, skipping initialize");
