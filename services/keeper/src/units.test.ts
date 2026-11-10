@@ -68,10 +68,11 @@ describe("Hermes and Benchmarks clients", () => {
     expect(await new HermesPrices("https://h.example", f).at("SOL", 5)).toBeNull();
   });
   it("parses Benchmarks candles", async () => {
-    const f = (async (url: string) => {
-      expect(url).toContain("symbol=Crypto.SOL%2FUSD");
+    const f = (async (url: string, init?: unknown) => {
+      expect(url).toContain("/v1/fixed_rate%40200ms/history?symbol=Crypto.SOL%2FUSD");
+      expect((init as { headers: unknown }).headers).toMatchObject({ authorization: "Bearer k" });
       return new Response(JSON.stringify({ s: "ok", t: [60], o: [1], h: [3], l: [0.5], c: [2], v: [0] }));
     }) as unknown as typeof fetch;
-    expect(await new BenchmarksHistory("https://b.example", f).candles("SOL", 1, 0, 100)).toEqual([{ t: 60, low: 0.5, high: 3, close: 2 }]);
+    expect(await new BenchmarksHistory("https://b.example/v1", f, "k").candles("SOL", 1, 0, 100)).toEqual([{ t: 60, low: 0.5, high: 3, close: 2 }]);
   });
 });

@@ -33,7 +33,27 @@ export async function settleAndSweep(deps: KeeperDeps): Promise<JobResult> {
         log.info("settled allocation", { market: short(m.pmMarket), signature: sig });
       });
     }
+  }
 
+  // Sweep before ending the epoch: since WP11, fees only reach the vault while it is Live.
+  await guarded(deps, res, "sweep fees", undefined, async () => {
+    const balance = await client.feeBalanceUsd();
+    if (balance <= SWEEP_MIN_USDC) {
+      res.skipped++;
+      return;
+    }
+    if (config.dryRun) {
+      log.info("dry run: would sweep fees", { balanceUsd: balance });
+      res.skipped++;
+      return;
+    }
+    const sig = await client.sweepFees();
+    res.done++;
+    log.info("swept fees", { balanceUsd: balance, signature: sig });
+  });
+
+  if (config.liquiditySource === "vault") {
+    const markets = await client.fetchTouchMarkets();
     await guarded(deps, res, "end epoch", undefined, async () => {
       const vault = await client.fetchVault();
       const stillLive = markets.some((m) => !m.resolved && m.endTs > now - SETTLE_LOOKBACK_SECS);
@@ -51,21 +71,5 @@ export async function settleAndSweep(deps: KeeperDeps): Promise<JobResult> {
       log.info("ended epoch", { epoch: vault.epoch, signature: sig });
     });
   }
-
-  await guarded(deps, res, "sweep fees", undefined, async () => {
-    const balance = await client.feeBalanceUsd();
-    if (balance <= SWEEP_MIN_USDC) {
-      res.skipped++;
-      return;
-    }
-    if (config.dryRun) {
-      log.info("dry run: would sweep fees", { balanceUsd: balance });
-      res.skipped++;
-      return;
-    }
-    const sig = await client.sweepFees();
-    res.done++;
-    log.info("swept fees", { balanceUsd: balance, signature: sig });
-  });
   return res;
 }

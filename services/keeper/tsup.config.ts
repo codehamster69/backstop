@@ -11,4 +11,5 @@ export default defineConfig({
   clean: true,
   dts: { entry: ["src/index.ts"] },
   noExternal: ["@backstop/core"],
+  external: ["@pythnetwork/pyth-solana-receiver"],
 });

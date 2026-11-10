@@ -304,6 +304,17 @@ describe("settleAndSweep", () => {
     expect(m.client.endEpoch).toHaveBeenCalledTimes(1);
   });
 
+  it("vault source: sweeps fees before ending the epoch", async () => {
+    const m = mockDeps({ markets: [market({ resolved: true, endTs: NOW - 100 })], config: { liquiditySource: "vault" } });
+    m.client.fetchVault.mockResolvedValue({ state: "live", epoch: 3, tvlUsd: 10 });
+    m.client.feeBalanceUsd.mockResolvedValue(5);
+    const order: string[] = [];
+    m.client.sweepFees.mockImplementation(async () => (order.push("sweep"), "s"));
+    m.client.endEpoch.mockImplementation(async () => (order.push("end"), "e"));
+    await settleAndSweep(m.deps);
+    expect(order).toEqual(["sweep", "end"]);
+  });
+
   it("vault source: does not end the epoch while a market is unresolved", async () => {
     const m = mockDeps({ markets: [market()], config: { liquiditySource: "vault" } });
     m.client.fetchVault.mockResolvedValue({ state: "live", epoch: 3, tvlUsd: 10 });

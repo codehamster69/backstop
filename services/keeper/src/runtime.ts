@@ -1,8 +1,9 @@
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
-import { BackstopClient, KeypairWallet, postAndRecordTouch } from "@backstop/sdk";
+import { BackstopClient, KeypairWallet } from "@backstop/sdk";
 import { adaptClient } from "./adapter.js";
 import { loadConfig } from "./config.js";
 import { BenchmarksHistory, HermesPrices } from "./hermes.js";
+import { postAndRecordTouchNode } from "./post.js";
 import { consoleLogger } from "./log.js";
 import type { KeeperDeps } from "./types.js";
 
@@ -30,11 +31,16 @@ export function buildDeps(env: Record<string, string | undefined> = process.env)
   const sdk = new BackstopClient(new Connection(rpc, "confirmed"), wallet, { cluster, programId });
   return {
     client: adaptClient(sdk),
-    prices: new HermesPrices(env.HERMES_URL || "https://hermes.pyth.network"),
-    history: new BenchmarksHistory(env.BENCHMARKS_URL || "https://benchmarks.pyth.network"),
+    prices: new HermesPrices(env.HERMES_URL || "https://hermes.pyth.network", fetch, env.HERMES_API_KEY || undefined),
+    history: new BenchmarksHistory(
+      env.PYTH_HISTORY_URL || "https://pyth.dourolabs.app/v1",
+      fetch,
+      env.HERMES_API_KEY || undefined,
+      env.PYTH_HISTORY_CHANNEL || undefined,
+    ),
     config,
     log: consoleLogger,
-    postTouch: (touchMarket, updates) => postAndRecordTouch(sdk, touchMarket, updates),
+    postTouch: (touchMarket, updates) => postAndRecordTouchNode(sdk, touchMarket, updates),
     now: () => Math.floor(Date.now() / 1000),
     state: { scanned: new Map() },
   };

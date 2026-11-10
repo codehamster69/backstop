@@ -9,11 +9,11 @@ export const FEED_HEX: Record<Asset, string> = {
 
 type Fetch = typeof fetch;
 
-async function getJson(f: Fetch, url: string): Promise<any> {
+async function getJson(f: Fetch, url: string, apiKey?: string): Promise<any> {
   let last: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await f(url, { headers: { accept: "application/json" } });
+      const r = await f(url, { headers: { accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) } });
       if (r.status === 404) return null;
       if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
       return await r.json();
@@ -37,6 +37,7 @@ export class HermesPrices implements PriceSource {
   constructor(
     private readonly baseUrl: string,
     private readonly fetchFn: Fetch = fetch,
+    private readonly apiKey?: string,
   ) {}
 
   private url(path: string, asset: Asset) {
@@ -44,29 +45,34 @@ export class HermesPrices implements PriceSource {
   }
 
   async latest(asset: Asset): Promise<PriceUpdate> {
-    const u = parseUpdate(asset, await getJson(this.fetchFn, this.url("/v2/updates/price/latest", asset)));
+    const u = parseUpdate(asset, await getJson(this.fetchFn, this.url("/v2/updates/price/latest", asset), this.apiKey));
     if (!u) throw new Error(`Hermes returned no ${asset} price`);
     return u;
   }
 
   async at(asset: Asset, ts: number): Promise<PriceUpdate | null> {
-    return parseUpdate(asset, await getJson(this.fetchFn, this.url(`/v2/updates/price/${Math.floor(ts)}`, asset)));
+    return parseUpdate(asset, await getJson(this.fetchFn, this.url(`/v2/updates/price/${Math.floor(ts)}`, asset), this.apiKey));
   }
 }
 
-/** Pyth Benchmarks, TradingView shim. Resolution "1" is one minute, "60" one hour. */
+/**
+ * Pyth Pro History API (replaces the retired benchmarks.pyth.network TradingView shim).
+ * `GET {base}/{channel}/history?symbol=Crypto.SOL/USD&resolution=1|60&from=&to=`, bearer auth.
+ */
 export class BenchmarksHistory implements HistorySource {
   constructor(
     private readonly baseUrl: string,
     private readonly fetchFn: Fetch = fetch,
+    private readonly apiKey?: string,
+    private readonly channel = "fixed_rate@200ms",
   ) {}
 
   async candles(asset: Asset, resolutionMinutes: 1 | 60, from: number, to: number): Promise<Candle[]> {
     const url =
-      `${this.baseUrl.replace(/\/$/, "")}/v1/shims/tradingview/history` +
+      `${this.baseUrl.replace(/\/$/, "")}/${encodeURIComponent(this.channel)}/history` +
       `?symbol=${encodeURIComponent(`Crypto.${asset}/USD`)}&resolution=${resolutionMinutes}` +
       `&from=${Math.floor(from)}&to=${Math.floor(to)}`;
-    const j = await getJson(this.fetchFn, url);
+    const j = await getJson(this.fetchFn, url, this.apiKey);
     if (!j || j.s !== "ok" || !Array.isArray(j.t)) return [];
     return j.t.map((t: number, i: number) => ({ t, low: j.l[i], high: j.h[i], close: j.c[i] }));
   }
