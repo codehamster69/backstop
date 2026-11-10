@@ -41,6 +41,31 @@ The CI workflow runs exactly `pnpm install && anchor build --ignore-keys && pnpm
 
 Copy `.env.example` to `.env` for local config. Never commit `.env` or keypairs.
 
+## Devnet deployment (WP10)
+
+Addresses and signatures live in `/mnt/project-files/backstop/deploy/devnet.json` (program id
+`DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa`). Keys (never committed) are in
+`/mnt/project-files/backstop/keys/`: `backstop-devnet.json` (program), `deployer-devnet.json`
+(upgrade authority and admin), `keeper-devnet.json`, `trader-devnet.json`.
+
+```bash
+# Redeploy or upgrade (safe to re-run): builds with the real program key, deploys/upgrades,
+# then runs scripts/init-devnet.ts (funds keeper/trader, initialize + init_vault if missing,
+# fee_destination = vault USDC, writes deploy/devnet.json).
+./scripts/deploy-devnet.sh
+
+# End-to-end proof on devnet (one market per run: vault deposit -> start_epoch -> create ->
+# allocate -> buy cover -> Pyth -> record_touch -> resolve -> claim -> settle -> end_epoch -> withdraw).
+pnpm --filter @backstop/scripts e2e:devnet -- --outcome yes   # barrier just above spot, ends YES
+pnpm --filter @backstop/scripts e2e:devnet -- --outcome no    # far barrier, ends NO after the grace period
+```
+
+Notes: the deployer needs about 3.5 SOL free for an upgrade (temporary buffer, refunded). The
+mock-USDC faucet allows one claim per wallet per hour. Pyth Hermes needs a key:
+set `HERMES_API_KEY` (sent as a Bearer token) or put `HERMES_API_KEY=...` in
+`$KEYS_DIR/hermes.env`. Scripts refuse any RPC URL containing "mainnet". `solana program deploy`
+needs `--use-rpc` behind some proxies (already set in the script).
+
 ## Layout
 
 ```

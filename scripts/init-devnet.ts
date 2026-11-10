@@ -80,6 +80,7 @@ async function main() {
     sigs.setConfig = await send("set_config (fee_destination = vault USDC)", [ix]);
   }
 
+  const prevSigs = fs.existsSync(`${DEPLOY_DIR}/devnet.json`) ? JSON.parse(fs.readFileSync(`${DEPLOY_DIR}/devnet.json`, "utf8")).initSignatures ?? {} : {};
   const final = decodeConfig((await connection.getAccountInfo(configPda()))!.data);
   const programData = PublicKey.findProgramAddressSync(
     [BACKSTOP_PROGRAM_ID.toBuffer()], new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"))[0];
@@ -102,7 +103,7 @@ async function main() {
     shareMint: pda("share_mint").toBase58(),
     vaultUsdc: vaultUsdc.toBase58(),
     traderWallet: trader.publicKey.toBase58(),
-    initSignatures: sigs,
+    initSignatures: { ...prevSigs, ...sigs },
   };
   fs.mkdirSync(DEPLOY_DIR, { recursive: true });
   fs.writeFileSync(`${DEPLOY_DIR}/devnet.json`, JSON.stringify(out, null, 2) + "\n");
