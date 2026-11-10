@@ -143,7 +143,7 @@ function mkPosition(
 const round = (x: number) => Math.round(x * 100) / 100;
 
 const TEMPLATES: PerpPosition[] = [
-  mkPosition("SOL", "long", 4_500, 450, 0.082, -0.03),
+  mkPosition("SOL", "long", 4_500, 900, 0.165, -0.03),
   mkPosition("BTC", "short", 12_000, 2_400, 0.171, 0.02),
   mkPosition("ETH", "long", 7_500, 300, 0.035, -0.01),
   mkPosition("SOL", "short", 2_000, 400, 0.17, 0.04),

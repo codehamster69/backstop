@@ -14,10 +14,26 @@ export {
   feedIdFor,
   assetForFeed,
 } from "./constants";
-export { configPda, marketAuthorityPda, touchMarketPda, authorityUsdcAta } from "./pda";
+export {
+  configPda,
+  marketAuthorityPda,
+  touchMarketPda,
+  authorityUsdcAta,
+  vaultPda,
+  vaultAuthorityPda,
+  shareMintPda,
+  allocationPda,
+  vaultUsdcAta,
+  lockedSharesAta,
+  vaultLpPosition,
+} from "./pda";
 export {
   decodeConfig,
   decodeTouchMarket,
+  decodeVault,
+  decodeAllocation,
+  type VaultAccount,
+  type AllocationAccount,
   type ConfigAccount,
   type TouchMarketAccount,
 } from "./accounts";
