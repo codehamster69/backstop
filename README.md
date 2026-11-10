@@ -31,7 +31,9 @@ pnpm -r build       # type-checks and builds every package
 pnpm -r test        # unit tests plus the LiteSVM harness test
 ```
 
-CI runs exactly: `pnpm install && anchor build && pnpm -r build && pnpm -r test`.
+The CI workflow runs exactly `pnpm install && anchor build && pnpm -r build && pnpm -r test`, but it is manual-only (`workflow_dispatch`) while Actions minutes are exhausted.
+
+**Known gap:** `anchor build` has not been verified yet. The scaffold was created in a sandbox that could not install the Solana CLI. The first person with a working toolchain should run `anchor build` and fix any issue in `programs/backstop` or the toolchain pins.
 
 Copy `.env.example` to `.env` for local config. Never commit `.env` or keypairs.
 
