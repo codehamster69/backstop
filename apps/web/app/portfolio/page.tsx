@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "@/components/EpochRing";
 import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
-import { ConnectPrompt, ErrorNote, PageTitle, Skeleton, Spinner, Stamp, StatusChip, TxStatus } from "@/components/ui";
+import { ConnectPrompt, ErrorNote, ExplorerLink, PageTitle, Skeleton, Stamp, StatusChip, TxStatus } from "@/components/ui";
+import { TxButton } from "@/components/TxButton";
+import { EmptyMark } from "@/components/EmptyMark";
 import { countdown, marketStatus, num, usd, type MarketStatus } from "@/lib/format";
 import type { CoverHolding } from "@/lib/data";
 import { dateLabel, marketSentence } from "@/lib/marketText";
@@ -47,6 +49,7 @@ function Row({
   busy,
   onClaim,
   touchedNow,
+  receipt,
 }: {
   h: CoverHolding;
   now: number;
@@ -54,6 +57,8 @@ function Row({
   busy: boolean;
   onClaim: () => void;
   touchedNow: boolean;
+  /** Signature of a claim that just confirmed: the action cell shows the receipt strip instead of the button. */
+  receipt?: string;
 }) {
   const { market, tokens, valueUsd } = h;
   const st = marketStatus(market, now);
@@ -94,17 +99,20 @@ function Row({
         <StatusChip status={st} />
       </div>
       <div className="flex justify-end">
-        {st === "resolved-yes" ? (
-          <button className="btn-primary btn-sm" disabled={pending} data-testid="claim-button" onClick={onClaim}>
-            {busy ? (
-              <>
-                <Spinner /> Claiming
-              </>
-            ) : (
-              <>Claim {usd(tokens)}</>
-            )}
-          </button>
-        ) : st === "active" || st === "touched" ? (
+        {receipt ? (
+          <div className="claimed-strip flex items-center gap-3 rounded-paper bg-paper px-3 py-1.5 text-[13px] text-paperink [&_a]:underline [&_a]:underline-offset-[3px]" data-testid="claim-receipt">
+            <b className="font-semibold">Claimed</b>
+            <ExplorerLink signature={receipt} />
+          </div>
+        ) : st === "resolved-yes" ? (
+          <TxButton
+            className="btn-primary btn-sm"
+            status={busy ? "pending" : "idle"}
+            idle={`Claim ${usd(tokens)}`}
+            disabled={pending}
+            data-testid="claim-button"
+            onClick={onClaim}
+          />) : st === "active" || st === "touched" ? (
           <Link href={`/markets/${market.address}`} className="btn-ghost btn-sm">
             Sell cover
           </Link>
@@ -127,6 +135,8 @@ export default function PortfolioPage() {
   const now = useNow(1000);
   const tx = useTx();
   const [claiming, setClaiming] = useState<string | null>(null);
+  // Claimed rows keep their place with a receipt strip even if the refetch no longer lists them.
+  const [claimed, setClaimed] = useState<Record<string, { h: CoverHolding; signature: string }>>({});
   const covers = useAsync(async () => (account.address ? data.fetchCovers(account.address) : []), [data, account.address]);
 
   // Remember each row's previous status so an Active -> Touched change plays the ring once.
@@ -159,7 +169,10 @@ export default function PortfolioPage() {
   const totalValue = rows.reduce((s, r) => s + r.valueUsd, 0);
   const claimable = withStatus.filter((r) => r.st === "resolved-yes").reduce((s, r) => s + r.h.tokens, 0);
   const atRisk = live.reduce((s, r) => s + r.h.tokens, 0);
-  const sorted = [...withStatus].sort(
+  const kept = Object.values(claimed)
+    .filter((c) => !rows.some((r) => r.market.address === c.h.market.address))
+    .map((c) => ({ h: c.h, st: "resolved-yes" as MarketStatus }));
+  const sorted = [...withStatus, ...kept].sort(
     (a, b) => ORDER[a.st] - ORDER[b.st] || (a.st === "active" ? a.h.market.endTs - b.h.market.endTs : 0),
   );
 
@@ -169,10 +182,10 @@ export default function PortfolioPage() {
 
       <StatsStrip
         items={[
-          { label: "Covers held", value: rows.length, testId: "stat-count" },
-          { label: "Current value", value: usd(totalValue), testId: "stat-value" },
-          { label: "Pays at expiry if touched", value: usd(atRisk), brass: atRisk > 0 },
-          { label: "Ready to claim", value: usd(claimable), brass: claimable > 0, testId: "stat-claimable" },
+          { label: "Covers held", value: rows.length, count: { value: rows.length, format: (n) => String(Math.round(n)) }, testId: "stat-count" },
+          { label: "Current value", value: usd(totalValue), count: { value: totalValue, format: usd }, testId: "stat-value" },
+          { label: "Pays at expiry if touched", value: usd(atRisk), count: { value: atRisk, format: usd }, brass: atRisk > 0 },
+          { label: "Ready to claim", value: usd(claimable), count: { value: claimable, format: usd, roll: true }, brass: claimable > 0, testId: "stat-claimable" },
         ]}
       />
 
@@ -199,6 +212,7 @@ export default function PortfolioPage() {
         </div>
       ) : rows.length === 0 ? (
         <div className="card-pad flex flex-col items-start gap-4" data-testid="portfolio-empty">
+          <EmptyMark />
           <p className="max-w-[62ch] text-mist">You hold no cover yet. Protect a position and its cover shows up here until it pays or lapses.</p>
           <Link href="/" className="btn-primary">
             Protect a position
@@ -214,9 +228,11 @@ export default function PortfolioPage() {
               pending={tx.state.status === "pending"}
               busy={claiming === h.market.address}
               touchedNow={!!ringed[h.market.address]}
+              receipt={claimed[h.market.address]?.signature}
               onClaim={async () => {
                 setClaiming(h.market.address);
-                await tx.run(() => data.claim(h.market));
+                const signature = await tx.run(() => data.claim(h.market));
+                if (signature) setClaimed((c) => ({ ...c, [h.market.address]: { h, signature } }));
                 setClaiming(null);
               }}
             />

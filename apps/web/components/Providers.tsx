@@ -7,6 +7,7 @@ import { WalletModalProvider, useWalletModal } from "@solana/wallet-adapter-reac
 import { CLUSTER, DATA_MODE, RPC_URL } from "@/lib/config";
 import { DEMO_WALLET } from "@/lib/constants";
 import { getData, type DataLayer } from "@/lib/data";
+import { trackWallet } from "./walletSignal";
 
 const DEMO_KEY = "backstop-demo-connected";
 const SLIPPAGE_KEY = "backstop-slippage-bps";
@@ -92,7 +93,7 @@ function AppState({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const data = useMemo(() => getData(address, anchorWallet as never), [address, anchorWallet]);
+  const data = useMemo(() => getData(address, (anchorWallet ? trackWallet(anchorWallet) : anchorWallet) as never), [address, anchorWallet]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   const value = useMemo<AppContextValue>(

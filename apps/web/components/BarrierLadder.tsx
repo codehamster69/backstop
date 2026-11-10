@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { Asset, TouchMarketView } from "@backstop/core";
 import { pct, price } from "@/lib/format";
 import { marketSentence } from "@/lib/marketText";
@@ -59,6 +60,7 @@ export function BarrierLadder({
   highlighted,
   onHover,
   onSelect,
+  intro = false,
 }: {
   asset: Asset;
   spot: number;
@@ -66,8 +68,19 @@ export function BarrierLadder({
   highlighted: string | null;
   onHover: (address: string | null) => void;
   onSelect: (address: string) => void;
+  /** Play the outward draw from the mark once, on first load. */
+  intro?: boolean;
 }) {
   const lines = layout(spot, markets);
+  // The class comes off once the draw has ended, so lines added later (another asset, a new market) do not replay it.
+  const [playing, setPlaying] = useState(intro);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setTimeout(() => setPlaying(false), 480 + 40 * lines.length + 100);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing]);
+  const rank = new Map([...lines].sort((a, b) => Math.abs(a.y - MID) - Math.abs(b.y - MID)).map((l, i) => [l.m.address, i]));
   return (
     <>
       <style>{`
@@ -77,14 +90,14 @@ export function BarrierLadder({
         .lad:focus-visible .lad-line { stroke: var(--brass-hi); }
         @media (prefers-reduced-motion: reduce) { .lad-line { animation: none; stroke-dasharray: none; } }
       `}</style>
-      <svg viewBox="0 0 300 300" role="group" aria-label={`${asset} cover lines above and below the mark price`} className="block h-auto w-full overflow-visible">
+      <svg viewBox="0 0 300 300" role="group" className={`block h-auto w-full overflow-visible ${playing ? "lad-intro" : ""}`} aria-label={`${asset} cover lines above and below the mark price`}>
         <g fontFamily="Geist Variable, Geist, sans-serif" fontSize="12">
           <line x1="0" x2="300" y1={MID} y2={MID} stroke="#efe9dc" strokeWidth="1" />
           <circle cx="8" cy={MID} r="4.5" fill="#efe9dc" />
           <text x="20" y={MID - 5} fill="#efe9dc" className="num">
             Mark {price(spot)}
           </text>
-          {lines.map(({ m, y, weight, opacity, labelY }, i) => {
+          {lines.map(({ m, y, weight, opacity, labelY }) => {
             const on = highlighted === m.address;
             const hot = on || (m.touched && !m.resolved);
             return (
@@ -117,12 +130,12 @@ export function BarrierLadder({
                   stroke={hot ? "#ffd485" : "#e8b04a"}
                   strokeWidth={on ? 4 : weight}
                   opacity={on || hot ? 1 : opacity}
-                  style={{ animationDelay: `${i * 40}ms`, filter: m.touched && !m.resolved ? "drop-shadow(0 0 4px #e8b04a)" : undefined }}
+                  style={{ animationDelay: `${(rank.get(m.address) ?? 0) * 40}ms`, ["--dy" as string]: `${MID - y}px`, filter: m.touched && !m.resolved ? "drop-shadow(0 0 4px #e8b04a)" : undefined }}
                 />
-                <text x="0" y={labelY} fill="#9fb2b5" className="num">
+                <text x="0" y={labelY} fill="#9fb2b5" className="num lad-text" style={{ animationDelay: `${(rank.get(m.address) ?? 0) * 40}ms`, ["--dy" as string]: `${MID - y}px` }}>
                   {m.direction === "down" ? "Down" : "Up"} {price(m.barrier)}
                 </text>
-                <text x="300" y={labelY} fill="#ffd485" textAnchor="end" className="num">
+                <text x="300" y={labelY} fill="#ffd485" textAnchor="end" className="num lad-text" style={{ animationDelay: `${(rank.get(m.address) ?? 0) * 40}ms`, ["--dy" as string]: `${MID - y}px` }}>
                   {pct(m.yesPrice, 0)}
                 </text>
               </g>

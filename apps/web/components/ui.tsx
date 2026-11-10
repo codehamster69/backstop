@@ -6,6 +6,7 @@ import type { Asset } from "@backstop/core";
 import { explorerTxUrl } from "@/lib/config";
 import { STATUS_LABEL, type MarketStatus } from "@/lib/format";
 import type { TxState } from "@/lib/hooks";
+import { EmptyMark } from "./EmptyMark";
 import { useApp } from "./Providers";
 
 export function Spinner({ className = "" }: { className?: string }) {
@@ -175,6 +176,7 @@ export function ConnectPrompt({ message, inset }: { message: string; inset?: boo
   const { account } = useApp();
   return (
     <div className={`${inset ? "" : "card-pad"} flex flex-col items-start gap-4`} data-testid="connect-prompt">
+      <EmptyMark />
       <p className="max-w-[62ch] text-mist">{message}</p>
       <button className="btn-primary" onClick={account.connect}>
         {account.address ? "Connected" : "Connect wallet"}

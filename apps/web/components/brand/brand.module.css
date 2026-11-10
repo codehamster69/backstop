@@ -57,7 +57,10 @@
 }
 
 /* ---------- Cover slip (paper) ---------- */
-.slipClip { overflow: hidden; }
+.slipClip { display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows 320ms var(--ease-out); }
+.slipOpen { grid-template-rows: 1fr; }
+.slipInner { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .slipClip { transition: none; } }
 .slip {
   position: relative;
   padding: 22px 22px 18px;
@@ -68,7 +71,8 @@
   -webkit-mask: radial-gradient(circle 5px at 8px 0, transparent 98%, #000) -8px 0 / 16px 100%;
   mask: radial-gradient(circle 5px at 8px 0, transparent 98%, #000) -8px 0 / 16px 100%;
 }
-.print { animation: slipPrint 620ms var(--ease-out) both; }
+.print { animation: slipPrint 620ms var(--ease-out) both, slipSettle 160ms ease-out 740ms; }
+@keyframes slipSettle { 0% { transform: none; } 45% { transform: translateY(2px); } 100% { transform: none; } }
 .print :global(.stamp) { animation-delay: 520ms; }
 .still :global(.stamp) { animation: none; }
 @keyframes slipPrint { from { transform: translateY(-101%); } to { transform: none; } }
