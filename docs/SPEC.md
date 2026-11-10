@@ -1,0 +1,240 @@
+# Backstop: shared technical spec
+
+Every build thread reads this file first, then its own work package in `wp/`. This file is the contract between packages. Do not change an interface defined here on your own. If an interface cannot work as written, stop and report why, with the smallest change that fixes it.
+
+## 1. What Backstop is
+
+Liquidation insurance for perp traders on Solana. A trader with a leveraged position buys "cover" that pays 1 USDC per token if the oracle price touches a barrier near their liquidation price before expiry.
+
+Each cover is a YES token in a binary prediction market on the existing **pm-AMM** program (not ours). Our program creates those markets, is their only resolver, and resolves them from **Pyth** prices with no human involved. Liquidity providers ("underwriters") fund the markets through a vault and earn swap fees.
+
+Hackathon: Solana "Perps and Prediction Markets", deadline Dec 5, 2026. We enter the main track and the "Best use of pm-AMM" bounty.
+
+## 2. External facts (verified from source on Nov 10, 2026)
+
+### pm-AMM
+- Repo: https://github.com/sparkfun-labs/pm-amm (MIT). Docs: `doc/api-reference.md`, `llms.txt`, `packages/sdk/llms.txt`. Read these before touching pm-AMM.
+- Program ID, devnet and mainnet: `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`. Built with Anchor 1.0.1, Solana 3.0.14.
+- SDK: npm `@pm-amm/sdk` 0.2.0. Before relying on it, check that its `PROTOCOL_DAO` constant is `4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph`. If not, build the SDK from the repo's `packages/sdk`.
+- Devnet collateral is a mock USDC with a faucet (see the repo's `DEVNET.md`). Mainnet collateral is real USDC `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`.
+- `initialize_market(market_id: u64, end_ts: i64, name: String, initial_price_bps: u16)`. The `authority` signer pays rent for all created accounts and becomes `market.authority`. `end_ts` must be more than 300 seconds ahead. `name` is 1 to 64 bytes. `initial_price_bps` is 0 or 100..=9900. It also creates Metaplex metadata for both mints. The market starts with zero liquidity.
+- `resolve_market(winning_side)`: signer must equal `market.authority`, and it fails before `end_ts`. There is no early resolution.
+- `deposit_liquidity(amount)`: signer owns `user_collateral`, pays for the `lp_position` PDA (`init_if_needed`).
+- `withdraw_liquidity` returns YES and NO tokens, not USDC, and is rejected after resolution. After resolution an LP calls `claim_lp_residuals` then `claim_winnings(amount)`.
+- `swap(direction, amount_in, min_output)`: 2% fee on the USDC leg. Half goes to the protocol DAO's USDC ATA. Half goes to `creator_usdc`, the USDC ATA of `market.authority`. The SDK already derives that ATA with `allowOwnerOffCurve = true`, so a PDA authority works.
+- LP economics: fees do not go to LPs. LPs carry adverse selection loss. This is why we route the creator fee to the underwriter vault.
+
+### Pyth
+- Use the pull oracle. Receiver program: `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ` (same on devnet and mainnet). Price accounts are `PriceUpdateV2`.
+- Hermes: `https://hermes.pyth.network`. Historical updates are available by timestamp, so a touch can be proven after the fact.
+- Feed IDs (verify against https://pyth.network/developers/price-feed-ids before use):
+  - SOL/USD `0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d`
+  - BTC/USD `0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43`
+  - ETH/USD `0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace`
+
+## 3. Repository layout
+
+One pnpm monorepo, Anchor 1.0.1, Solana 3.0.14, Node 20+, TypeScript strict.
+
+```
+programs/backstop/        Anchor program (modules: oracle, vault)
+packages/core/            @backstop/core: pure math and shared types, no chain deps
+packages/sdk/             @backstop/sdk: TS client for the backstop program
+packages/positions/       @backstop/positions: reads perp positions
+services/keeper/          market creation, touch recording, resolution
+apps/web/                 Next.js app
+tests/                    program integration tests
+scripts/                  deploy and e2e scripts
+docs/                     copy of this spec and the work packages
+```
+
+Rules for every thread:
+- Work on a branch named `wp/<id>-<slug>`, open a PR to `main`, keep the PR inside your package's directories. If you must touch another package's files, say so in the PR description.
+- Never commit a keypair, seed phrase, or `.env` file. Config comes from environment variables listed in `.env.example`.
+- `pnpm install && pnpm -r build && pnpm -r test` must pass on your branch.
+- Devnet only unless your work package says otherwise.
+
+## 4. On-chain program `backstop`
+
+One Anchor program with two modules. Amounts are raw 6-decimal USDC units. Prices are `i64` scaled by 1e8 ("e8").
+
+### 4.1 Oracle module
+
+PDAs:
+- `Config`, seeds `["config"]`: `admin: Pubkey`, `keeper: Pubkey`, `collateral_mint: Pubkey`, `fee_destination: Pubkey` (a USDC token account), `grace_secs: i64` (default 600), `next_market_nonce: u64`, `bump`.
+- `MarketAuthority`, seeds `["authority"]`: no data, owned by the system program. It signs every pm-AMM CPI for market creation and resolution, pays their rent, and is `market.authority` of every Backstop market. Its USDC ATA receives the creator fee.
+- `TouchMarket`, seeds `["touch", pm_market]`:
+  ```
+  pm_market: Pubkey        // the pm-AMM Market account
+  feed_id: [u8; 32]        // Pyth feed
+  direction: u8            // 0 = Down (touch if price <= barrier), 1 = Up (price >= barrier)
+  barrier_e8: i64
+  start_ts: i64            // copied from clock at creation
+  end_ts: i64
+  touched: bool
+  touched_price_e8: i64
+  touched_publish_time: i64
+  resolved: bool
+  bump: u8
+  ```
+
+Instructions:
+1. `initialize(keeper, fee_destination, grace_secs)`: admin only, once. Creates `Config` and the authority's USDC ATA.
+2. `set_config(keeper, fee_destination, grace_secs)`: admin only.
+3. `create_touch_market(market_id: u64, feed_id: [u8;32], direction: u8, barrier_e8: i64, end_ts: i64, initial_price_bps: u16, name: String)`: signer must be `config.keeper`. Transfers enough lamports from the signer to `MarketAuthority` to cover rent and Metaplex fees, then CPIs `pm_amm::initialize_market` signed by `MarketAuthority`, then creates `TouchMarket`. Emits `TouchMarketCreated`.
+4. `record_touch()`: permissionless. Accounts: `touch_market` (mut), `price_update` (a `PriceUpdateV2` owned by the Pyth receiver). Requires all of: account owner is the Pyth receiver program, verification level is Full, `feed_id` matches, `start_ts <= publish_time <= end_ts`, market not already touched, price normalized to e8 satisfies the barrier for the direction. Uses the raw price, not the confidence band. Sets `touched` and stores price and time. Emits `Touched`.
+5. `resolve()`: permissionless. Allowed when `now >= end_ts` and (`touched` or `now >= end_ts + grace_secs`). CPIs `pm_amm::resolve_market` with YES if touched, otherwise NO. Sets `resolved`. Emits `Resolved`.
+6. `sweep_fees()`: permissionless. Moves the whole balance of the authority's USDC ATA to `config.fee_destination`.
+
+Semantics: YES pays 1 USDC if the price touched the barrier at any Pyth publish time inside the window. The grace period after `end_ts` lets anyone post a late proof of a touch that happened inside the window before a NO resolution.
+
+### 4.2 Vault module
+
+PDAs:
+- `Vault`, seeds `["vault"]`: `state: u8` (0 Open, 1 Live), `epoch: u64`, `active_allocations: u16`, `share_mint: Pubkey`, `usdc_account: Pubkey`, `bump`.
+- `VaultAuthority`, seeds `["vault_authority"]`: no data, system owned. Owns the vault's USDC account and LP positions, and signs pm-AMM LP CPIs.
+- `share_mint`, seeds `["share_mint"]`: 6 decimals, mint authority is `VaultAuthority`.
+- `Allocation`, seeds `["alloc", pm_market]`: `pm_market`, `amount: u64`, `settled: bool`, `bump`.
+
+Instructions:
+1. `init_vault()`: admin only.
+2. `deposit(amount)`: only when Open. Shares minted = `amount * share_supply / vault_usdc_balance`, or `amount` when supply is zero. First deposit must be at least 10 USDC and permanently locks 1 USDC of shares to block share inflation attacks.
+3. `withdraw(shares)`: only when Open. Pays `shares * vault_usdc_balance / share_supply`.
+4. `start_epoch()`: keeper only. Open to Live.
+5. `allocate(amount)`: keeper only, Live only. Requires a `TouchMarket` for the pm-AMM market that is not resolved. CPIs `pm_amm::deposit_liquidity` signed by `VaultAuthority`. Creates the vault's YES and NO token accounts for that market if missing. Creates `Allocation`, increments `active_allocations`.
+6. `settle()`: permissionless. Requires the pm-AMM market resolved and the allocation not settled. CPIs `claim_lp_residuals`, then `claim_winnings` for the vault's whole balance of the winning token. Marks settled, decrements `active_allocations`.
+7. `end_epoch()`: permissionless. Requires Live and `active_allocations == 0`. Live to Open, `epoch += 1`.
+
+`config.fee_destination` is set to the vault's USDC account, so swept creator fees raise the share price.
+
+### 4.3 Errors and events
+Use named Anchor errors for every `require!`. Emit an event for every state change. Names are free but must be listed in the program README.
+
+## 5. `@backstop/core` (pure TypeScript)
+
+```ts
+export type Asset = "SOL" | "BTC" | "ETH";
+export type Direction = "down" | "up";
+
+export interface PerpPosition {
+  venue: "jupiter" | "manual";
+  asset: Asset;
+  side: "long" | "short";
+  sizeUsd: number;        // notional
+  collateralUsd: number;
+  entryPrice: number;
+  liqPrice: number;
+  leverage: number;
+}
+
+export interface TouchMarketView {
+  address: string;        // TouchMarket PDA
+  pmMarket: string;
+  asset: Asset;
+  direction: Direction;
+  barrier: number;        // USD
+  startTs: number;
+  endTs: number;
+  touched: boolean;
+  resolved: boolean;
+  yesPrice: number;       // 0..1 from the pm-AMM pool
+  liquidityUsd: number;
+}
+
+export interface CoverQuote {
+  market: TouchMarketView;
+  tokens: number;         // YES tokens bought = USDC paid out on a touch
+  premiumUsd: number;     // total USDC in, fee included
+  avgPrice: number;
+  priceImpact: number;
+}
+
+// Probability that a driftless lognormal price touches barrier within `days`.
+// p = 2 * Phi( -|ln(barrier/spot)| / (sigmaAnnual * sqrt(days/365)) )
+export function touchProbability(spot: number, barrier: number, sigmaAnnual: number, days: number): number;
+export function seedPriceBps(p: number): number;   // clamp(round(p*1e4), 100, 9900)
+
+// Barriers the keeper lists for one asset and expiry.
+export function barrierLadder(spot: number, pctSteps: number[], tick: number): { direction: Direction; barrier: number }[];
+
+// Long positions use Down markets, shorts use Up markets.
+// Pick the market whose barrier is at or before the liquidation price on the path
+// from spot (Down: lowest barrier >= liqPrice. Up: highest barrier <= liqPrice).
+// Among those prefer the latest expiry. Return null if none.
+export function selectCoverMarket(pos: PerpPosition, markets: TouchMarketView[], now: number): TouchMarketView | null;
+
+// USDC a trader should cover: collateralUsd * coveragePct.
+export function coverTokens(pos: PerpPosition, coveragePct: number): number;
+
+export function marketName(asset: Asset, direction: Direction, barrier: number, endTs: number): string; // <= 64 bytes
+```
+
+Test vectors for `touchProbability` then `seedPriceBps`:
+
+| spot | barrier | sigma | days | p | bps |
+|---|---|---|---|---|---|
+| 100 | 90 | 0.8 | 7 | 0.341599 | 3416 |
+| 150 | 142.5 | 0.9 | 7 | 0.680674 | 6807 |
+| 150 | 165 | 0.9 | 7 | 0.444447 | 4444 |
+| 100000 | 80000 | 0.5 | 7 | 0.001270 | 100 |
+| 150 | 149 | 0.9 | 1 | 0.887086 | 8871 |
+
+`marketName` format: `SOL<=142.50 by 2026-11-21 08:00Z` for Down and `SOL>=165.00 by ...` for Up.
+
+## 6. `@backstop/sdk`
+
+Wraps the generated IDL. Depends on `@backstop/core` and `@pm-amm/sdk`.
+
+```ts
+class BackstopClient {
+  constructor(connection: Connection, wallet: AnchorWallet, opts: { cluster: "devnet" | "mainnet-beta" });
+  // reads
+  fetchConfig(): Promise<Config>;
+  fetchTouchMarkets(filter?: { activeOnly?: boolean }): Promise<TouchMarketView[]>;  // joins pm-AMM pool state
+  fetchVault(): Promise<VaultView>;      // state, epoch, tvlUsd, sharePrice, userShares
+  // trader
+  quoteCover(market: TouchMarketView, tokens: number): Promise<CoverQuote>;  // binary search on amountIn using pm-AMM pool math
+  buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string>;       // pm-AMM swap UsdcToYes
+  sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string>;
+  claim(market: TouchMarketView): Promise<string>;                            // pm-AMM claim_winnings
+  fetchCovers(owner: PublicKey): Promise<{ market: TouchMarketView; tokens: number; valueUsd: number }[]>;
+  // underwriter
+  vaultDeposit(usdc: number): Promise<string>;
+  vaultWithdraw(shares: number): Promise<string>;
+  // keeper
+  createTouchMarket(p: { asset: Asset; direction: Direction; barrier: number; endTs: number; initialPriceBps: number }): Promise<{ touchMarket: PublicKey; pmMarket: PublicKey }>;
+  recordTouch(touchMarket: PublicKey, priceUpdateAccount: PublicKey): Promise<string>;
+  resolve(touchMarket: PublicKey): Promise<string>;
+  sweepFees(): Promise<string>;
+  startEpoch(): Promise<string>;
+  allocate(pmMarket: PublicKey, usdc: number): Promise<string>;
+  settle(pmMarket: PublicKey): Promise<string>;
+  endEpoch(): Promise<string>;
+}
+```
+
+All human-facing numbers are USD or token floats. Raw units stay inside the SDK.
+
+## 7. `@backstop/positions`
+
+```ts
+export function getPerpPositions(wallet: string, opts: { rpcUrl: string }): Promise<PerpPosition[]>;
+```
+Reads Jupiter Perps positions from mainnet for any wallet address. Read only. No wallet connection needed.
+
+## 8. Environment variables
+
+```
+NEXT_PUBLIC_CLUSTER=devnet            # where Backstop markets live
+NEXT_PUBLIC_RPC_URL=
+NEXT_PUBLIC_MAINNET_RPC_URL=          # for reading perp positions
+NEXT_PUBLIC_BACKSTOP_PROGRAM_ID=
+KEEPER_KEYPAIR=                       # JSON array, keeper service only
+HERMES_URL=https://hermes.pyth.network
+```
+
+## 9. Known risks, decided on purpose
+- Touch markets settle to 0 or 1 quickly after a touch, and LPs lose on those. Vault size stays small. The pitch is honest about this.
+- A single Pyth wick can trigger a touch. This matches how liquidations behave, so we accept it.
+- Payout arrives at expiry, not at the touch. After a touch the YES token trades near 1, so a holder can also sell early.
+- pm-AMM is unaudited and upgradeable by one key. We do not control that. Keep mainnet amounts small.

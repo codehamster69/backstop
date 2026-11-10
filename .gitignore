@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+target/
+.anchor/
+test-ledger/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+# keypairs and secrets never go in git
+*-keypair.json
+keys/
+*.pem
+.DS_Store
