@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { marketName } from "@backstop/core";
 import { reducedMotion } from "@/components/EpochRing";
+import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
 import { ConnectPrompt, ErrorNote, PageTitle, Skeleton, Spinner, Stamp, StatusChip, TxStatus } from "@/components/ui";
 import { countdown, marketStatus, num, usd, type MarketStatus } from "@/lib/format";
 import type { CoverHolding } from "@/lib/data";
+import { dateLabel, marketSentence } from "@/lib/marketText";
 import { useAsync, useNow, useTx } from "@/lib/hooks";
 
 const ORDER: Record<MarketStatus, number> = { "resolved-yes": 0, touched: 1, active: 2, awaiting: 3, "resolved-no": 4 };
@@ -15,15 +16,15 @@ const ORDER: Record<MarketStatus, number> = { "resolved-yes": 0, touched: 1, act
 function subline(st: MarketStatus, endTs: number, now: number): string {
   switch (st) {
     case "active":
-      return `Expires in ${countdown(endTs, now)}`;
+      return `Before ${dateLabel(endTs)}, in ${countdown(endTs, now)}`;
     case "touched":
       return `Touched. Pays at expiry, in ${countdown(endTs, now)}`;
     case "resolved-yes":
-      return "Paid. Ready to claim";
+      return "Touched. Paid at expiry, ready to claim";
     case "resolved-no":
-      return "Expired without a touch";
+      return `Lapsed at ${dateLabel(endTs)} without a touch`;
     default:
-      return "Awaiting resolution";
+      return `Expired ${dateLabel(endTs)}. Awaiting resolution`;
   }
 }
 
@@ -37,17 +38,6 @@ function edgeStyle(st: MarketStatus): React.CSSProperties {
     default:
       return { background: "var(--seam-strong)" };
   }
-}
-
-function Figure({ label, value, tone, testId }: { label: string; value: React.ReactNode; tone?: "brass"; testId?: string }) {
-  return (
-    <div className="min-w-0 px-0 py-3 sm:px-6 sm:py-0 sm:first:pl-0 sm:[&:not(:first-child)]:border-l sm:[&:not(:first-child)]:border-seam [&:not(:first-child)]:border-t [&:not(:first-child)]:border-seam sm:[&:not(:first-child)]:border-t-0">
-      <div className="t-label">{label}</div>
-      <div className={`t-figure num mt-1.5 ${tone === "brass" ? "text-brass" : "text-bone"}`} data-testid={testId}>
-        {value}
-      </div>
-    </div>
-  );
 }
 
 function Row({
@@ -85,12 +75,12 @@ function Row({
   return (
     <div
       data-testid="cover-row"
-      className={`grid items-center gap-x-[18px] gap-y-1.5 border-b border-seam py-3.5 text-[14.5px] [grid-template-columns:4px_minmax(0,1fr)_auto] md:[grid-template-columns:4px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_132px] ${lapsed ? "text-fog" : ""}`}
+      className={`grid min-h-[72px] items-center gap-x-[18px] gap-y-1.5 border-b border-seam py-3.5 text-[14.5px] [grid-template-columns:4px_minmax(0,1fr)_auto] md:[grid-template-columns:4px_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_132px] ${lapsed ? "text-fog" : ""}`}
     >
       <i ref={edge as React.RefObject<HTMLElement>} className="self-stretch rounded-[2px]" style={edgeStyle(st)} />
       <div className="min-w-0">
-        <Link href={`/markets/${market.address}`} className={`num hover:underline ${lapsed ? "" : "text-bone"}`}>
-          {marketName(market.asset, market.direction, market.barrier, market.endTs)}
+        <Link href={`/markets/${market.address}`} className={`num font-medium hover:underline ${lapsed ? "" : "text-bone"}`}>
+          {marketSentence(market)}
         </Link>
         <small className={`mt-0.5 block text-[13px] ${lapsed ? "text-fog" : "text-mist"}`}>{subline(st, market.endTs, now)}</small>
       </div>
@@ -116,7 +106,7 @@ function Row({
           </button>
         ) : st === "active" || st === "touched" ? (
           <Link href={`/markets/${market.address}`} className="btn-ghost btn-sm">
-            Sell
+            Sell cover
           </Link>
         ) : null}
       </div>
@@ -157,7 +147,7 @@ export default function PortfolioPage() {
 
   if (!account.address) {
     return (
-      <div>
+      <div className="page">
         <PageTitle title="Portfolio" />
         <ConnectPrompt message="Connect a wallet to see the covers you hold." />
       </div>
@@ -174,17 +164,19 @@ export default function PortfolioPage() {
   );
 
   return (
-    <div>
-      <PageTitle title="Portfolio" sub="The cover you hold. Each cover pays 1 USDC if its line is touched before expiry." />
+    <div className="page">
+      <PageTitle title="Portfolio" sub="The cover you hold. Each cover pays 1 USDC at expiry if its line was touched before then." />
 
-      <div className="mb-8 grid grid-cols-1 sm:grid-cols-4">
-        <Figure label="Covers held" value={rows.length} testId="stat-count" />
-        <Figure label="Current value" value={usd(totalValue)} testId="stat-value" />
-        <Figure label="Pays if touched" value={usd(atRisk)} tone="brass" />
-        <Figure label="Ready to claim" value={usd(claimable)} tone={claimable > 0 ? "brass" : undefined} testId="stat-claimable" />
-      </div>
+      <StatsStrip
+        items={[
+          { label: "Covers held", value: rows.length, testId: "stat-count" },
+          { label: "Current value", value: usd(totalValue), testId: "stat-value" },
+          { label: "Pays at expiry if touched", value: usd(atRisk), brass: atRisk > 0 },
+          { label: "Ready to claim", value: usd(claimable), brass: claimable > 0, testId: "stat-claimable" },
+        ]}
+      />
 
-      <div className="mb-4 space-y-2">
+      <div className="space-y-4">
         <TxStatus
           state={tx.state}
           pendingLabel="Claiming"
@@ -198,14 +190,16 @@ export default function PortfolioPage() {
           }
           onDismiss={tx.reset}
         />
-      </div>
-
       {covers.error && <ErrorNote message={covers.error} />}
       {covers.loading && !covers.data ? (
-        <Skeleton className="h-16" />
+        <div className="border-t border-seam" aria-busy="true" aria-label="Loading your covers">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-[72px] border-b border-seam" />
+          ))}
+        </div>
       ) : rows.length === 0 ? (
         <div className="card-pad flex flex-col items-start gap-4" data-testid="portfolio-empty">
-          <p className="text-mist">You hold no cover yet.</p>
+          <p className="max-w-[62ch] text-mist">You hold no cover yet. Protect a position and its cover shows up here until it pays or lapses.</p>
           <Link href="/" className="btn-primary">
             Protect a position
           </Link>
@@ -229,6 +223,7 @@ export default function PortfolioPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

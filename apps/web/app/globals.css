@@ -59,6 +59,10 @@ body {
     .t-deal { font-size: 23px; }
   }
 
+  /* page rhythm: one gap between every section, 48px desktop, 32px mobile */
+  .page { display: flex; flex-direction: column; gap: 32px; }
+  @media (min-width: 768px) { .page { gap: 48px; } }
+
   /* panels */
   .card { @apply rounded-panel border border-seam bg-hull; }
   .card-pad { @apply card p-6; }

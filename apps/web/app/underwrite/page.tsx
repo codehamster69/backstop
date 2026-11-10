@@ -3,23 +3,12 @@
 import { useState } from "react";
 import { EpochRing } from "@/components/EpochRing";
 import { Sparkline } from "@/components/Sparkline";
+import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
 import { ConnectPrompt, ErrorNote, PageTitle, Skeleton, Spinner, TxStatus } from "@/components/ui";
 import { CLUSTER } from "@/lib/config";
 import { num, usd } from "@/lib/format";
 import { useAsync, useTx } from "@/lib/hooks";
-
-function Figure({ label, value, sub, testId }: { label: string; value: React.ReactNode; sub?: React.ReactNode; testId?: string }) {
-  return (
-    <div className="min-w-0 border-t border-seam py-3 first:border-t-0 first:pt-0 sm:border-t-0 sm:border-l sm:py-0 sm:pl-6 sm:first:border-l-0 sm:first:pl-0">
-      <div className="t-label">{label}</div>
-      <div className="t-figure num mt-1.5" data-testid={testId}>
-        {value}
-      </div>
-      {sub && <div className="num mt-1 text-[13px] text-mist">{sub}</div>}
-    </div>
-  );
-}
 
 export default function UnderwritePage() {
   const { account, data } = useApp();
@@ -45,23 +34,27 @@ export default function UnderwritePage() {
   }
 
   return (
-    <div>
+    <div className="page">
       <PageTitle
         title="Underwrite"
         sub="The vault funds the pool behind every cover line and earns the swap fees. Deposits open between epochs, and underwriters lose money when lines are touched."
       />
-      {vault.error && <ErrorNote message={vault.error} onRetry={undefined} />}
+      {vault.error && <ErrorNote message={vault.error} />}
       {!v ? (
-        <Skeleton className="h-16" />
+        !vault.error && <Skeleton className="h-[188px]" />
       ) : (
         <div className="space-y-6">
           <div className="card-pad flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
             <EpochRing state={v.state} epoch={v.epoch} />
-            <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3 sm:gap-0">
-              <Figure label="Vault value" value={usd(v.tvlUsd, 0)} testId="vault-tvl" />
-              <Figure label="Share price" value={`${v.sharePrice.toFixed(4)} ${token}`} testId="vault-share-price" />
-              <Figure label="Your shares" value={num(v.userShares)} sub={`Worth ${usd(v.userShares * v.sharePrice)}`} testId="vault-user-shares" />
-              <p className="border-t border-seam pt-3 text-[14.5px] text-mist sm:col-span-3 sm:mt-5">
+            <div className="min-w-0 flex-1">
+              <StatsStrip
+                items={[
+                  { label: "Vault value", value: usd(v.tvlUsd, 0), testId: "vault-tvl" },
+                  { label: "Share price", value: v.sharePrice.toFixed(4), sub: `${token} per share`, testId: "vault-share-price" },
+                  { label: "Your shares", value: num(v.userShares), sub: `Worth ${usd(v.userShares * v.sharePrice)}`, testId: "vault-user-shares" },
+                ]}
+              />
+              <p className="mt-5 border-t border-seam pt-3 text-[14.5px] text-mist">
                 {open ? "Deposits and withdrawals are open." : `${v.activeAllocations} markets funded. Locked until they settle.`}
               </p>
             </div>
@@ -82,7 +75,7 @@ export default function UnderwritePage() {
                     {v.epochHistory.map((e) => (
                       <div key={e.epoch} className="num text-[13px]">
                         <span className="text-fog">Epoch {e.epoch}</span>
-                        <span className={`ml-2 font-medium ${e.returnPct >= 0 ? "text-tide" : "text-flare"}`}>
+                        <span className={`ml-2 font-medium ${e.returnPct >= 0 ? "text-tide" : "text-bone"}`}>
                           {e.returnPct >= 0 ? "+" : ""}
                           {e.returnPct.toFixed(1)}%
                         </span>
@@ -122,11 +115,11 @@ export default function UnderwritePage() {
                 ))}
               </div>
               {!account.address ? (
-                <ConnectPrompt message="Connect a wallet to deposit or withdraw." />
+                <ConnectPrompt inset message="Connect a wallet to deposit or withdraw." />
               ) : (
                 <>
                   {!open && (
-                    <p className="rounded-ctl border border-seam2 px-3 py-2 text-[14px] text-mist">
+                    <p className="text-[14px] text-mist">
                       An epoch is live. Deposits and withdrawals reopen when all funded markets settle.
                     </p>
                   )}
@@ -174,7 +167,11 @@ export default function UnderwritePage() {
                     data-testid="vault-submit"
                   >
                     {tx.state.status === "pending" && <Spinner />}
-                    {mode === "deposit" ? "Deposit" : "Withdraw"}
+                    {tx.state.status === "pending"
+                      ? mode === "deposit"
+                        ? "Depositing"
+                        : "Withdrawing"
+                      : `${mode === "deposit" ? "Deposit" : "Withdraw"}${valid && !tooMuch ? ` ${num(n)} ${mode === "deposit" ? token : "shares"}` : ""}`}
                   </button>
                   <TxStatus state={tx.state} successLabel={mode === "deposit" ? "Deposit confirmed" : "Withdrawal confirmed"} onDismiss={tx.reset} />
                 </>

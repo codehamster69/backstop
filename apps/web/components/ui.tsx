@@ -50,31 +50,6 @@ export function DirectionChip({ direction }: { direction: "down" | "up" }) {
   return <span className="chip">{direction === "down" ? "Down" : "Up"}</span>;
 }
 
-export function Stat({
-  label,
-  value,
-  sub,
-  tone,
-  testId,
-}: {
-  label: string;
-  value: ReactNode;
-  sub?: ReactNode;
-  tone?: "mint" | "coral" | "amber";
-  testId?: string;
-}) {
-  const color = tone === "mint" ? "text-brass" : tone === "coral" ? "text-flare" : tone === "amber" ? "text-brasshi" : "text-bone";
-  return (
-    <div className="border-l border-seam pl-5 first:border-l-0 first:pl-0">
-      <div className="t-label">{label}</div>
-      <div className={`t-figure mt-1.5 ${color}`} data-testid={testId}>
-        {value}
-      </div>
-      {sub && <div className="mt-1 text-[13px] text-mist">{sub}</div>}
-    </div>
-  );
-}
-
 export function KV({ k, v, testId, hint }: { k: string; v: ReactNode; testId?: string; hint?: string }) {
   return (
     <div className="kv first:border-t">
@@ -190,10 +165,11 @@ export function SlippageControl() {
   );
 }
 
-export function ConnectPrompt({ message }: { message: string }) {
+/** `inset` drops the panel box, for use inside a panel that already has one. */
+export function ConnectPrompt({ message, inset }: { message: string; inset?: boolean }) {
   const { account } = useApp();
   return (
-    <div className="card-pad flex flex-col items-start gap-4" data-testid="connect-prompt">
+    <div className={`${inset ? "" : "card-pad"} flex flex-col items-start gap-4`} data-testid="connect-prompt">
       <p className="max-w-[62ch] text-mist">{message}</p>
       <button className="btn-primary" onClick={account.connect}>
         {account.address ? "Connected" : "Connect wallet"}
@@ -204,7 +180,7 @@ export function ConnectPrompt({ message }: { message: string }) {
 
 export function PageTitle({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-10 flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="t-title">{title}</h1>
         {sub && <p className="mt-2 max-w-[62ch] text-mist">{sub}</p>}

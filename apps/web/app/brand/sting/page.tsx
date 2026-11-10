@@ -6,13 +6,16 @@ import { prefersReducedMotion } from "@/components/brand/useReducedMotion";
 
 /*
  * Logo sting for the demo video (BRAND section 8). 3.2s, plays on load and on click.
- * The mark is drawn at 8x its 32 grid: bar 208x32, ball 120px.
+ * Sized as the BRAND section 2 lockup: the mark box is 1.3x the wordmark's font size and the
+ * gap is a third of the mark's height. The mark is drawn at 5x its 32 grid (160px box,
+ * bar 130x20, ball 75px) next to a 123px wordmark.
  * Header, banner and footer are hidden on this route by the <style> below, which is
  * server rendered with the page, so nothing shifts once it loads.
  */
 
-const SCALE = 8;
-const BOX = 32 * SCALE; // 256
+const SCALE = 5;
+const BOX = 32 * SCALE; // 160
+const WORD_PX = Math.round(BOX / 1.3); // 123
 const BAR = { x0: 3 * SCALE, x1: 29 * SCALE, y0: 21.5 * SCALE, y1: 25.5 * SCALE, r: 1 * SCALE };
 const BALL = { cx: 16 * SCALE, cy: 13 * SCALE, r: 7.5 * SCALE };
 const CX = BOX / 2;
@@ -22,8 +25,8 @@ const T_DROP = 200; // ball starts falling
 const DROP_MS = 420;
 const T_CONTACT = T_DROP + DROP_MS;
 const DROP_PX = 300;
-const FLEX_PX = 10;
-const BOUNCE_PX = 6;
+const FLEX_PX = 7;
+const BOUNCE_PX = 4;
 const BOUNCE_MS = 280;
 const T_WORD = 1200;
 const WORD_MS = 400;
@@ -151,7 +154,7 @@ export default function StingPage() {
       <noscript>
         <style>{NO_JS}</style>
       </noscript>
-      <div className="flex items-center" style={{ gap: Math.round(BOX / 3) }}>
+      <div className="flex origin-center scale-[.42] items-center sm:scale-75 lg:scale-100" style={{ gap: Math.round(BOX / 3) }}>
         <svg width={BOX} height={BOX} viewBox={`0 0 ${BOX} ${BOX}`} overflow="visible" aria-hidden className="shrink-0">
           <path data-part ref={bar} d={START.barPath} fill="#e8b04a" style={{ opacity: START.barOpacity }} />
           <circle
@@ -170,7 +173,7 @@ export default function StingPage() {
             ref={word}
             className="font-display text-bone"
             style={{
-              fontSize: 96,
+              fontSize: WORD_PX,
               lineHeight: 1,
               fontWeight: 500,
               letterSpacing: "-0.03em",
@@ -181,7 +184,7 @@ export default function StingPage() {
           >
             Backstop
           </div>
-          <div data-part ref={tag} className="text-mist" style={{ fontSize: 20, marginTop: 14, opacity: START.tagOpacity }}>
+          <div data-part ref={tag} className="text-mist" style={{ fontSize: 24, marginTop: 16, opacity: START.tagOpacity }}>
             Liquidation, covered.
           </div>
         </div>

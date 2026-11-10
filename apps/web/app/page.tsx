@@ -62,11 +62,12 @@ export default function ProtectPage() {
       role="tab"
       aria-selected={tab === t}
       onClick={() => setTab(t)}
-      className={`relative py-2.5 text-[14.5px] transition-colors ${tab === t ? "text-bone" : "text-mist hover:text-bone"}`}
+      className={`relative -mb-px py-2.5 text-[14.5px] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:bg-brass after:transition-transform after:duration-300 after:ease-out ${
+        tab === t ? "text-bone after:scale-x-100" : "text-mist after:scale-x-0 hover:text-bone"
+      }`}
       data-testid={`tab-${t}`}
     >
       {label}
-      {tab === t && <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-brass" aria-hidden />}
     </button>
   );
 
@@ -89,7 +90,7 @@ export default function ProtectPage() {
 
   return (
     <div>
-      <section className="grid items-center gap-x-12 gap-y-8 pb-7 pt-10 min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-testid="hero">
+      <section className="grid items-center gap-x-12 gap-y-8 pb-7 pt-2 md:pt-6 min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-testid="hero">
         <div>
           <h1 className="t-hero mb-5">Wicked out? Paid out.</h1>
           <p className="mb-[22px] max-w-[46ch] text-[17px] text-mist">

@@ -87,23 +87,24 @@ export default function MarketsPage() {
   const ladderSpot = spots.data?.[ladderAsset];
 
   return (
-    <div>
+    <div className="page">
       <PageTitle
         title="Markets"
         sub="Every cover line listed right now. The touch probability is what the market charges for one dollar of cover."
       />
 
-      {markets.data && (
-        <div className="mb-8">
-          <StatsStrip
-            items={[
-              { label: "Markets", value: open.length },
-              { label: "Total liquidity", value: usd(open.reduce((s, m) => s + m.liquidityUsd, 0), 0) },
-            ]}
-          />
-        </div>
+      {markets.data ? (
+        <StatsStrip
+          items={[
+            { label: "Markets", value: open.length },
+            { label: "Total liquidity", value: usd(open.reduce((s, m) => s + m.liquidityUsd, 0), 0) },
+          ]}
+        />
+      ) : (
+        !markets.error && <Skeleton className="h-[55px]" />
       )}
 
+      <div>
       <div className="mb-5 flex flex-wrap gap-x-10 gap-y-2">
         <Toggles options={ASSETS} value={asset} onChange={setAsset} label="Assets" />
         <Toggles options={STATUSES} value={status} onChange={setStatus} label="Status" />
@@ -111,10 +112,10 @@ export default function MarketsPage() {
 
       {markets.error && <ErrorNote message={markets.error} />}
       {markets.loading && !markets.data ? (
-        <Skeleton className="h-96" />
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section className="card-pad lg:col-span-4 lg:self-start" aria-labelledby="ladder-h">
+        !markets.error && <Skeleton className="h-[900px]" />
+      ) : markets.error ? null : (
+        <div className="grid gap-6 xl:grid-cols-12">
+          <section className="card-pad xl:col-span-4 xl:self-start" aria-labelledby="ladder-h">
             <h2 id="ladder-h" className="t-h3">
               {ladderAsset} cover lines
             </h2>
@@ -135,16 +136,16 @@ export default function MarketsPage() {
             )}
           </section>
 
-          <div className="card min-w-0 lg:col-span-8">
+          <div className="card min-w-0 xl:col-span-8">
             <div className="overflow-x-auto px-6 pb-2 pt-5">
               <table className="w-full min-w-[640px]" data-testid="markets-table">
                 <thead>
                   <tr>
                     <th className="th">Market</th>
-                    <th className="th">From mark</th>
-                    <th className="th">Touch probability</th>
+                    <th className="th whitespace-nowrap">From mark</th>
+                    <th className="th whitespace-nowrap">Touch probability</th>
                     <th className="th">Liquidity</th>
-                    <th className="th">Expires in</th>
+                    <th className="th whitespace-nowrap">Expires in</th>
                     <th className="th">Status</th>
                   </tr>
                 </thead>
@@ -164,7 +165,7 @@ export default function MarketsPage() {
                         data-testid="market-row"
                       >
                         <td className="td">
-                          <Link href={`/markets/${m.address}`} className="flex items-center gap-3 font-medium" onClick={(e) => e.stopPropagation()}>
+                          <Link href={`/markets/${m.address}`} className="flex items-center gap-3 whitespace-nowrap font-medium" onClick={(e) => e.stopPropagation()}>
                             <AssetIcon asset={m.asset} size={28} />
                             {marketSentence(m)}
                           </Link>
@@ -175,8 +176,8 @@ export default function MarketsPage() {
                         </td>
                         <td className="td num">{usd(m.liquidityUsd, 0)}</td>
                         <td className="td">
-                          <div className="num">{countdown(m.endTs, now)}</div>
-                          <div className="t-fine">{dateLabel(m.endTs)}</div>
+                          <div className="num">{now < m.endTs ? countdown(m.endTs, now) : "Expired"}</div>
+                          <div className="t-fine whitespace-nowrap">{dateLabel(m.endTs)}</div>
                         </td>
                         <td className="td">
                           <StatusChip status={st} />
@@ -197,6 +198,7 @@ export default function MarketsPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

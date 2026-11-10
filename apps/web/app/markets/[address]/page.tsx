@@ -31,8 +31,8 @@ function steps(m: TouchMarketView, now: number): Step[] {
       title: "Paid or lapsed",
       detail: m.resolved
         ? m.touched
-          ? "Cover pays 1 USDC each"
-          : "Cover expires worthless"
+          ? "Paid 1 USDC per cover"
+          : "Lapsed. Cover expired worthless"
         : m.touched
           ? "Cover pays 1 USDC each"
           : "Cover pays 1 USDC each if touched, otherwise expires worthless",
@@ -50,14 +50,22 @@ export default function MarketDetailPage() {
 
   const market = markets.data?.find((m) => m.address === params.address);
 
-  if (markets.loading && !markets.data) return <Skeleton className="h-96" />;
+  if (markets.loading && !markets.data)
+    return (
+      <div className="page" aria-busy="true">
+        <Skeleton className="h-[20px] w-28" />
+        <Skeleton className="h-[84px]" />
+        <Skeleton className="h-[55px]" />
+        <Skeleton className="h-96" />
+      </div>
+    );
   if (markets.error) return <ErrorNote message={markets.error} />;
   if (!market) {
     return (
       <div className="card-pad flex flex-col items-start gap-4">
-        <p className="text-mist">No market with that address.</p>
+        <p className="text-mist">No market with that address. It may have been closed, or the link is incomplete.</p>
         <Link href="/markets" className="btn-ghost">
-          Back to markets
+          See all markets
         </Link>
       </div>
     );
@@ -69,8 +77,10 @@ export default function MarketDetailPage() {
   const flow = steps(market, now);
 
   return (
-    <div className="space-y-8">
+    <div className="page">
+      <div className="-mb-4 md:-mb-6">
       <BackLink href="/markets">All markets</BackLink>
+      </div>
 
       <div className="flex items-start gap-4">
         <AssetIcon asset={market.asset} size={36} />
@@ -79,7 +89,7 @@ export default function MarketDetailPage() {
             {marketSentence(market)}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-mist">
-            <span className="num">before {dateLabel(market.endTs)}</span>
+            <span className="num">{now < market.endTs ? `before ${dateLabel(market.endTs)}` : `expired ${dateLabel(market.endTs)}`}</span>
             <StatusChip status={status} />
             <span className="t-mono text-fog">{marketName(market.asset, market.direction, market.barrier, market.endTs)}</span>
           </div>
@@ -88,13 +98,15 @@ export default function MarketDetailPage() {
 
       <StatsStrip
         items={[
-          { label: "Touch probability", value: pct(market.yesPrice, 1), sub: `1 cover costs ${market.yesPrice.toFixed(3)} USDC`, brass: true },
+          { label: "Touch probability", value: pct(market.yesPrice, 1), sub: `1 cover costs ${market.yesPrice.toFixed(3)} USDC` },
           {
             label: "Cover line",
             value: price(market.barrier),
             sub: spot ? `${pct(Math.abs(distanceFrac(spot, market.barrier)))} ${market.direction === "down" ? "below" : "above"} mark ${price(spot)}` : "–",
           },
-          { label: "Expires in", value: countdown(market.endTs, now), sub: dateLabel(market.endTs) },
+          now < market.endTs
+            ? { label: "Expires in", value: countdown(market.endTs, now), sub: dateLabel(market.endTs) }
+            : { label: "Expired", value: dateLabel(market.endTs).replace(" UTC", ""), sub: "UTC" },
           { label: "Pool liquidity", value: usd(market.liquidityUsd, 0) },
         ]}
       />

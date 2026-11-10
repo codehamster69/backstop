@@ -10,10 +10,6 @@ const config: Config = {
         brass: "#e8b04a", brasshi: "#ffd485", brasslo: "#8a6521", brassink: "#1a1405",
         flare: "#ff5c4a", tide: "#5ad3a4",
         paper: "#f3ede0", paperink: "#12262b", papermute: "#5d6d6f", paperrule: "#d8ceb8", stamp: "#0e6470",
-        // Legacy aliases so pages not yet redesigned keep compiling. DS07 deletes these.
-        bg: "#07161a", panel: "#0c2026", raised: "#122b32", line: "#1d3a42",
-        ink: "#efe9dc", dim: "#9fb2b5", faint: "#768e93",
-        mint: "#e8b04a", coral: "#ff5c4a", amber: "#ffd485", sky: "#9fb2b5",
       },
       fontFamily: {
         display: ['"Fraunces Variable"', '"Iowan Old Style"', '"Palatino Linotype"', "Georgia", "serif"],

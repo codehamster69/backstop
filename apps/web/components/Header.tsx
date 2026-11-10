@@ -74,7 +74,7 @@ function AccountButton() {
 
   if (!account.address) {
     return (
-      <button className="btn-primary btn-sm" onClick={account.connect} data-testid="connect-button">
+      <button className="btn-ghost btn-sm" onClick={account.connect} data-testid="connect-button">
         Connect wallet
       </button>
     );
@@ -129,7 +129,7 @@ export function Header() {
           <Balance />
           <AccountButton />
         </div>
-        <NavLinks path={path} className="flex w-full gap-x-[26px] overflow-x-auto md:hidden" label="Main mobile" />
+        <NavLinks path={path} className="flex w-full justify-between gap-x-3 overflow-x-auto text-[13.5px] md:hidden [&_a]:!text-[13.5px]" label="Main mobile" />
       </div>
     </header>
   );
