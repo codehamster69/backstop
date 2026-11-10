@@ -20,24 +20,33 @@ type Props = {
 
 type Idle = (cb: () => void, opts?: { timeout: number }) => number;
 
-/** After the next paint, when the browser is idle. */
+/** Leave the first paints to the page: the route fade-in and the headline's font swap. */
+const SETTLE_MS = 400;
+
+/** After the page has settled (fonts in, route fade done), when the browser is idle. */
 function whenIdle(cb: () => void): () => void {
   let id = 0;
-  let raf = requestAnimationFrame(() => {
-    raf = 0;
-    const ric = (window as unknown as { requestIdleCallback?: Idle }).requestIdleCallback;
-    id = ric ? ric(cb, { timeout: 2500 }) : window.setTimeout(cb, 200);
+  let timer = 0;
+  let dead = false;
+  const ric = (window as unknown as { requestIdleCallback?: Idle }).requestIdleCallback;
+  const fonts = document.fonts?.ready ?? Promise.resolve();
+  void fonts.then(() => {
+    if (dead) return;
+    timer = window.setTimeout(() => {
+      if (!dead) id = ric ? ric(cb, { timeout: 2500 }) : window.setTimeout(cb, 200);
+    }, SETTLE_MS);
   });
   return () => {
-    if (raf) cancelAnimationFrame(raf);
+    dead = true;
+    clearTimeout(timer);
     const cic = (window as unknown as { cancelIdleCallback?: (n: number) => void }).cancelIdleCallback;
     if (id) (cic ?? clearTimeout)(id);
   };
 }
 
 /**
- * The Protect hero. Server-renders the SVG Catch as the poster. After first paint, when the
- * browser is idle, it loads the Underwater scene (three.js, its own chunk), picks up the SVG's
+ * The Protect hero. Server-renders the SVG Catch as the poster. Once the page has painted and
+ * settled, when the browser is idle, it loads the Underwater scene (three.js, its own chunk), picks up the SVG's
  * moment and cross-fades to it over 400ms. Anything that fails, or a device too slow, keeps the SVG.
  */
 export function CatchHero({ force = null, onStatus }: Props) {
