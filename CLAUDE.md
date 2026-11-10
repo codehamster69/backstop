@@ -4,7 +4,7 @@ Liquidation insurance for Solana perp traders, built on pm-AMM prediction market
 Hackathon: Solana "Perps and Prediction Markets", deadline Dec 5, 2026 (main track + pm-AMM bounty).
 
 Architecture: see docs/ARCHITECTURE.md. The binding contract between packages is docs/SPEC.md
-(until WP01 copies it in, it lives at /mnt/project-files/backstop/SPEC.md). Work packages: docs/wp/.
+(a copy of the project plan's SPEC.md). Work packages: docs/wp/.
 
 ## Stack
 - Anchor 1.0.1, Solana 3.0.14, Rust toolchain pinned in repo (match pm-AMM's versions exactly)
@@ -13,12 +13,13 @@ Architecture: see docs/ARCHITECTURE.md. The binding contract between packages is
 - External programs: pm-AMM `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, Pyth receiver `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ`, Metaplex Token Metadata
 - `@pm-amm/sdk` 0.2.0 (check its `PROTOCOL_DAO` constant first, see SPEC section 2)
 
-## Commands (UNTESTED: planned by WP01, verify once the scaffold lands)
+## Commands
 - Install: `pnpm install`
-- Build program: `anchor build`
+- Build program: `anchor build` (needs Anchor 1.0.1 + Solana 3.0.14; CI runs it, see README)
+- Refresh fixtures from devnet: `pnpm fixtures`
 - Build packages: `pnpm -r build`
 - Test all: `pnpm -r test`
-- Test one package: `pnpm --filter @backstop/core test` (web: `pnpm --filter web build`)
+- Test one package: `pnpm --filter @backstop/core test` (web: `pnpm --filter web build`; harness: `pnpm --filter @backstop/tests test`)
 - Keeper: `pnpm keeper tick` (all jobs once) / `pnpm keeper run` (loop every 20s)
 - Single test: `pnpm --filter @backstop/core exec vitest run -t "<name>"`
 - CI runs exactly: `pnpm install && anchor build && pnpm -r build && pnpm -r test`
