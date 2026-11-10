@@ -13,3 +13,7 @@ test-ledger/
 keys/
 *.pem
 .DS_Store
+
+# Playwright output
+test-results/
+playwright-report/
