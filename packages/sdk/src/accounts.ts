@@ -13,6 +13,22 @@ export interface ConfigAccount {
   nextMarketNonce: bigint;
 }
 
+/** On-chain `Vault`. */
+export interface VaultAccount {
+  state: "open" | "live";
+  epoch: number;
+  activeAllocations: number;
+  shareMint: PublicKey;
+  usdcAccount: PublicKey;
+}
+
+/** On-chain `Allocation` (amount is raw USDC). */
+export interface AllocationAccount {
+  pmMarket: PublicKey;
+  amount: bigint;
+  settled: boolean;
+}
+
 /** On-chain `TouchMarket` (raw units: prices are e8). */
 export interface TouchMarketAccount {
   pmMarket: PublicKey;
@@ -70,8 +86,24 @@ export function decodeTouchMarket(data: Buffer | Uint8Array): TouchMarketAccount
   };
 }
 
+export function decodeVault(data: Buffer | Uint8Array): VaultAccount {
+  const a = camelize(accountsCoder().decode("Vault", Buffer.from(data)));
+  return {
+    state: a.state === 0 ? "open" : "live",
+    epoch: a.epoch.toNumber(),
+    activeAllocations: a.activeAllocations,
+    shareMint: a.shareMint,
+    usdcAccount: a.usdcAccount,
+  };
+}
+
+export function decodeAllocation(data: Buffer | Uint8Array): AllocationAccount {
+  const a = camelize(accountsCoder().decode("Allocation", Buffer.from(data)));
+  return { pmMarket: a.pmMarket, amount: big(a.amount), settled: a.settled };
+}
+
 /** Discriminator bytes of an account type, for getProgramAccounts memcmp filters. */
-export function accountDiscriminator(name: "Config" | "TouchMarket"): Buffer {
+export function accountDiscriminator(name: "Config" | "TouchMarket" | "Vault" | "Allocation"): Buffer {
   const item = BACKSTOP_IDL.accounts.find((x) => x.name === name);
   if (!item) throw new Error(`${name} missing from the backstop IDL`);
   return Buffer.from(item.discriminator);

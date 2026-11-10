@@ -5,6 +5,7 @@ import { i80f48ToNumber } from "@pm-amm/sdk/math";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   AccountLayout,
+  MintLayout,
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
@@ -23,7 +24,9 @@ import {
   type TouchMarketAccount,
   accountDiscriminator,
   camelize,
+  decodeAllocation,
   decodeConfig,
+  decodeVault,
   decodeTouchMarket,
 } from "./accounts";
 import {
@@ -38,13 +41,26 @@ import {
   feedIdFor,
 } from "./constants";
 import { poolAt, poolDepth, poolPrice, usdcForSellingYes, usdcForYes, type Pool } from "./curve";
-import { authorityUsdcAta, configPda, marketAuthorityPda, touchMarketPda } from "./pda";
+import {
+  allocationPda,
+  authorityUsdcAta,
+  configPda,
+  lockedSharesAta,
+  marketAuthorityPda,
+  shareMintPda,
+  touchMarketPda,
+  vaultAuthorityPda,
+  vaultLpPosition,
+  vaultPda,
+  vaultUsdcAta,
+} from "./pda";
 import type { AnchorWallet, ClientOptions, CoverPosition, CreateTouchMarketParams, VaultView } from "./types";
 
 const CU_LIMIT = (units: number) => ComputeBudgetProgram.setComputeUnitLimit({ units });
 const CU_MARKET_CREATE = 600_000;
 const CU_PM_AMM = 1_400_000; // pm-AMM swap / claim need well over the 200k default
 const CU_RESOLVE = 400_000;
+const CU_VAULT_CPI = 1_000_000; // allocate is ~710k CU
 const MAX_MARKET_ID_TRIES = 8;
 
 export class BackstopClient {
@@ -132,9 +148,40 @@ export class BackstopClient {
     return m ? poolAt(m as never, this.now()) : null;
   }
 
-  /** Vault module: lands with WP04 (second PR of WP05). */
+  /**
+   * Vault state. `tvlUsd` is idle USDC plus the cost of unsettled allocations, so it stays
+   * meaningful while Live; `sharePrice` = tvl / share supply (1 when there are no shares yet).
+   */
   async fetchVault(): Promise<VaultView> {
-    throw new Error("vault module is not available yet (WP05 part 2, after WP04)");
+    const vaultInfo = await this.connection.getAccountInfo(vaultPda(this.programId), this.commitment);
+    if (!vaultInfo) throw new Error("Vault is not initialized (init_vault has not run)");
+    const vault = decodeVault(vaultInfo.data);
+    const userSharesAta = getAssociatedTokenAddressSync(vault.shareMint, this.wallet.publicKey, true);
+    const [usdcInfo, mintInfo, userInfo] = await this.connection.getMultipleAccountsInfo(
+      [vault.usdcAccount, vault.shareMint, userSharesAta],
+      this.commitment,
+    );
+    const idle = usdcInfo ? Number(AccountLayout.decode(usdcInfo.data).amount) : 0;
+    const supply = mintInfo ? Number(MintLayout.decode(mintInfo.data).supply) : 0;
+    let deployed = 0;
+    if (vault.activeAllocations > 0) {
+      const rows = await this.connection.getProgramAccounts(this.programId, {
+        commitment: this.commitment,
+        filters: [{ memcmp: { offset: 0, bytes: bs58Encode(accountDiscriminator("Allocation")) } }],
+      });
+      for (const r of rows) {
+        const a = decodeAllocation(r.account.data);
+        if (!a.settled) deployed += Number(a.amount);
+      }
+    }
+    const tvl = idle + deployed;
+    return {
+      state: vault.state,
+      epoch: vault.epoch,
+      tvlUsd: tvl / USDC_UNIT,
+      sharePrice: supply > 0 ? tvl / supply : 1,
+      userShares: userInfo ? Number(AccountLayout.decode(userInfo.data).amount) / USDC_UNIT : 0,
+    };
   }
 
   // ---- trader --------------------------------------------------------------
@@ -216,12 +263,44 @@ export class BackstopClient {
     return covers;
   }
 
-  // ---- underwriter (WP04) ----------------------------------------------------
-  async vaultDeposit(_usdc: number): Promise<string> {
-    throw new Error("vault module is not available yet (WP05 part 2, after WP04)");
+  // ---- underwriter -----------------------------------------------------------
+  /** Deposits USDC for vault shares (vault must be Open; the first deposit must be at least 10 USDC). */
+  async vaultDeposit(usdc: number): Promise<string> {
+    const config = await this.fetchConfig();
+    const user = this.wallet.publicKey;
+    const ix = await this.methods
+      .deposit(new BN(Math.round(usdc * USDC_UNIT)))
+      .accountsPartial({
+        user,
+        vault: vaultPda(this.programId),
+        vaultAuthority: vaultAuthorityPda(this.programId),
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+        shareMint: shareMintPda(this.programId),
+        userUsdc: getAssociatedTokenAddressSync(config.collateralMint, user, true),
+        userShares: getAssociatedTokenAddressSync(shareMintPda(this.programId), user, true),
+        lockedShares: lockedSharesAta(this.programId),
+      })
+      .instruction();
+    return this.sendTx([ix]);
   }
-  async vaultWithdraw(_shares: number): Promise<string> {
-    throw new Error("vault module is not available yet (WP05 part 2, after WP04)");
+
+  /** Burns `shares` for USDC at the current share price (vault must be Open). */
+  async vaultWithdraw(shares: number): Promise<string> {
+    const config = await this.fetchConfig();
+    const user = this.wallet.publicKey;
+    const ix = await this.methods
+      .withdraw(new BN(Math.round(shares * USDC_UNIT)))
+      .accountsPartial({
+        user,
+        vault: vaultPda(this.programId),
+        vaultAuthority: vaultAuthorityPda(this.programId),
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+        shareMint: shareMintPda(this.programId),
+        userShares: getAssociatedTokenAddressSync(shareMintPda(this.programId), user, true),
+        userUsdc: getAssociatedTokenAddressSync(config.collateralMint, user, true),
+      })
+      .instruction();
+    return this.sendTx([ix]);
   }
 
   // ---- keeper --------------------------------------------------------------
@@ -312,17 +391,91 @@ export class BackstopClient {
     return this.sendTx([ix]);
   }
 
+  /** Keeper: Open to Live. */
   async startEpoch(): Promise<string> {
-    throw new Error("vault module is not available yet (WP05 part 2, after WP04)");
+    const config = await this.fetchConfig();
+    const ix = await this.methods
+      .startEpoch()
+      .accountsPartial({
+        keeper: this.wallet.publicKey,
+        config: this.configAddress,
+        vault: vaultPda(this.programId),
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+        shareMint: shareMintPda(this.programId),
+      })
+      .instruction();
+    return this.sendTx([ix]);
   }
-  async allocate(_pmMarket: PublicKey, _usdc: number): Promise<string> {
-    throw new Error("vault module is not available yet (WP05 part 2, after WP04)");
+
+  /** Keeper: deploys `usdc` of vault USDC as pm-AMM liquidity in a Backstop market (once per market). */
+  async allocate(pmMarket: PublicKey, usdc: number): Promise<string> {
+    const pm = await this.pm();
+    const config = await this.fetchConfig();
+    const auth = vaultAuthorityPda(this.programId);
+    const yesMint = pm.yesMint(pmMarket);
+    const noMint = pm.noMint(pmMarket);
+    const ix = await this.methods
+      .allocate(new BN(Math.round(usdc * USDC_UNIT)))
+      .accountsPartial({
+        keeper: this.wallet.publicKey,
+        config: this.configAddress,
+        vault: vaultPda(this.programId),
+        vaultAuthority: auth,
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+        touchMarket: this.touchMarketAddress(pmMarket),
+        allocation: allocationPda(pmMarket, this.programId),
+        pmMarket,
+        collateralMint: config.collateralMint,
+        pmVault: pm.marketVault(pmMarket),
+        lpPosition: vaultLpPosition(pmMarket, this.programId),
+        yesMint,
+        noMint,
+        vaultYes: getAssociatedTokenAddressSync(yesMint, auth, true),
+        vaultNo: getAssociatedTokenAddressSync(noMint, auth, true),
+      })
+      .instruction();
+    return this.sendTx([CU_LIMIT(CU_VAULT_CPI), ix]);
   }
-  async settle(_pmMarket: PublicKey): Promise<string> {
-    throw new Error("vault module is not available yet (WP05 part 2, after WP04)");
+
+  /** Anyone: after pm-AMM resolution, claims the vault's LP residuals and winnings back into the vault. */
+  async settle(pmMarket: PublicKey): Promise<string> {
+    const pm = await this.pm();
+    const config = await this.fetchConfig();
+    const auth = vaultAuthorityPda(this.programId);
+    const yesMint = pm.yesMint(pmMarket);
+    const noMint = pm.noMint(pmMarket);
+    const ix = await this.methods
+      .settle()
+      .accountsPartial({
+        vault: vaultPda(this.programId),
+        vaultAuthority: auth,
+        allocation: allocationPda(pmMarket, this.programId),
+        pmMarket,
+        collateralMint: config.collateralMint,
+        yesMint,
+        noMint,
+        pmVault: pm.marketVault(pmMarket),
+        lpPosition: vaultLpPosition(pmMarket, this.programId),
+        vaultYes: getAssociatedTokenAddressSync(yesMint, auth, true),
+        vaultNo: getAssociatedTokenAddressSync(noMint, auth, true),
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+      })
+      .instruction();
+    return this.sendTx([CU_LIMIT(CU_VAULT_CPI), ix]);
   }
+
+  /** Anyone: Live to Open once every allocation is settled. */
   async endEpoch(): Promise<string> {
-    throw new Error("vault module is not available yet (WP05 part 2, after WP04)");
+    const config = await this.fetchConfig();
+    const ix = await this.methods
+      .endEpoch()
+      .accountsPartial({
+        vault: vaultPda(this.programId),
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+        shareMint: shareMintPda(this.programId),
+      })
+      .instruction();
+    return this.sendTx([ix]);
   }
 
   // ---- helpers -------------------------------------------------------------
