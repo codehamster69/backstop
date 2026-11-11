@@ -50,7 +50,16 @@ export function loadConfig(env: Record<string, string | undefined>): KeeperConfi
   }
   const weeklySource = (env.WEEKLY_LIQUIDITY_SOURCE || "wallet").toLowerCase();
   if (weeklySource !== "wallet" && weeklySource !== "vault") throw new Error('WEEKLY_LIQUIDITY_SOURCE must be "wallet" or "vault"');
+  const demoLineMinutes = Number(env.DEMO_LINE_MINUTES || "0");
+  if (!(demoLineMinutes === 0 || (demoLineMinutes >= 15 && demoLineMinutes <= 360))) throw new Error("DEMO_LINE_MINUTES must be 0 (off) or 15 to 360");
+  const demoLinePct = Number(env.DEMO_LINE_PCT || "0.003");
+  if (!(demoLinePct > 0 && demoLinePct < 0.05)) throw new Error("DEMO_LINE_PCT must be in (0, 0.05)");
+  const demoLineUsdc = Number(env.DEMO_LINE_USDC || "20");
+  if (!(demoLineUsdc > 0)) throw new Error("DEMO_LINE_USDC must be positive");
   return {
+    demoLineMinutes,
+    demoLinePct,
+    demoLineUsdc,
     assets,
     liquidityByPct,
     weeklyLiquiditySource: weeklySource,

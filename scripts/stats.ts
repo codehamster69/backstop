@@ -64,7 +64,8 @@ async function devnetStats(): Promise<Stats> {
   out.deployed = !!info?.executable;
   if (!out.deployed) return out;
 
-  const ours = new Set<string>((process.env.SELF_WALLETS ?? "").split(",").filter(Boolean));
+  // The trial faucet treasury is ours; wallets it funds are outside users unless listed in SELF_WALLETS.
+  const ours = new Set<string>(["AQyooiXua88P6PH1VhLm1FVfpzgUTBTFS3RZmSER8yZj", ...(process.env.SELF_WALLETS ?? "").split(",").filter(Boolean)]);
   if (fs.existsSync(DEPLOY_JSON)) {
     const d = JSON.parse(fs.readFileSync(DEPLOY_JSON, "utf8"));
     for (const k of ["admin", "keeper", "traderWallet"]) if (d[k]) ours.add(d[k]);
@@ -103,7 +104,7 @@ async function devnetStats(): Promise<Stats> {
   out.notes.push(
     "Devnet collateral is pm-AMM's mock USDC, so all USD figures are test money.",
     "Volume is the USDC leg of each pm-AMM swap (fee included). Fees are 2% of it; the creator half (1%) is routed to the vault.",
-    '"Ours" = admin, keeper and trader wallets in deploy/devnet.json plus SELF_WALLETS.',
+    '"Ours" = admin, keeper and trader wallets in deploy/devnet.json, the trial faucet treasury, plus SELF_WALLETS. Wallets funded by the trial faucet count as outside.',
   );
   return out;
 }

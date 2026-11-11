@@ -17,6 +17,9 @@ export const baseConfig: KeeperConfig = {
   liquiditySource: "wallet",
   weeklyLiquiditySource: "wallet",
   dryRun: false,
+  demoLineMinutes: 0,
+  demoLinePct: 0.003,
+  demoLineUsdc: 20,
   minLeadSecs: 6 * 3600,
   minFundLeadSecs: 900,
 };
