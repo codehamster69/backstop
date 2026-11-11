@@ -1,6 +1,7 @@
 import { ComputeBudgetProgram, type PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { allocationPda, authorityUsdcAta, decodeAllocation, decodeVault, vaultPda, type BackstopClient } from "@backstop/sdk";
+import { postAndCreateTouchMarketNode } from "./post.js";
 import type { KeeperClient } from "./types.js";
 
 const USDC_UNIT = 1_000_000;
@@ -24,7 +25,10 @@ export function adaptClient(client: BackstopClient): KeeperClient {
     fetchConfig: () => client.fetchConfig(),
     fetchTouchMarkets: () => client.fetchTouchMarkets(),
     fetchTouchMarket: (a) => client.fetchTouchMarket(a),
-    createTouchMarket: (p) => client.createTouchMarket(p),
+    createTouchMarket: async ({ priceUpdateBase64, ...p }) => {
+      const { touchMarket, pmMarket } = await postAndCreateTouchMarketNode(client, p, priceUpdateBase64);
+      return { touchMarket, pmMarket };
+    },
     resolve: (a) => client.resolve(a),
     sweepFees: () => client.sweepFees(),
     feeBalanceUsd: async () => {
@@ -52,6 +56,15 @@ export function adaptClient(client: BackstopClient): KeeperClient {
       const info = await client.connection.getAccountInfo(vaultPda(client.programId), "confirmed");
       return { ...v, activeAllocations: info ? decodeVault(info.data).activeAllocations : undefined };
     },
+    fetchRisk: async () => {
+      const r = await client.fetchRisk();
+      return r && { reserveBps: r.reserveBps, maxAllocationBps: r.maxAllocationBps };
+    },
+    reserveUsd: async () => (await client.fetchVault()).reserveUsd,
+    fetchDelegatedHolders: (pm) => client.fetchDelegatedHolders({ pmMarket: pm.toBase58() }),
+    payout: (pm, tokens, holder) => client.payout({ pmMarket: pm.toBase58() }, tokens, holder),
+    fetchUncollectedPayouts: () => client.fetchUncollectedPayouts(),
+    collectPayout: (pm) => client.collectPayout(pm),
     startEpoch: () => client.startEpoch(),
     allocate: (m, usdc) => client.allocate(m, usdc),
     settle: (m) => client.settle(m),

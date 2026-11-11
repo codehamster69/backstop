@@ -334,7 +334,7 @@ describe("tick", () => {
     const m = mockDeps();
     m.client.fetchTouchMarkets.mockRejectedValueOnce(new Error("rpc down")); // listMarkets' first read
     const results = await tick(m.deps);
-    expect(results.map((r) => r.job)).toHaveLength(5);
+    expect(results.map((r) => r.job)).toHaveLength(7);
     expect(results.some((r) => r.failed > 0)).toBe(true);
     expect(m.client.fetchConfig).toHaveBeenCalled(); // later jobs still ran
   });

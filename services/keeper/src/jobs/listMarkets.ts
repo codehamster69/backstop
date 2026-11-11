@@ -73,12 +73,15 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
               res.skipped++;
               return;
             }
+            // The program wants a posted price at most 120 s old, so fetch it right before sending.
+            const fresh2 = await prices.latest(asset);
             const { touchMarket, pmMarket } = await client.createTouchMarket({
               asset,
               direction: rung.direction,
               barrier: rung.barrier,
               endTs,
               initialPriceBps,
+              priceUpdateBase64: fresh2.base64,
             });
             res.done++;
             createdNow.add(pmMarket.toBase58());
