@@ -3,7 +3,8 @@
 import type { BackstopClient } from "@backstop/sdk";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { ComputeBudgetProgram, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
-import { BN } from "@anchor-lang/core";
+import anchor from "@anchor-lang/core";
+const { BN } = anchor as any;
 
 export const PM_AMM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 const pda = (client: BackstopClient, ...seeds: (Buffer | Uint8Array)[]) =>
