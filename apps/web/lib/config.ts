@@ -21,3 +21,9 @@ export function explorerTxUrl(signature: string, cluster: Cluster = CLUSTER): st
   const suffix = cluster === "devnet" ? "?cluster=devnet" : "";
   return `https://explorer.solana.com/tx/${signature}${suffix}`;
 }
+
+/** Solscan link for a transaction on the active cluster (mainnet has no query string). */
+export function solscanTxUrl(signature: string, cluster: Cluster = CLUSTER): string {
+  const suffix = cluster === "devnet" ? "?cluster=devnet" : "";
+  return `https://solscan.io/tx/${signature}${suffix}`;
+}
