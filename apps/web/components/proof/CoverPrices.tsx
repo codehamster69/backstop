@@ -72,9 +72,9 @@ export function CoverPrices() {
           {rows.map((r) => (
             <div key={r.leverage} className="card-pad" data-testid={`price-${r.leverage}x`}>
               <div className="t-label">{r.leverage}x long, liquidated near {price(r.liq)}</div>
-              <div className="t-figure num mt-2 text-brass">{usd(r.premium)}</div>
+              <div className="t-figure num mt-2 text-brass">{r.premium > 0 && r.premium < 0.01 ? "under $0.01" : usd(r.premium)}</div>
               <div className="num mt-1 text-[13px] text-mist">
-                {pct(r.premium / SIZE, 2)} of the position · pays {usd(r.tokens, 0)} on a touch
+                {r.premium > 0 && r.premium < 0.01 ? "under 0.01%" : pct(r.premium / SIZE, 2)} of the position · pays {usd(r.tokens, 0)} on a touch
               </div>
               <div className="t-fine mt-2">{r.source === "pool" ? "Live pool quote" : "model price, no line listed"}</div>
             </div>
