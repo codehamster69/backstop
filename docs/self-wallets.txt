@@ -1,0 +1,10 @@
+# Wallets that are ours (test runs, Rohan's own, faucet treasury). One address per line, "# note" after it.
+# scripts/stats.ts reads this file; these never count as outside users. Add a wallet here the moment we know it is ours.
+# Never remove a line to make the outside count look better.
+6YXxFLc8axoKyoC81rBBAYsCEAiKWaPU6hjgSZ5NXjC9 # trader wallet (deploy/devnet.json)
+AQyooiXua88P6PH1VhLm1FVfpzgUTBTFS3RZmSER8yZj # trial faucet treasury
+# Trial claims made from the build sandbox on Nov 11 (same IP hash 38d1ed0499 as the UP07 test runs, minutes apart):
+CS5Cg8hcscnihXyWcM8eNFGudJGN23HZyQS1w7M1ktj2 # UP07 trial test claim
+3FDe3jjyeauPW9NaMBHBrvTLFhL8NzMAB79dg6cjpd1r # UP07 trial test claim
+AqaAzL8o98wvBsN6J5w7MePqCZqiZmZARjSLaP4T4vPN # UP07 trial test claim
+2o3FdcFvJjCVeamjbDur9BNkdMMQ4D9ZnUo3t1YXAQ1u # UP07 trial test claim

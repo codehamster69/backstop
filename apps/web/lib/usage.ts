@@ -41,6 +41,8 @@ export interface Usage {
   creatorFeesUsd: number;
   wallets: number;
   outsideWallets: number;
+  /** Per signer: swaps, buys and USDC volume, for the traction log. */
+  byWallet?: Record<string, { swaps: number; buys: number; volumeUsd: number; ours: boolean }>;
   outsideSwaps: number;
   /** Claims on markets that resolved YES: count and USDC received by the claimants. */
   claims: number;
@@ -135,6 +137,7 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
     wallets: 0, outsideWallets: 0, outsideSwaps: 0, claims: 0, paidUsd: 0, resolveSigs: {}, asOf: new Date().toISOString(),
   };
   let volume = 0;
+  const byWallet: NonNullable<Usage["byWallet"]> = {};
   for (const m of i.markets) {
     for (const sig of await allSignatures(i.conn, m.pmMarket)) {
       if (seen.has(sig)) continue;
@@ -146,6 +149,10 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
         s.buy ? u.buys++ : u.sells++;
         volume += s.usdcLeg;
         wallets.add(f.signer);
+        const w = (byWallet[f.signer] ??= { swaps: 0, buys: 0, volumeUsd: 0, ours: i.ours.has(f.signer) });
+        w.swaps++;
+        if (s.buy) w.buys++;
+        w.volumeUsd += s.usdcLeg / USDC;
         if (!i.ours.has(f.signer)) {
           outside.add(f.signer);
           u.outsideSwaps++;
@@ -173,5 +180,7 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
   u.paidUsd = r2(u.paidUsd);
   u.wallets = wallets.size;
   u.outsideWallets = outside.size;
+  for (const w of Object.values(byWallet)) w.volumeUsd = r2(w.volumeUsd);
+  u.byWallet = byWallet;
   return u;
 }
