@@ -23,15 +23,41 @@ export function loadConfig(env: Record<string, string | undefined>): KeeperConfi
   });
   const pctSteps = parseList(env.PCT_STEPS, "0.05,0.10,0.15").map(Number);
   if (pctSteps.some((s) => !(s > 0 && s < 1))) throw new Error("PCT_STEPS: every step must be in (0, 1)");
+  const assetPctSteps: KeeperConfig["assetPctSteps"] = {};
+  for (const a of ASSETS) {
+    const v = env[`PCT_STEPS_${a}`];
+    if (v) {
+      const steps = parseList(v, "").map(Number);
+      if (steps.some((s) => !(s > 0 && s < 1))) throw new Error(`PCT_STEPS_${a}: every step must be in (0, 1)`);
+      assetPctSteps[a] = steps;
+    }
+  }
+  const weeklyPctSteps = parseList(env.WEEKLY_PCT_STEPS, "").map(Number);
+  if (weeklyPctSteps.some((s) => !(s > 0 && s < 1))) throw new Error("WEEKLY_PCT_STEPS: every step must be in (0, 1)");
+  const dailyAhead = Number(env.DAILY_AHEAD || "1");
+  if (!Number.isInteger(dailyAhead) || dailyAhead < 1 || dailyAhead > 7) throw new Error("DAILY_AHEAD must be an integer from 1 to 7");
   const schedule = (env.EXPIRY_SCHEDULE || "daily").toLowerCase();
   if (schedule !== "daily" && schedule !== "weekly") throw new Error('EXPIRY_SCHEDULE must be "daily" or "weekly"');
   const liquidityPerMarketUsdc = Number(env.LIQUIDITY_PER_MARKET_USDC || "50");
   if (!(liquidityPerMarketUsdc > 0)) throw new Error("LIQUIDITY_PER_MARKET_USDC must be positive");
   const source = (env.LIQUIDITY_SOURCE || "wallet").toLowerCase();
   if (source !== "wallet" && source !== "vault") throw new Error('LIQUIDITY_SOURCE must be "wallet" or "vault"');
+  const liquidityByPct: Record<number, number> = {};
+  for (const pair of parseList(env.LIQUIDITY_BY_PCT, "")) {
+    const [pct, usdc] = pair.split(":").map(Number);
+    if (!(pct! > 0 && pct! < 1) || !(usdc! > 0)) throw new Error(`LIQUIDITY_BY_PCT: bad entry "${pair}" (expected 0.10:25)`);
+    liquidityByPct[pct!] = usdc!;
+  }
+  const weeklySource = (env.WEEKLY_LIQUIDITY_SOURCE || "wallet").toLowerCase();
+  if (weeklySource !== "wallet" && weeklySource !== "vault") throw new Error('WEEKLY_LIQUIDITY_SOURCE must be "wallet" or "vault"');
   return {
     assets,
+    liquidityByPct,
+    weeklyLiquiditySource: weeklySource,
     pctSteps,
+    assetPctSteps,
+    dailyAhead,
+    weeklyPctSteps,
     expirySchedule: schedule,
     liquidityPerMarketUsdc,
     liquiditySource: source,

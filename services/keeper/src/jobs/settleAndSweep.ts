@@ -56,7 +56,11 @@ export async function settleAndSweep(deps: KeeperDeps): Promise<JobResult> {
     const markets = await client.fetchTouchMarkets();
     await guarded(deps, res, "end epoch", undefined, async () => {
       const vault = await client.fetchVault();
-      const stillLive = markets.some((m) => !m.resolved && m.endTs > now - SETTLE_LOOKBACK_SECS);
+      // Exact when the chain count is known; otherwise any unresolved market blocks the close.
+      const stillLive =
+        vault.activeAllocations !== undefined
+          ? vault.activeAllocations > 0
+          : markets.some((m) => !m.resolved && m.endTs > now - SETTLE_LOOKBACK_SECS);
       if (vault.state !== "live" || stillLive) {
         res.skipped++;
         return;

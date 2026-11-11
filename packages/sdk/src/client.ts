@@ -352,6 +352,7 @@ export class BackstopClient {
         pmVault: pm.marketVault(pmMarket),
         yesMetadata: pm.metadataPda(pm.yesMint(pmMarket)),
         noMetadata: pm.metadataPda(pm.noMint(pmMarket)),
+        priceUpdate: p.priceUpdate ?? null,
       })
       .instruction();
     await this.sendTx([CU_LIMIT(CU_MARKET_CREATE), ix]);

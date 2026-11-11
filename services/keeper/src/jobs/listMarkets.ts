@@ -1,7 +1,7 @@
 import { barrierLadder, marketName, seedPriceBps, touchProbability } from "@backstop/core";
 import type { Asset, Direction, JobResult, KeeperDeps, TouchMarketView } from "../types.js";
 import { fundMarket } from "../liquidity.js";
-import { nextExpiry } from "../schedule.js";
+import { listingTargets } from "../schedule.js";
 import { realizedVol } from "../vol.js";
 import { ASSET_TICK, guarded, newResult, pk, short } from "../util.js";
 
@@ -38,15 +38,18 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
   const res = newResult("listMarkets");
   const now = deps.now();
   const createdNow = new Set<string>();
-  const endTs = nextExpiry(now, config.expirySchedule, config.minLeadSecs);
-  const days = (endTs - now) / DAY;
+  const targets = config.assets.flatMap((asset) =>
+    listingTargets(now, config, config.assetPctSteps[asset] ?? config.pctSteps).map((t) => ({ ...t, asset })),
+  );
+  targets.sort((a, b) => a.endTs - b.endTs);
 
-  for (const asset of config.assets) {
+  for (const { endTs, asset, pctSteps: steps } of targets) {
+    const days = (endTs - now) / DAY;
     await guarded(deps, res, `ladder for ${asset}`, undefined, async () => {
       const all = await client.fetchTouchMarkets();
       const existing = all.filter((m) => m.asset === asset && m.endTs === endTs);
       const spot = (await prices.latest(asset)).price;
-      const rungs = barrierLadder(spot, config.pctSteps, ASSET_TICK[asset]);
+      const rungs = barrierLadder(spot, steps, ASSET_TICK[asset]);
       const missing = missingRungs(rungs, existing);
       if (missing.length === 0) {
         res.skipped++;
@@ -81,7 +84,7 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
             createdNow.add(pmMarket.toBase58());
             log.info("created market", { name, touchMarket: touchMarket.toBase58(), pmMarket: pmMarket.toBase58(), initialPriceBps });
             await guarded(deps, res, `seed ${name}`, pmMarket.toBase58(), async () => {
-              const sigs = await fundMarket(deps, pmMarket);
+              const sigs = await fundMarket(deps, { pmMarket: pmMarket.toBase58(), asset, direction: rung.direction, barrier: rung.barrier, endTs });
               if (sigs.length) log.info("seeded market", { market: pmMarket.toBase58(), signatures: sigs });
             });
           });
@@ -91,7 +94,8 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
   }
 
   // Repair: live markets with no liquidity (create succeeded earlier, seeding did not).
-  const live = (await client.fetchTouchMarkets()).filter(
+  const everything = await client.fetchTouchMarkets();
+  const live = everything.filter(
     (m) =>
       config.assets.includes(m.asset) &&
       !m.touched &&
@@ -102,7 +106,7 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
   );
   for (const m of live) {
     await guarded(deps, res, "seed unfunded market", m.pmMarket, async () => {
-      const sigs = await fundMarket(deps, pk(m.pmMarket));
+      const sigs = await fundMarket(deps, m, everything);
       if (sigs.length) {
         res.done++;
         log.info("seeded unfunded market", { market: short(m.pmMarket), signatures: sigs });

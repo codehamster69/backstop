@@ -56,3 +56,24 @@ pub const PM_LP_POSITION_LEN: usize = 145;
 /// Anchor discriminators of pm-AMM accounts (vendored IDL).
 pub const PM_MARKET_DISC: [u8; 8] = [219, 190, 213, 55, 0, 227, 198, 154];
 pub const PM_LP_POSITION_DISC: [u8; 8] = [105, 241, 37, 200, 224, 2, 252, 90];
+
+// ---- payout at the touch and vault risk limits (UP01) ----------------------
+pub const RISK_SEED: &[u8] = b"risk";
+pub const PAYOUT_SEED: &[u8] = b"payout";
+pub const PAYOUT_AUTHORITY_SEED: &[u8] = b"payout_authority";
+
+/// Basis points in 100%.
+pub const BPS: u64 = 10_000;
+/// Defaults for `set_risk_params` (SPEC 4.2): share of vault value `allocate` leaves liquid,
+/// and the cap on one allocation as a share of vault value.
+pub const DEFAULT_RESERVE_BPS: u16 = 3_000;
+pub const DEFAULT_MAX_ALLOCATION_BPS: u16 = 2_000;
+/// `payout_fee_bps` may not exceed 1%.
+pub const MAX_PAYOUT_FEE_BPS: u16 = 100;
+
+/// `create_touch_market` needs a Pyth price no older than this.
+pub const CREATE_PRICE_MAX_AGE_SECS: i64 = 120;
+/// `create_touch_market` rejects `end_ts` more than 30 days ahead.
+pub const MAX_MARKET_DURATION_SECS: i64 = 30 * 24 * 60 * 60;
+/// `abandon_payout` waits this long after the pm-AMM market's `end_ts` (7 days).
+pub const PAYOUT_ABANDON_DELAY_SECS: i64 = 7 * 24 * 60 * 60;

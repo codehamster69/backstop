@@ -1,6 +1,6 @@
 import { ComputeBudgetProgram, type PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { authorityUsdcAta, type BackstopClient } from "@backstop/sdk";
+import { allocationPda, authorityUsdcAta, decodeAllocation, decodeVault, vaultPda, type BackstopClient } from "@backstop/sdk";
 import type { KeeperClient } from "./types.js";
 
 const USDC_UNIT = 1_000_000;
@@ -31,6 +31,7 @@ export function adaptClient(client: BackstopClient): KeeperClient {
       const { collateralMint } = await client.fetchConfig();
       return usdcBalance(authorityUsdcAta(collateralMint, client.programId));
     },
+    walletSolBalance: async () => (await client.connection.getBalance(client.wallet.publicKey, "confirmed")) / 1e9,
     walletUsdcBalance: async () => {
       const { collateralMint } = await client.fetchConfig();
       return usdcBalance(getAssociatedTokenAddressSync(collateralMint, client.wallet.publicKey));
@@ -46,12 +47,19 @@ export function adaptClient(client: BackstopClient): KeeperClient {
       });
       return client.sendTx([ComputeBudgetProgram.setComputeUnitLimit({ units: CU_DEPOSIT }), ix]);
     },
-    fetchVault: () => client.fetchVault(),
+    fetchVault: async () => {
+      const v = await client.fetchVault();
+      const info = await client.connection.getAccountInfo(vaultPda(client.programId), "confirmed");
+      return { ...v, activeAllocations: info ? decodeVault(info.data).activeAllocations : undefined };
+    },
     startEpoch: () => client.startEpoch(),
     allocate: (m, usdc) => client.allocate(m, usdc),
     settle: (m) => client.settle(m),
     endEpoch: () => client.endEpoch(),
-    // SPEC section 6 has no allocation read. If SDK part 2 adds one, it is picked up here.
-    fetchAllocation: (client as unknown as { fetchAllocation?: KeeperClient["fetchAllocation"] }).fetchAllocation?.bind(client),
+    // The SDK has no allocation read, so decode the `["alloc", pm_market]` PDA here.
+    fetchAllocation: async (pmMarket) => {
+      const info = await client.connection.getAccountInfo(allocationPda(pmMarket, client.programId), "confirmed");
+      return info ? { settled: decodeAllocation(info.data).settled } : null;
+    },
   };
 }

@@ -5,7 +5,7 @@ use anchor_spl::token::{self, Mint, MintTo, Token, TokenAccount, Transfer};
 use crate::constants::*;
 use crate::errors::BackstopError;
 use crate::events::VaultDeposited;
-use crate::state::Vault;
+use crate::state::{RiskState, Vault};
 use crate::vault::math;
 
 #[derive(Accounts)]
@@ -43,6 +43,10 @@ pub struct VaultDeposit<'info> {
     pub system_program: Program<'info, System>,
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
+
+    /// Risk limits and outstanding payouts (UP01). Last so older clients can append it.
+    #[account(seeds = [RISK_SEED], bump = risk.bump)]
+    pub risk: Box<Account<'info, RiskState>>,
 }
 
 pub fn handler(ctx: Context<VaultDeposit>, amount: u64) -> Result<()> {
@@ -50,11 +54,16 @@ pub fn handler(ctx: Context<VaultDeposit>, amount: u64) -> Result<()> {
         ctx.accounts.vault.state == VAULT_OPEN,
         BackstopError::VaultNotOpen
     );
-    let (shares, locked) = math::shares_for_deposit(
-        amount,
-        ctx.accounts.share_mint.supply,
-        ctx.accounts.vault_usdc.amount,
-    )?;
+    // Vault value counts payout YES at 1 USDC until collected (SPEC 4.2).
+    let risk = &ctx.accounts.risk;
+    let value = math::vault_value(ctx.accounts.vault_usdc.amount, risk.payouts_outstanding)?;
+    if risk.deposit_cap > 0 {
+        let after = value
+            .checked_add(amount)
+            .ok_or_else(|| error!(BackstopError::MathOverflow))?;
+        require!(after <= risk.deposit_cap, BackstopError::DepositCapExceeded);
+    }
+    let (shares, locked) = math::shares_for_deposit(amount, ctx.accounts.share_mint.supply, value)?;
 
     let tp = ctx.accounts.token_program.key();
     token::transfer(

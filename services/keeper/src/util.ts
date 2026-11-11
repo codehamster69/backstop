@@ -22,6 +22,7 @@ export async function guarded<T>(
     return await fn();
   } catch (e) {
     res.failed++;
+    deps.state.health?.noteError(deps.now(), `${res.job}: ${what}: ${msg(e)}`);
     deps.log.error(`${res.job}: ${what} failed`, { market, error: msg(e) });
     return undefined;
   }

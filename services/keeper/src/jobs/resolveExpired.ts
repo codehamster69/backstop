@@ -23,6 +23,7 @@ export async function resolveExpired(deps: KeeperDeps): Promise<JobResult> {
       }
       const sig = await deps.client.resolve(pk(m.address));
       res.done++;
+      deps.state.health?.noteResolution({ market: m.address, at: deps.now(), signature: sig, detail: chain.touched ? "YES" : "NO" });
       deps.log.info("resolved", { market: short(m.address), outcome: chain.touched ? "YES" : "NO", signature: sig });
     });
   }

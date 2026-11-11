@@ -1,0 +1,143 @@
+"use client";
+
+import { marketName } from "@backstop/core";
+import type { TouchMarketView } from "@backstop/core";
+import { useApp } from "@/components/Providers";
+import { ErrorNote, PageTitle, Skeleton } from "@/components/ui";
+import { CLUSTER, explorerTxUrl } from "@/lib/config";
+import { countdown, shortAddr, usd } from "@/lib/format";
+import { useAsync, useNow } from "@/lib/hooks";
+
+interface Health {
+  status: "ok" | "degraded";
+  alerts: string[];
+  version: string;
+  now: number;
+  lastTickAt: number | null;
+  lastError: { at: number; message: string } | null;
+  ticks: number;
+  lastTouch: { market: string; at: number; signature?: string } | null;
+  lastResolution: { market: string; at: number; signature?: string; detail?: string } | null;
+  wallet: { address: string; sol: number | null; usdc: number | null };
+  dryRun: boolean;
+}
+
+const addrUrl = (a: string) => `https://explorer.solana.com/address/${a}${CLUSTER === "devnet" ? "?cluster=devnet" : ""}`;
+
+function ago(sec: number): string {
+  if (sec < 90) return `${Math.max(0, Math.round(sec))}s ago`;
+  if (sec < 5400) return `${Math.round(sec / 60)} min ago`;
+  if (sec < 172800) return `${Math.round(sec / 3600)} h ago`;
+  return `${Math.round(sec / 86400)} d ago`;
+}
+
+/** Next 08:00 UTC after `now`. */
+function nextRoll(now: number): number {
+  const day = 86400;
+  const t = Math.floor(now / day) * day + 8 * 3600;
+  return t > now ? t : t + day;
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-seam py-3 last:border-0">
+      <span className="t-label">{label}</span>
+      <span className="text-right">{children}</span>
+    </div>
+  );
+}
+
+function MarketLink({ m }: { m: TouchMarketView }) {
+  return (
+    <a className="underline underline-offset-[3px]" href={addrUrl(m.address)} target="_blank" rel="noreferrer">
+      {marketName(m.asset, m.direction, m.barrier, m.endTs)}
+    </a>
+  );
+}
+
+export default function StatusPage() {
+  const { data } = useApp();
+  const now = useNow(1000);
+  const keeper = useAsync<Health>(async () => {
+    const res = await fetch("/api/keeper", { cache: "no-store" });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error === "keeper unreachable" ? "The keeper did not answer." : "The keeper's address is not configured on this site.");
+    return body as Health;
+  }, []);
+  const markets = useAsync(() => data.fetchTouchMarkets(), [data]);
+
+  const k = keeper.data;
+  const all = markets.data ?? [];
+  const live = all.filter((m) => !m.resolved && m.endTs > now);
+  const touched = all.filter((m) => m.touchTime).sort((a, b) => b.touchTime! - a.touchTime!)[0];
+  const resolved = all.filter((m) => m.resolved).sort((a, b) => b.endTs - a.endTs)[0];
+  const furthest = live.reduce((t, m) => Math.max(t, m.endTs), 0);
+  const unfunded = live.filter((m) => m.liquidityUsd === 0).length;
+  const lag = k?.lastTickAt != null ? now - k.lastTickAt : null;
+  const healthy = !!k && k.status === "ok" && lag !== null && lag < 120;
+
+  return (
+    <div className="page">
+      <PageTitle title="Status" sub="Is the keeper awake? It posts price touches, resolves expired markets and lists new ones, so a traveller is paid without anyone clicking." />
+
+      <section className="card-pad mt-8" aria-label="Keeper">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className="inline-block h-3 w-3 rounded-full"
+            style={{ background: !k ? "#8a97a8" : healthy ? "#3ddc97" : "#ff5c4a" }}
+          />
+          <h2 className="t-label" style={{ fontSize: 16 }}>
+            {keeper.loading && !k ? "Checking the keeper…" : !k ? "Keeper not reachable" : healthy ? "Keeper is running" : "Keeper needs attention"}
+          </h2>
+        </div>
+        {keeper.error && !k && <div className="mt-4"><ErrorNote message={keeper.error} onRetry={undefined} /></div>}
+        {k && (
+          <div className="mt-4">
+            <Row label="Last seen">{lag !== null ? ago(lag) : "starting"}</Row>
+            <Row label="Ticks since start">{k.ticks}</Row>
+            <Row label="Wallet">
+              {k.wallet.sol !== null ? `${k.wallet.sol.toFixed(2)} SOL` : "–"} · {k.wallet.usdc !== null ? usd(k.wallet.usdc, 0) : "–"} {CLUSTER === "devnet" ? "mUSDC" : "USDC"}{" "}
+              <a className="t-fine underline" href={addrUrl(k.wallet.address)} target="_blank" rel="noreferrer">{shortAddr(k.wallet.address)}</a>
+            </Row>
+            <Row label="Build">{k.version}{k.dryRun ? " (dry run)" : ""}</Row>
+            {k.lastError && now - k.lastError.at < 3600 && (
+              <Row label="Last problem">
+                <span className="text-flare">{k.lastError.message.slice(0, 160)}</span> <span className="t-fine">{ago(now - k.lastError.at)}</span>
+              </Row>
+            )}
+            {k.alerts.map((a) => (
+              <div key={a} className="mt-3"><ErrorNote message={a} /></div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card-pad mt-6" aria-label="Markets">
+        <h2 className="t-label" style={{ fontSize: 16 }}>Markets</h2>
+        {markets.loading && !markets.data ? (
+          <Skeleton className="mt-4 h-24" />
+        ) : (
+          <div className="mt-4">
+            <Row label="Live now">{live.length}{unfunded ? ` (${unfunded} waiting for liquidity)` : ""}</Row>
+            <Row label="Next daily roll">in {countdown(nextRoll(now), now)} · 08:00 UTC</Row>
+            <Row label="Furthest listed expiry">{furthest ? new Date(furthest * 1000).toUTCString().slice(5, 22) + " UTC" : "none"}</Row>
+            <Row label="Last touch">
+              {touched ? <><MarketLink m={touched} /> · {ago(now - touched.touchTime!)}</> : "none yet"}
+              {k?.lastTouch?.signature && (
+                <> · <a className="underline" href={explorerTxUrl(k.lastTouch.signature)} target="_blank" rel="noreferrer">tx</a></>
+              )}
+            </Row>
+            <Row label="Last resolution">
+              {resolved ? <><MarketLink m={resolved} /> · {ago(now - resolved.endTs)}</> : "none yet"}
+              {k?.lastResolution?.signature && (
+                <> · <a className="underline" href={explorerTxUrl(k.lastResolution.signature)} target="_blank" rel="noreferrer">tx</a></>
+              )}
+            </Row>
+          </div>
+        )}
+        {markets.error && <div className="mt-4"><ErrorNote message={markets.error} /></div>}
+      </section>
+    </div>
+  );
+}

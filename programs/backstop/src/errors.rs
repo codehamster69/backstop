@@ -84,4 +84,37 @@ pub enum BackstopError {
     MarketExpired,
     #[msg("pm-AMM market is resolved; use settle")]
     MarketResolvedUseSettle,
+    // ---- UP01 payout at the touch, vault caps, creation guards ----
+    #[msg("Market is not touched")]
+    NotTouched,
+    #[msg("Vault USDC is too low for this payout; pass a smaller amount")]
+    ReserveEmpty,
+    #[msg("YES account is not delegated to PayoutAuthority for this amount, and the holder did not sign")]
+    PayoutNotAuthorized,
+    #[msg("Holder must be the owner of the YES account and not a Backstop PDA")]
+    InvalidHolder,
+    #[msg("Payout is already collected")]
+    AlreadyCollected,
+    #[msg("pm-AMM market resolved NO; payout YES is worthless (see abandon_payout)")]
+    PayoutMarketResolvedNo,
+    #[msg("pm-AMM market is resolved YES; use collect_payout")]
+    MarketResolvedUseCollect,
+    #[msg("Too early to abandon this payout")]
+    AbandonTooEarly,
+    #[msg("Vault liquid USDC is too low for this withdrawal")]
+    InsufficientLiquidity,
+    #[msg("Deposit would take the vault over its deposit cap")]
+    DepositCapExceeded,
+    #[msg("Allocation would leave less than reserve_bps of vault value liquid")]
+    ReserveTooLow,
+    #[msg("Allocation is larger than max_allocation_bps of vault value")]
+    AllocationTooLarge,
+    #[msg("Risk parameter out of range")]
+    InvalidRiskParams,
+    #[msg("Price update is older than 120 seconds")]
+    StalePrice,
+    #[msg("Barrier is already crossed at the current price")]
+    BarrierAlreadyCrossed,
+    #[msg("end_ts is more than 30 days ahead")]
+    EndTsTooFar,
 }
