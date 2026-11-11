@@ -298,6 +298,8 @@ export interface PriceUpdateParams {
   price: bigint;
   exponent?: number;
   publishTime: bigint;
+  /** Confidence in the same exponent as `price`; default 1_000_000 (0.01 at e-8). */
+  conf?: bigint;
   verification?: "full" | { partial: number };
   owner?: PublicKey;
   discriminator?: Buffer;
@@ -312,7 +314,7 @@ export function priceUpdateData(p: PriceUpdateParams): Buffer {
     level,
     p.feedId,
     i64le(p.price),
-    u64le(1_000_000n), // conf
+    u64le(p.conf ?? 1_000_000n), // conf
     i32le(p.exponent ?? -8),
     i64le(p.publishTime),
     i64le(p.publishTime - 1n), // prev_publish_time

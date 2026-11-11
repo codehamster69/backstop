@@ -147,3 +147,110 @@ Recommended follow-ups (interface changes, not made here; SPEC owner decides):
 - `allocate`: new failures `AlreadyTouched`, `MarketExpired`.
 - New instruction `abandon_allocation()` (admin). New errors 6036..6038, new events
   `FeeSweepDeferred`, `AllocationAbandoned`. Account layouts are unchanged.
+
+# UP02 review: payout at the touch (UP01)
+
+Reviewed: `programs/backstop` at `bf4b663` (UP01, PR #41) as an attacker would: `payout`,
+`collect_payout`, `abandon_payout`, `set_risk_params`, the `RiskState` share-price change in
+`deposit` / `withdraw`, the `allocate` caps and the `create_touch_market` guards. Regression
+tests: `tests/payout.test.ts` (the "UP02" cases and the extended creation-guard case).
+Date: Nov 11, 2026.
+
+## Findings and fixes
+
+| ID | Severity | Finding | Fix |
+|---|---|---|---|
+| U1 | Medium | The creation guard compared only the Pyth mid price with the barrier. Pyth's `conf` is its own statement of how far the true price may be from `price`; in a fast or thin market the band widens, and a barrier inside it may already be crossed. A keeper (honest one in a wick, or a stolen key choosing among the last 120 s of prints) could open a market that is touched within seconds, seeded at a low YES price, with vault liquidity allocated to it. | `create_touch_market` also checks the edge of the band (`price - conf` for Down, `price + conf` for Up) against the barrier and rejects with `BarrierWithinConfidence` (new error 6055, appended so earlier codes keep their numbers). No account or argument changes. |
+
+No other issue found. What was attacked, and why it holds:
+
+1. **Wrong token, fake `TouchMarket`, fake vault accounts.** `holder_yes` must have mint
+   `yes_mint`, and `yes_mint` must equal the YES mint stored in the pm-AMM `Market`, which must
+   be `touch_market.pm_market`, and `touch_market` must be this program's PDA for that market.
+   A copy of a touched `TouchMarket` owned by anyone else fails the owner check; market A's
+   `TouchMarket` with market B's pm-AMM market fails the seeds. `payout_yes` is the ATA of
+   `PayoutAuthority`, `vault_usdc` is pinned by `vault.usdc_account`, `holder_usdc` is the ATA
+   of `holder_yes.owner`. The PDAs themselves cannot be the holder (`InvalidHolder`). Test:
+   "UP02: refuses another market's YES ...".
+2. **A YES that might not pay.** `payout` needs `touched` and both the `TouchMarket` and the
+   pm-AMM market unresolved. `touched` is never cleared and `resolve` resolves a touched market
+   YES; only `MarketAuthority` can resolve, and only through `resolve`. So every YES the vault
+   buys pays 1 USDC at `collect_payout`, unless pm-AMM itself fails (trust assumption; then
+   `abandon_payout` after 7 days).
+3. **Draining the reserve.** A payout moves `usdc_paid` out and adds `amount >= usdc_paid` to
+   `payouts_outstanding`, so vault value never falls; the fee (rounded down, at most 1%) stays.
+   Loops of "buy YES from the pool after the touch, sell it to the vault" do not lower vault
+   value either; they are the existing LP adverse-selection risk (A4), only faster. Test:
+   "UP02: buy-YES-after-touch and payout loops ...". Payouts are capped by liquid USDC
+   (`ReserveEmpty`); when it runs out holders still claim from pm-AMM at expiry.
+4. **Delegation abuse.** Without the holder's signature, `holder_yes.delegate` must be
+   `PayoutAuthority` with `delegated_amount >= amount`; the SPL transfer by the delegate
+   also decrements the allowance, so nobody can pull more than approved. USDC always goes to
+   the ATA of the YES account's owner, never to the caller. Nothing can be pulled before a
+   touch (`NotTouched`) or after resolution. A delegation does not reach other markets: each
+   YES mint has its own token account.
+5. **Share price around payout, collect, settle, end_epoch.** Value = liquid USDC +
+   `payouts_outstanding`. `payout` raises it by the fee, `collect_payout` swaps outstanding
+   for the same USDC (YES pays exactly 1), `settle` and `end_epoch` do not touch either term.
+   Deposits and withdrawals only run while Open and price on the same value, so there is no
+   step to sandwich. Donations of YES to the payout ATA or of USDC to the payout USDC ATA end
+   up in the vault (a gift to holders) and inflate the `total_collected` statistic only.
+   `withdraw` needs liquid USDC (`InsufficientLiquidity`), so a large withdrawal can wait for a
+   collect but never takes more than its share.
+6. **Settings at extremes.** `reserve_bps` 0..10000 (10000 blocks every allocation),
+   `max_allocation_bps` 1..10000, `payout_fee_bps` 0..100, `deposit_cap` 0 = none; all
+   admin-only. The epoch base for the caps is taken at the first `allocate` of the epoch and
+   cannot move afterwards except by fees swept in, which only add liquid USDC.
+7. **Migration on devnet data.** `Config`, `Vault`, `TouchMarket` and `Allocation` layouts are
+   unchanged; `RiskState` and `PayoutLedger` are new PDAs. Until the admin calls
+   `set_risk_params`, `deposit`, `withdraw`, `allocate` and `payout` fail with
+   `AccountNotInitialized`, which is safe. `tests/upgrade.test.ts` runs the new binary against
+   dumped devnet accounts. Clients built from the pre-UP01 IDL leave out the `risk` account and
+   fail on deposit and withdraw, so the site must be redeployed with the new IDL.
+
+## What a stolen keeper key can do now
+
+New limits since WP11: the creation guards (fresh price, barrier and confidence band not
+crossed, `end_ts` within 30 days), one allocation per market, `max_allocation_bps` per
+allocation and `reserve_bps` kept liquid. `payout`, `collect_payout` and `abandon_payout` give
+the keeper nothing: payouts are permissionless and pay holders at par.
+
+The remaining attack is mispricing: the keeper seeds a market far from fair value (any
+`initial_price_bps` in 100..9900) and trades against the vault's liquidity in it. With
+`V` the vault value at the first `allocate` of an epoch, `r = reserve_bps / 10000` and
+`m = max_allocation_bps / 10000`:
+
+- one market loses at most its allocation: `L_market <= m * V`;
+- one epoch loses at most `L_epoch <= (1 - r) * V`, which takes `ceil((1 - r) / m)` markets;
+- an epoch cannot end before its markets resolve (at least 300 s after creation, plus
+  `grace_secs` for NO), so after `k` attacked epochs at least `r^k * V` is left.
+
+With devnet settings (`r` = 0.3, `m` = 0.2): 20% per market, 70% per epoch. The limits slow
+an attacker down but do not cap total loss; rotating the keeper (`set_config`) is still the
+answer, and UP08 should add one of the mainnet items below.
+
+## Accepted risks (new)
+
+- **A10 Confidence at the touch.** `record_touch` still uses the mid price (A3); only creation
+  looks at the band. Changing the touch rule would change the product (SPEC 9).
+- **A11 120 s creation window.** A market can still be touched within seconds if the price
+  moves past the barrier and the band between the posted print and the next one. Keeper
+  barriers are at least 5% from spot (`PCT_STEPS`), which SOL, BTC and ETH do not move in 120 s
+  outside extreme events.
+- **A12 Payout liquidity.** Payouts and withdrawals share liquid USDC; when it is gone,
+  payouts stop (`ReserveEmpty`) and traders fall back to claiming at expiry.
+- **A13 Statistic inflation.** Anyone can donate tokens that `collect_payout` counts in
+  `total_collected`. Display `total_payouts` for "paid at the touch".
+
+## Before mainnet (UP08)
+
+1. Admin key on a hardware wallet (or a multisig); deployer = upgrade authority = admin.
+2. Separate keeper key, funded only with SOL for rent; never holds vault authority.
+3. `set_risk_params` immediately after `initialize` / `init_vault`, with a `deposit_cap`
+   sized to the budget, `reserve_bps` >= 3000 and `max_allocation_bps` <= 2000.
+4. Start with `LIQUIDITY_SOURCE=wallet` or a small vault until the keeper has run a week;
+   then pick one: admin co-signs `start_epoch`, or add a minimum epoch length in `RiskState`
+   (it has 64 reserved bytes), so a stolen keeper key loses at most one epoch.
+5. Run `tests/upgrade.test.ts` against dumped mainnet accounts before any in-place upgrade.
+6. Redeploy the site from the same commit as the program (IDL must match).
+7. Re-check pm-AMM's upgrade authority and program hash on mainnet the day of launch.
