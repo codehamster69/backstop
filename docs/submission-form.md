@@ -10,7 +10,7 @@ Every number is from `scripts/stats.ts` (saved in [stats-snapshot.txt](stats-sna
 - **Tagline:** Liquidation, covered.
 - **Tracks:** Main track, and the "Best use of pm-AMM" bounty.
 - **Repository:** https://github.com/codehamster69/backstop
-- **Live app:** **TO FILL** (placeholder until the Vercel deploy is done; the app is not hosted yet)
+- **Live app:** https://backstop-omega.vercel.app (devnet, test funds only)
 - **Pitch video (3 min):** **TO FILL** (recording of [pitch-script.md](pitch-script.md))
 - **Code walkthrough video (5 min):** **TO FILL** (recording of [walkthrough-script.md](walkthrough-script.md))
 - **Network:** Solana devnet. Not deployed on mainnet.

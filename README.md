@@ -6,7 +6,7 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 
 | | |
 |---|---|
-| Live app | <!-- LIVE_URL: placeholder until the Vercel deploy is done (see "Wire web app to devnet") --> **not hosted yet.** Run it locally, see "Run it locally". |
+| Live app | https://backstop-omega.vercel.app (devnet, test funds only) |
 | Network | Solana **devnet** only. Backstop is not deployed on mainnet. |
 | Backstop program (devnet) | [`DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa`](https://explorer.solana.com/address/DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa?cluster=devnet) |
 | pm-AMM (not ours) | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
