@@ -1,0 +1,23 @@
+== devnet (DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa) as of 2026-11-11T03:57:19.243Z
+deployed: yes
+markets: 13
+marketsTouched: 2
+marketsResolved: 7
+marketsActive: 6
+liquidityUsd: 4.43
+vault: {"state":"open","epoch":5,"tvlUsd":655.13,"sharePrice":1.0084510341397992}
+swaps: 6
+buys: 5
+sells: 1
+swapsExcludingOurs: 0
+volumeUsd: 26.17
+feesUsd: 0.52
+creatorFeesUsd: 0.26
+uniqueWallets: 1
+uniqueWalletsExcludingOurs: 0
+note: Devnet collateral is pm-AMM's mock USDC, so all USD figures are test money.
+note: Volume is the USDC leg of each pm-AMM swap (fee included). Fees are 2% of it; the creator half (1%) is routed to the vault.
+note: "Ours" = admin, keeper and trader wallets in deploy/devnet.json plus SELF_WALLETS.
+== mainnet-beta (DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa) as of 2026-11-11T03:57:56.777Z
+deployed: no
+note: Backstop is not deployed on mainnet. No mainnet figures exist.
