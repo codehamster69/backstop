@@ -124,3 +124,49 @@ pub struct FeeSweepDeferred {
     pub amount: u64,
     pub epoch: u64,
 }
+
+// ---- UP01 ----
+
+#[event]
+pub struct RiskParamsUpdated {
+    pub reserve_bps: u16,
+    pub max_allocation_bps: u16,
+    pub deposit_cap: u64,
+    pub payout_fee_bps: u16,
+}
+
+/// The vault bought `amount` touched YES from `holder` and paid `usdc_paid` (= amount - fee).
+#[event]
+pub struct PaidOut {
+    pub pm_market: Pubkey,
+    pub holder: Pubkey,
+    pub caller: Pubkey,
+    pub amount: u64,
+    pub fee: u64,
+    pub usdc_paid: u64,
+    /// true when authorized by the delegation to `PayoutAuthority`, false by holder signature.
+    pub delegated: bool,
+    pub payouts_outstanding: u64,
+}
+
+#[event]
+pub struct PayoutCollected {
+    pub pm_market: Pubkey,
+    pub yes_amount: u64,
+    pub usdc_received: u64,
+    pub payouts_outstanding: u64,
+}
+
+#[event]
+pub struct PayoutAbandoned {
+    pub pm_market: Pubkey,
+    pub yes_amount: u64,
+    pub payouts_outstanding: u64,
+}
+
+/// Base for the allocation caps of `epoch`: vault value at its first `allocate`.
+#[event]
+pub struct EpochValueSnapshot {
+    pub epoch: u64,
+    pub value: u64,
+}

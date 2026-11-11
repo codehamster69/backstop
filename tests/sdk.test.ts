@@ -16,12 +16,15 @@ import {
   setTime,
   setupEnv,
   tokenBalance,
+  DOWN,
+  UP,
+  safePriceUpdate,
   writePriceUpdate,
   type Env,
 } from "./harness/backstop";
 import { ComputeBudgetProgram } from "@solana/web3.js";
 import { SvmConnection } from "./harness/connection";
-import { initVaultIx, fetchVault as fetchVaultRaw, fetchAllocation, shareSupply } from "./harness/vault";
+import { OPEN_RISK, initVaultIx, fetchVault as fetchVaultRaw, fetchAllocation, setRiskParamsIx, shareSupply } from "./harness/vault";
 
 const WEEK = 7 * 86_400;
 const END_TS = Number(START_TS) + WEEK;
@@ -77,11 +80,12 @@ describe("BackstopClient: full cover lifecycle", () => {
       barrier: 142.5,
       endTs: END_TS,
       initialPriceBps: 3416,
+      priceUpdate: safePriceUpdate(env.svm, feedIdFor("SOL"), DOWN, 14250000000n),
     });
     seedLiquidity(env, pmMarket, 1_000n * USDC);
 
     // a second market back to back works without choosing ids by hand
-    const second = await keeper.createTouchMarket({ asset: "SOL", direction: "up", barrier: 165, endTs: END_TS, initialPriceBps: 4444 });
+    const second = await keeper.createTouchMarket({ asset: "SOL", direction: "up", barrier: 165, endTs: END_TS, initialPriceBps: 4444, priceUpdate: safePriceUpdate(env.svm, feedIdFor("SOL"), UP, 16500000000n) });
     expect(second.pmMarket.equals(pmMarket)).toBe(false);
 
     // reads
@@ -157,7 +161,7 @@ describe("BackstopClient: full cover lifecycle", () => {
 
   it("an untouched market resolves NO after the grace period and pays nothing", async () => {
     const { env, keeper, trader } = setup();
-    const { touchMarket, pmMarket } = await keeper.createTouchMarket({ asset: "BTC", direction: "up", barrier: 120_000, endTs: END_TS, initialPriceBps: 500 });
+    const { touchMarket, pmMarket } = await keeper.createTouchMarket({ asset: "BTC", direction: "up", barrier: 120_000, endTs: END_TS, initialPriceBps: 500, priceUpdate: safePriceUpdate(env.svm, feedIdFor("BTC"), UP, 12000000000000n) });
     seedLiquidity(env, pmMarket, 500n * USDC);
     setTime(env.svm, BigInt(END_TS));
     await expect(trader.resolve(touchMarket)).rejects.toThrow(/InGracePeriod/);
@@ -168,7 +172,7 @@ describe("BackstopClient: full cover lifecycle", () => {
 
   it("quoteCover rejects sizes the pool cannot fill and markets without liquidity", async () => {
     const { env, keeper, trader } = setup();
-    const { pmMarket } = await keeper.createTouchMarket({ asset: "ETH", direction: "down", barrier: 2_000, endTs: END_TS, initialPriceBps: 3000 });
+    const { pmMarket } = await keeper.createTouchMarket({ asset: "ETH", direction: "down", barrier: 2_000, endTs: END_TS, initialPriceBps: 3000, priceUpdate: safePriceUpdate(env.svm, feedIdFor("ETH"), DOWN, 200000000000n) });
     const [empty] = await trader.fetchTouchMarkets();
     await expect(trader.quoteCover(empty!, 10)).rejects.toThrow(/liquidity/);
     seedLiquidity(env, pmMarket, 100n * USDC);
@@ -182,7 +186,7 @@ describe("BackstopClient: full cover lifecycle", () => {
 describe("BackstopClient: vault epoch", () => {
   it("deposit, start, allocate, trade, resolve NO, settle, end, sweep, withdraw", async () => {
     const { env, keeper, trader, traderKp, traderUsdc, conn } = setup();
-    send(env.svm, [initVaultIx({ admin: env.admin.publicKey, usdc: env.usdc })], env.admin);
+    send(env.svm, [initVaultIx({ admin: env.admin.publicKey, usdc: env.usdc }), setRiskParamsIx(env.admin.publicKey, OPEN_RISK)], env.admin);
     const mk = (kp: Keypair) => new BackstopClient(conn.asConnection(), new KeypairWallet(kp), { cluster: "devnet", now: () => Number(env.svm.getClock().unixTimestamp) });
     const under = (usdc: bigint) => {
       const kp = fundedKeypair(env.svm);
@@ -204,7 +208,7 @@ describe("BackstopClient: vault epoch", () => {
     expect((await a.client.fetchVault()).state).toBe("live");
     await expect(a.client.vaultDeposit(1)).rejects.toThrow(/VaultNotOpen/);
 
-    const { touchMarket, pmMarket } = await keeper.createTouchMarket({ asset: "SOL", direction: "down", barrier: 142.5, endTs: END_TS, initialPriceBps: 3416 });
+    const { touchMarket, pmMarket } = await keeper.createTouchMarket({ asset: "SOL", direction: "down", barrier: 142.5, endTs: END_TS, initialPriceBps: 3416, priceUpdate: safePriceUpdate(env.svm, feedIdFor("SOL"), DOWN, 14250000000n) });
     await keeper.allocate(pmMarket, 100);
     expect(fetchAllocation(env.svm, pmMarket)).toMatchObject({ amount: 100n * USDC, settled: false });
     expect(fetchVaultRaw(env.svm).activeAllocations).toBe(1);

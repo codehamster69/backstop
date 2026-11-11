@@ -96,6 +96,93 @@
       "args": []
     },
     {
+      "name": "abandon_payout",
+      "docs": [
+        "Admin only. Writes off payout YES of a market that cannot resolve YES."
+      ],
+      "discriminator": [
+        189,
+        109,
+        197,
+        143,
+        42,
+        102,
+        173,
+        166
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "payout_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  121,
+                  111,
+                  117,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "allocate",
       "docs": [
         "Keeper only, Live only. Deposits vault USDC as pm-AMM liquidity in a Backstop market."
@@ -453,6 +540,26 @@
         {
           "name": "associated_token_program",
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "risk",
+          "docs": [
+            "Risk limits and outstanding payouts (UP01). Last so older clients can append it."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
         }
       ],
       "args": [
@@ -461,6 +568,179 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "collect_payout",
+      "docs": [
+        "Permissionless. After pm-AMM resolves YES, claims the payout YES into the vault."
+      ],
+      "discriminator": [
+        5,
+        24,
+        180,
+        146,
+        211,
+        187,
+        253,
+        41
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Pays for `payout_no` if it is missing; gets back the rent pm-AMM refunds."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "risk",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_usdc",
+          "writable": true
+        },
+        {
+          "name": "payout_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  121,
+                  111,
+                  117,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market"
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "pm_vault",
+          "writable": true
+        },
+        {
+          "name": "payout_authority",
+          "docs": [
+            "System-owned PDA with no data. Signs `claim_winnings`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  121,
+                  111,
+                  117,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "payout_yes",
+          "writable": true
+        },
+        {
+          "name": "payout_no",
+          "docs": [
+            "because `claim_winnings` needs it. pm-AMM closes it."
+          ],
+          "writable": true
+        },
+        {
+          "name": "payout_usdc",
+          "docs": [
+            "winnings only to a collateral account the signer owns, so the USDC lands here, moves on",
+            "to the vault and the account is closed again (rent to the caller)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "args": []
     },
     {
       "name": "create_touch_market",
@@ -598,6 +878,12 @@
         {
           "name": "rent",
           "address": "SysvarRent111111111111111111111111111111111"
+        },
+        {
+          "name": "price_update",
+          "docs": [
+            "checked in the handler (UP01 creation guards). Last so older clients can append it."
+          ]
         }
       ],
       "args": [
@@ -904,6 +1190,25 @@
         {
           "name": "associated_token_program",
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "risk",
+          "docs": [
+            "Risk limits and outstanding payouts (UP01). Last so older clients can append it."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
         }
       ],
       "args": [
@@ -1550,6 +1855,412 @@
       ]
     },
     {
+      "name": "payout",
+      "docs": [
+        "Permissionless. After a latched touch and before resolution, the vault buys `amount`",
+        "YES at 1 USDC (minus `payout_fee_bps`), paid to the YES account's owner. Authorized by",
+        "the holder's signature or a delegation to `PayoutAuthority`."
+      ],
+      "discriminator": [
+        149,
+        140,
+        194,
+        236,
+        174,
+        189,
+        6,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Pays for any account created here. May be the holder or anyone else (the keeper)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "holder",
+          "docs": [
+            "delegated to `PayoutAuthority`."
+          ]
+        },
+        {
+          "name": "holder_yes",
+          "writable": true
+        },
+        {
+          "name": "holder_usdc",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "holder"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "collateral_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_usdc",
+          "writable": true
+        },
+        {
+          "name": "touch_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  111,
+                  117,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market"
+        },
+        {
+          "name": "yes_mint",
+          "docs": [
+            "Checked against the pm-AMM market in the handler."
+          ]
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "payout_authority",
+          "docs": [
+            "the YES the vault buys."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  121,
+                  111,
+                  117,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "payout_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "payout_authority"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "yes_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "payout_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  121,
+                  111,
+                  117,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "record_touch",
       "docs": [
         "Permissionless. Latches a touch proven by a fully verified Pyth `PriceUpdateV2`."
@@ -1741,6 +2452,89 @@
         {
           "name": "grace_secs",
           "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "set_risk_params",
+      "docs": [
+        "Admin only. Creates `RiskState` if missing and sets the vault risk limits."
+      ],
+      "discriminator": [
+        203,
+        154,
+        198,
+        239,
+        21,
+        242,
+        173,
+        235
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "reserve_bps",
+          "type": "u16"
+        },
+        {
+          "name": "max_allocation_bps",
+          "type": "u16"
+        },
+        {
+          "name": "deposit_cap",
+          "type": "u64"
+        },
+        {
+          "name": "payout_fee_bps",
+          "type": "u16"
         }
       ]
     },
@@ -2212,6 +3006,25 @@
         {
           "name": "token_program",
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "risk",
+          "docs": [
+            "Risk limits and outstanding payouts (UP01). Last so older clients can append it."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
         }
       ],
       "args": [
@@ -2247,6 +3060,32 @@
         250,
         204,
         130
+      ]
+    },
+    {
+      "name": "PayoutLedger",
+      "discriminator": [
+        164,
+        106,
+        147,
+        253,
+        103,
+        63,
+        82,
+        45
+      ]
+    },
+    {
+      "name": "RiskState",
+      "discriminator": [
+        120,
+        33,
+        58,
+        236,
+        210,
+        191,
+        106,
+        97
       ]
     },
     {
@@ -2369,6 +3208,19 @@
       ]
     },
     {
+      "name": "EpochValueSnapshot",
+      "discriminator": [
+        86,
+        42,
+        84,
+        186,
+        180,
+        219,
+        120,
+        219
+      ]
+    },
+    {
       "name": "FeeSweepDeferred",
       "discriminator": [
         37,
@@ -2395,6 +3247,45 @@
       ]
     },
     {
+      "name": "PaidOut",
+      "discriminator": [
+        6,
+        137,
+        209,
+        225,
+        252,
+        53,
+        249,
+        252
+      ]
+    },
+    {
+      "name": "PayoutAbandoned",
+      "discriminator": [
+        181,
+        150,
+        116,
+        127,
+        132,
+        56,
+        1,
+        108
+      ]
+    },
+    {
+      "name": "PayoutCollected",
+      "discriminator": [
+        209,
+        167,
+        171,
+        94,
+        239,
+        48,
+        45,
+        120
+      ]
+    },
+    {
       "name": "Resolved",
       "discriminator": [
         148,
@@ -2405,6 +3296,19 @@
         1,
         255,
         147
+      ]
+    },
+    {
+      "name": "RiskParamsUpdated",
+      "discriminator": [
+        13,
+        201,
+        152,
+        77,
+        10,
+        32,
+        189,
+        242
       ]
     },
     {
@@ -2668,6 +3572,86 @@
       "code": 6038,
       "name": "MarketResolvedUseSettle",
       "msg": "pm-AMM market is resolved; use settle"
+    },
+    {
+      "code": 6039,
+      "name": "NotTouched",
+      "msg": "Market is not touched"
+    },
+    {
+      "code": 6040,
+      "name": "ReserveEmpty",
+      "msg": "Vault USDC is too low for this payout; pass a smaller amount"
+    },
+    {
+      "code": 6041,
+      "name": "PayoutNotAuthorized",
+      "msg": "YES account is not delegated to PayoutAuthority for this amount, and the holder did not sign"
+    },
+    {
+      "code": 6042,
+      "name": "InvalidHolder",
+      "msg": "Holder must be the owner of the YES account and not a Backstop PDA"
+    },
+    {
+      "code": 6043,
+      "name": "AlreadyCollected",
+      "msg": "Payout is already collected"
+    },
+    {
+      "code": 6044,
+      "name": "PayoutMarketResolvedNo",
+      "msg": "pm-AMM market resolved NO; payout YES is worthless (see abandon_payout)"
+    },
+    {
+      "code": 6045,
+      "name": "MarketResolvedUseCollect",
+      "msg": "pm-AMM market is resolved YES; use collect_payout"
+    },
+    {
+      "code": 6046,
+      "name": "AbandonTooEarly",
+      "msg": "Too early to abandon this payout"
+    },
+    {
+      "code": 6047,
+      "name": "InsufficientLiquidity",
+      "msg": "Vault liquid USDC is too low for this withdrawal"
+    },
+    {
+      "code": 6048,
+      "name": "DepositCapExceeded",
+      "msg": "Deposit would take the vault over its deposit cap"
+    },
+    {
+      "code": 6049,
+      "name": "ReserveTooLow",
+      "msg": "Allocation would leave less than reserve_bps of vault value liquid"
+    },
+    {
+      "code": 6050,
+      "name": "AllocationTooLarge",
+      "msg": "Allocation is larger than max_allocation_bps of vault value"
+    },
+    {
+      "code": 6051,
+      "name": "InvalidRiskParams",
+      "msg": "Risk parameter out of range"
+    },
+    {
+      "code": 6052,
+      "name": "StalePrice",
+      "msg": "Price update is older than 120 seconds"
+    },
+    {
+      "code": 6053,
+      "name": "BarrierAlreadyCrossed",
+      "msg": "Barrier is already crossed at the current price"
+    },
+    {
+      "code": 6054,
+      "name": "EndTsTooFar",
+      "msg": "end_ts is more than 30 days ahead"
     }
   ],
   "types": [
@@ -2918,6 +3902,25 @@
       }
     },
     {
+      "name": "EpochValueSnapshot",
+      "docs": [
+        "Base for the allocation caps of `epoch`: vault value at its first `allocate`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "epoch",
+            "type": "u64"
+          },
+          {
+            "name": "value",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "FeeSweepDeferred",
       "type": {
         "kind": "struct",
@@ -2950,6 +3953,143 @@
       }
     },
     {
+      "name": "PaidOut",
+      "docs": [
+        "The vault bought `amount` touched YES from `holder` and paid `usdc_paid` (= amount - fee)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "holder",
+            "type": "pubkey"
+          },
+          {
+            "name": "caller",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "fee",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_paid",
+            "type": "u64"
+          },
+          {
+            "name": "delegated",
+            "docs": [
+              "true when authorized by the delegation to `PayoutAuthority`, false by holder signature."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "payouts_outstanding",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PayoutAbandoned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_amount",
+            "type": "u64"
+          },
+          {
+            "name": "payouts_outstanding",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PayoutCollected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_amount",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_received",
+            "type": "u64"
+          },
+          {
+            "name": "payouts_outstanding",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PayoutLedger",
+      "docs": [
+        "Seeds `[\"payout\", pm_market]`. YES the vault bought in one market through `payout`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_bought",
+            "docs": [
+              "Raw YES bought (= raw USDC value at 1 USDC per YES)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usdc_paid",
+            "docs": [
+              "Raw USDC paid to holders (`yes_bought - fees`)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "fees",
+            "docs": [
+              "Raw USDC kept as payout fees."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "collected",
+            "docs": [
+              "Set by `collect_payout` (or `abandon_payout`)."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Resolved",
       "type": {
         "kind": "struct",
@@ -2972,6 +4112,135 @@
           {
             "name": "resolved_at",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiskParamsUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "reserve_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_allocation_bps",
+            "type": "u16"
+          },
+          {
+            "name": "deposit_cap",
+            "type": "u64"
+          },
+          {
+            "name": "payout_fee_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiskState",
+      "docs": [
+        "Seeds `[\"risk\"]`. Vault risk limits and payout totals (UP01). A separate PDA so the live",
+        "`Config` and `Vault` layouts stay unchanged across the in-place upgrade. Created by the",
+        "admin with `set_risk_params`; `deposit`, `withdraw`, `allocate` and `payout` need it."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "reserve_bps",
+            "docs": [
+              "Share of vault value that `allocate` must leave liquid, in bps."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_allocation_bps",
+            "docs": [
+              "Cap on a single allocation as a share of vault value, in bps."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "payout_fee_bps",
+            "docs": [
+              "Fee kept by the vault on each `payout`, in bps (max 100)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "deposit_cap",
+            "docs": [
+              "Max vault value (`usdc + payouts_outstanding`) after a deposit, raw USDC; 0 = no cap."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "payouts_outstanding",
+            "docs": [
+              "Raw YES bought by `payout` and not yet collected, valued at 1 USDC each. Counted in",
+              "the share price."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_payouts",
+            "docs": [
+              "Lifetime raw YES bought by `payout`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_collected",
+            "docs": [
+              "Lifetime raw USDC received by `collect_payout`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_payout_fees",
+            "docs": [
+              "Lifetime raw USDC kept as payout fees."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "value_epoch",
+            "docs": [
+              "`Vault.epoch` of the value snapshot below."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "epoch_value",
+            "docs": [
+              "Vault value (`usdc + payouts_outstanding`) at the first `allocate` of `value_epoch`;",
+              "the base for `reserve_bps` and `max_allocation_bps`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "snapshot_set",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "Room for later fields without a realloc."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
           }
         ]
       }

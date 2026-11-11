@@ -25,6 +25,7 @@ import {
   tokenBalance,
   touchMarketPda,
   writePriceUpdate,
+  safePriceUpdate,
 } from "./harness/backstop";
 import {
   allocateIx,
@@ -42,6 +43,8 @@ import {
   vaultUsdc,
   vaultWithdrawIx,
   vaultPda,
+  OPEN_RISK,
+  setRiskParamsIx,
 } from "./harness/vault";
 
 const CU = ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 });
@@ -52,7 +55,7 @@ const expectErr = (logs: string, name: string) => expect(logs).toMatch(new RegEx
 
 function setupVault() {
   const env = setupEnv();
-  send(env.svm, [initVaultIx({ admin: env.admin.publicKey, usdc: env.usdc })], env.admin);
+  send(env.svm, [initVaultIx({ admin: env.admin.publicKey, usdc: env.usdc }), setRiskParamsIx(env.admin.publicKey, OPEN_RISK)], env.admin);
   return { ...env, vaultUsdc: vaultUsdc(env.usdc) };
 }
 
@@ -77,6 +80,7 @@ function createMarket(env: Env, marketId: bigint, endTs = END_TS) {
         endTs,
         initialPriceBps: 3416,
         name: `SOL<=142.50 #${marketId}`,
+        priceUpdate: safePriceUpdate(env.svm, SOL_FEED, DOWN, BARRIER),
       }),
     ],
     env.keeper,
@@ -190,14 +194,15 @@ describe("F4: no allocation into a touched or expired market", () => {
 });
 
 describe("F5: end_epoch cannot be blocked forever", () => {
-  it("admin can abandon an allocation in a market that will not resolve for years", () => {
+  it("admin can abandon an allocation in a market that will not resolve soon", () => {
     const env = setupVault();
     const { svm } = env;
     const a = wallet(env, 100n * USDC);
     send(svm, [vaultDepositIx({ user: a.kp.publicKey, usdc: env.usdc, userUsdc: a.usdc, amount: 100n * USDC })], a.kp);
     send(svm, [startEpochIx({ keeper: env.keeper.publicKey, usdc: env.usdc })], env.keeper);
-    const tenYears = START_TS + 10n * 365n * 86_400n;
-    const far = createMarket(env, 41n, tenYears);
+    // UP01 caps end_ts at 30 days out, so "far" is now weeks, not years; the write-off still
+    // covers a market pm-AMM can no longer resolve.
+    const far = createMarket(env, 41n, START_TS + 29n * 86_400n);
     const near = createMarket(env, 42n);
     send(svm, [CU, allocate(env, 41n, 10n * USDC)], env.keeper);
     send(svm, [CU, allocate(env, 42n, 10n * USDC)], env.keeper);

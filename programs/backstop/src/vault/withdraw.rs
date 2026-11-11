@@ -4,7 +4,7 @@ use anchor_spl::token::{self, Burn, Mint, Token, TokenAccount, Transfer};
 use crate::constants::*;
 use crate::errors::BackstopError;
 use crate::events::VaultWithdrawn;
-use crate::state::Vault;
+use crate::state::{RiskState, Vault};
 use crate::vault::math;
 
 #[derive(Accounts)]
@@ -32,6 +32,10 @@ pub struct VaultWithdraw<'info> {
     pub user_usdc: Box<Account<'info, TokenAccount>>,
 
     pub token_program: Program<'info, Token>,
+
+    /// Risk limits and outstanding payouts (UP01). Last so older clients can append it.
+    #[account(seeds = [RISK_SEED], bump = risk.bump)]
+    pub risk: Box<Account<'info, RiskState>>,
 }
 
 pub fn handler(ctx: Context<VaultWithdraw>, shares: u64) -> Result<()> {
@@ -39,11 +43,11 @@ pub fn handler(ctx: Context<VaultWithdraw>, shares: u64) -> Result<()> {
         ctx.accounts.vault.state == VAULT_OPEN,
         BackstopError::VaultNotOpen
     );
-    let amount = math::usdc_for_shares(
-        shares,
-        ctx.accounts.share_mint.supply,
-        ctx.accounts.vault_usdc.amount,
-    )?;
+    // Priced on vault value (liquid USDC plus outstanding payouts), paid from liquid USDC.
+    let liquid = ctx.accounts.vault_usdc.amount;
+    let value = math::vault_value(liquid, ctx.accounts.risk.payouts_outstanding)?;
+    let amount = math::usdc_for_shares(shares, ctx.accounts.share_mint.supply, value)?;
+    require!(amount <= liquid, BackstopError::InsufficientLiquidity);
 
     let tp = ctx.accounts.token_program.key();
     token::burn(

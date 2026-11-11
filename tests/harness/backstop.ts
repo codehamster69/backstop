@@ -143,6 +143,8 @@ export function createTouchMarketIx(p: {
   endTs: bigint;
   initialPriceBps: number;
   name: string;
+  /** Pyth `PriceUpdateV2` checked at creation (UP01); see `safePriceUpdate`. */
+  priceUpdate: PublicKey;
 }) {
   const a = pmMarketAccounts(p.marketId);
   return new TransactionInstruction({
@@ -164,6 +166,7 @@ export function createTouchMarketIx(p: {
       r(SystemProgram.programId),
       r(TOKEN_PROGRAM_ID),
       r(SYSVAR_RENT_PUBKEY),
+      r(p.priceUpdate),
     ],
     data: Buffer.concat([
       idlDisc("instructions", "create_touch_market"),
@@ -333,6 +336,15 @@ export function writePriceUpdate(svm: LiteSVM, p: PriceUpdateParams): PublicKey 
     executable: false,
   });
   return addr;
+}
+
+/**
+ * A fresh, fully verified price 10% on the safe side of `barrierE8` (above a Down barrier,
+ * below an Up one), published at the current clock: what `create_touch_market` needs.
+ */
+export function safePriceUpdate(svm: LiteSVM, feedId: Buffer, direction: number, barrierE8: bigint): PublicKey {
+  const price = direction === DOWN ? barrierE8 + barrierE8 / 10n + 1n : barrierE8 - barrierE8 / 10n - 1n;
+  return writePriceUpdate(svm, { feedId, price: price > 0n ? price : 1n, publishTime: svm.getClock().unixTimestamp });
 }
 
 // ---- SPL helpers -------------------------------------------------------------

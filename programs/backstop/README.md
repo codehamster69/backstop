@@ -38,7 +38,7 @@ anchor build output` fails if the committed IDL is stale.
 |---|---|---|---|
 | `initialize(keeper, fee_destination, grace_secs)` | the program's upgrade authority, once; signer becomes `admin` | `admin` (signer, mut), `config`, `market_authority`, `collateral_mint`, `authority_usdc`, `fee_destination`, system, token, associated token programs, `program_data` (this program's `ProgramData`, PDA `[program_id]` of the upgradeable loader) | Creates `Config` and the authority USDC ATA (or reuses it if someone created it first). Fails with `NotUpgradeAuthority` unless `admin` is the upgrade authority. Collateral mint must have 6 decimals; `fee_destination` must be a token account of that mint and equal the argument; `0 <= grace_secs <= 7 days`. |
 | `set_config(keeper, fee_destination, grace_secs)` | `config.admin` | `admin` (signer), `config`, `fee_destination` | Replaces the three fields, same checks as `initialize`. |
-| `create_touch_market(market_id, feed_id, direction, barrier_e8, end_ts, initial_price_bps, name)` | `config.keeper` | `keeper` (signer, mut), `config`, `market_authority`, `touch_market`, `pm_market`, `collateral_mint`, `yes_mint`, `no_mint`, `pm_vault`, `yes_metadata`, `no_metadata`, `token_metadata_program`, `pm_amm_program`, system, token programs, rent sysvar | Tops up `MarketAuthority` from the keeper to a fixed budget (rent of every account pm-AMM creates plus a Metaplex fee allowance), CPIs pm-AMM `initialize_market` signed by `MarketAuthority`, refunds the unspent lamports to the keeper, creates `TouchMarket`. Requires `market_id >= config.next_market_nonce`, then sets `next_market_nonce = market_id + 1`. pm-AMM still enforces `end_ts > now + 300`, a 1..64 byte `name` and `initial_price_bps` of 0 or 100..=9900. Costs about 140k CU and about 0.036 SOL of rent in total. |
+| `create_touch_market(market_id, feed_id, direction, barrier_e8, end_ts, initial_price_bps, name)` | `config.keeper` | `keeper` (signer, mut), `config`, `market_authority`, `touch_market`, `pm_market`, `collateral_mint`, `yes_mint`, `no_mint`, `pm_vault`, `yes_metadata`, `no_metadata`, `token_metadata_program`, `pm_amm_program`, system, token programs, rent sysvar, `price_update` (UP01) | Creation guards first (UP01): `end_ts <= now + 30 days` (`EndTsTooFar`); `price_update` passes the same owner, discriminator, `Full` verification and feed checks as `record_touch`, is at most 120 s old (`StalePrice`), and its price does not already satisfy the barrier (`BarrierAlreadyCrossed`). Then tops up `MarketAuthority` from the keeper to a fixed budget (rent of every account pm-AMM creates plus a Metaplex fee allowance), CPIs pm-AMM `initialize_market` signed by `MarketAuthority`, refunds the unspent lamports to the keeper, creates `TouchMarket`. Requires `market_id >= config.next_market_nonce`, then sets `next_market_nonce = market_id + 1`. pm-AMM still enforces `end_ts > now + 300`, a 1..64 byte `name` and `initial_price_bps` of 0 or 100..=9900. Costs about 140k CU and about 0.036 SOL of rent in total. |
 | `record_touch()` | anyone | `touch_market` (mut), `price_update` | Latches a touch from a Pyth `PriceUpdateV2`. Checks in order: not touched, not resolved, owner is the Pyth receiver, discriminator, verification level `Full`, feed id, `start_ts <= publish_time <= end_ts`, price > 0, and the raw price (not the confidence band) against the barrier. When the Pyth exponent is finer than 1e-8 the barrier is scaled up instead of the price being truncated, so rounding never makes a false touch; `touched_price_e8` stores the truncated e8 value. |
 | `resolve()` | anyone | `config`, `touch_market` (mut), `market_authority`, `pm_market` (mut, must equal `touch_market.pm_market`), `pm_amm_program` | Allowed when `now >= end_ts` and either touched, or `now >= end_ts + grace_secs`. CPIs pm-AMM `resolve_market` with YES if touched, otherwise NO, and sets `resolved`. |
 | `sweep_fees()` | anyone | `config`, `market_authority`, `authority_usdc` (mut), `fee_destination` (mut, must equal `config.fee_destination`), token program, `vault` (PDA `["vault"]`, may not exist) | Moves the whole authority USDC balance to `fee_destination`. A zero balance is a no-op. When `fee_destination` is the vault USDC and the vault is Open, the sweep is deferred (emits `FeeSweepDeferred`, moves nothing) so fees cannot be sniped; sweep while Live. |
@@ -127,12 +127,12 @@ withdrawals are rejected while Live.
 | Instruction | Who | Accounts (in order) | What it does |
 |---|---|---|---|
 | `init_vault()` | `config.admin`, once | `admin` (signer, mut), `config` (mut), `vault`, `vault_authority`, `collateral_mint`, `share_mint`, `vault_usdc`, `locked_shares`, system, token, associated token programs | Creates the accounts above, state Open, epoch 0, and sets `config.fee_destination = vault_usdc` (emits `ConfigUpdated` too). |
-| `deposit(amount)` | anyone, Open only | `user` (signer, mut), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_usdc` (mut, owned by user), `user_shares` (mut, user's share ATA, created if missing), `locked_shares` (mut), system, token, associated token programs | Shares = `amount * supply / vault_usdc_balance`, rounded down (u128). When supply is 0: `amount >= 10 USDC`, 1 USDC of shares go to `locked_shares`, `amount - 1 USDC` to the user. Rejects 0 shares, and a vault with shares but no USDC. |
-| `withdraw(shares)` | share holder, Open only | `user` (signer), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_shares` (mut, owned by user), `user_usdc` (mut, any collateral token account), token program | Burns `shares`, pays `shares * vault_usdc_balance / supply` rounded down (u128). Rejects a zero payout. |
+| `deposit(amount)` | anyone, Open only | `user` (signer, mut), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_usdc` (mut, owned by user), `user_shares` (mut, user's share ATA, created if missing), `locked_shares` (mut), system, token, associated token programs, `risk` (UP01) | Shares = `amount * supply / vault_value`, rounded down (u128), where `vault_value = vault_usdc_balance + risk.payouts_outstanding`. Fails with `DepositCapExceeded` when `risk.deposit_cap > 0` and `vault_value + amount` exceeds it. When supply is 0: `amount >= 10 USDC`, 1 USDC of shares go to `locked_shares`, `amount - 1 USDC` to the user. Rejects 0 shares, and a vault with shares but no USDC. |
+| `withdraw(shares)` | share holder, Open only | `user` (signer), `vault`, `vault_authority`, `vault_usdc` (mut), `share_mint` (mut), `user_shares` (mut, owned by user), `user_usdc` (mut, any collateral token account), token program, `risk` (UP01) | Burns `shares`, pays `shares * vault_value / supply` rounded down (u128). Pays only from liquid USDC: `InsufficientLiquidity` when that is short (payouts not yet collected). Rejects a zero payout. |
 | `start_epoch()` | `config.keeper` | `keeper` (signer), `config`, `vault` (mut), `vault_usdc`, `share_mint` | Open to Live. |
-| `allocate(amount)` | `config.keeper`, Live only | `keeper` (signer, mut), `config`, `vault` (mut), `vault_authority` (mut), `vault_usdc` (mut), `touch_market`, `allocation`, `pm_market` (mut), `collateral_mint`, `pm_vault` (mut), `lp_position` (mut), `yes_mint`, `no_mint`, `vault_yes`, `vault_no`, `pm_amm_program`, system, token, associated token programs | Requires the `TouchMarket` PDA for `pm_market` (exists, owned by this program, not resolved, not touched, `now < end_ts`) and `amount <= vault_usdc`. Tops up `VaultAuthority` from the keeper with the `LpPosition` rent, creates the vault YES/NO ATAs if missing (keeper pays), CPIs pm-AMM `deposit_liquidity` signed by `VaultAuthority`, creates `Allocation`, `active_allocations += 1`. About 710k CU: add a compute budget instruction. |
+| `allocate(amount)` | `config.keeper`, Live only | `keeper` (signer, mut), `config`, `vault` (mut), `vault_authority` (mut), `vault_usdc` (mut), `touch_market`, `allocation`, `pm_market` (mut), `collateral_mint`, `pm_vault` (mut), `lp_position` (mut), `yes_mint`, `no_mint`, `vault_yes`, `vault_no`, `pm_amm_program`, system, token, associated token programs, `risk` (mut, UP01) | UP01 caps: the first `allocate` of an epoch snapshots `epoch_value = vault_usdc + payouts_outstanding` into `RiskState` (emits `EpochValueSnapshot`); every allocation must be `<= max_allocation_bps` of it (`AllocationTooLarge`) and leave `vault_usdc - amount >= reserve_bps` of it liquid (`ReserveTooLow`). Requires the `TouchMarket` PDA for `pm_market` (exists, owned by this program, not resolved, not touched, `now < end_ts`) and `amount <= vault_usdc`. Tops up `VaultAuthority` from the keeper with the `LpPosition` rent, creates the vault YES/NO ATAs if missing (keeper pays), CPIs pm-AMM `deposit_liquidity` signed by `VaultAuthority`, creates `Allocation`, `active_allocations += 1`. About 710k CU: add a compute budget instruction. |
 | `settle()` | anyone | `vault` (mut), `vault_authority` (mut), `allocation` (mut), `pm_market` (mut), `collateral_mint`, `yes_mint` (mut), `no_mint` (mut), `pm_vault` (mut), `lp_position` (mut), `vault_yes` (mut), `vault_no` (mut), `vault_usdc` (mut), `pm_amm_program`, token program | Requires the pm-AMM market resolved and the allocation unsettled. Reads `winning_side`; CPIs `claim_lp_residuals` (skipped when the position has nothing pending, which pm-AMM would reject), then `claim_winnings` for the vault's whole winning balance (skipped when both YES and NO balances are zero). pm-AMM burns the losing tokens too and closes the emptied YES/NO accounts, returning their rent to `VaultAuthority`. Marks settled, `active_allocations -= 1`. |
-| `end_epoch()` | anyone | `vault` (mut), `vault_usdc`, `share_mint` | Requires Live and `active_allocations == 0`. Live to Open, `epoch += 1`. |
+| `end_epoch()` | anyone | `vault` (mut), `vault_usdc`, `share_mint` | Requires Live and `active_allocations == 0`. Live to Open, `epoch += 1`. Never waits on payouts: bought YES are in the share price at 1 USDC until collected, so deposits and withdrawals stay fair while they are outstanding (UP01). |
 | `abandon_allocation()` | `config.admin`, Live only | `admin` (signer), `config`, `vault` (mut), `allocation` (mut), `pm_market` | Escape hatch (WP11): writes off an unsettled allocation whose pm-AMM market is not resolved (or no longer reads as a pm-AMM market), marks it settled and decrements `active_allocations`, so `end_epoch` cannot be blocked forever. The LP position stays with `VaultAuthority`; recovering it needs a program upgrade. |
 
 A full epoch: `deposit`* → `start_epoch` → (`create_touch_market` → `allocate`)* → trading →
@@ -180,6 +180,94 @@ not match `touch_market` or `allocation`) and `MathOverflow`.
 | `AllocationSettled` | `settle` | `pm_market`, `winning_side` (1 YES, 2 NO), `residual_yes`, `residual_no`, `usdc_received`, `active_allocations` |
 | `EpochEnded` | `end_epoch` | `epoch` (the one that ended), `usdc_balance`, `share_supply` |
 | `AllocationAbandoned` | `abandon_allocation` | `pm_market`, `amount`, `epoch`, `active_allocations` |
+
+## Payout at the touch and vault risk limits (UP01)
+
+pm-AMM cannot resolve before `end_ts`, but once a touch is latched a YES token is certain to pay
+1 USDC at expiry: Backstop is the only resolver and `touched` is never unset. So the vault buys
+touched YES at 1 USDC (minus `payout_fee_bps`) out of its liquid USDC, the trader is paid at the
+touch, and the vault claims the 1 USDC from pm-AMM after resolution. Share math values the
+bought YES at 1 USDC until collected, so a payout and its collection leave the share price
+unchanged (a non-zero payout fee raises it).
+
+### Accounts
+
+| Account | Seeds / address | Fields |
+|---|---|---|
+| `RiskState` | `["risk"]` | `reserve_bps: u16`, `max_allocation_bps: u16`, `payout_fee_bps: u16`, `deposit_cap: u64` (0 = none), `payouts_outstanding: u64`, `total_payouts: u64`, `total_collected: u64`, `total_payout_fees: u64`, `value_epoch: u64`, `epoch_value: u64`, `snapshot_set: bool`, `bump`, `reserved: [u8; 64]`. A new PDA so the live `Config` and `Vault` layouts are untouched by the upgrade. |
+| `PayoutAuthority` | `["payout_authority"]` | none. System owned. The delegate traders approve on their YES accounts; owns the YES the vault buys; signs `claim_winnings` in `collect_payout`. Holds no lamports between instructions. |
+| Payout YES | ATA of (`PayoutAuthority`, YES mint) | YES bought by `payout`; created by the first payout (caller pays), closed by pm-AMM in `collect_payout` |
+| Payout NO / USDC | ATAs of (`PayoutAuthority`, NO mint / collateral) | created and closed inside `collect_payout` (pm-AMM's `claim_winnings` needs a NO account and pays only to a collateral account the signer owns) |
+| `PayoutLedger` | `["payout", pm_market]` | `pm_market`, `yes_bought: u64`, `usdc_paid: u64`, `fees: u64`, `collected: bool`, `bump`. One per market, created by the first payout. |
+
+### Instructions
+
+| Instruction | Who | Accounts (in order) | What it does |
+|---|---|---|---|
+| `set_risk_params(reserve_bps, max_allocation_bps, deposit_cap, payout_fee_bps)` | `config.admin` | `admin` (signer, mut), `config`, `risk` (created if missing, admin pays), system program | Sets the limits. `reserve_bps <= 10000`, `1 <= max_allocation_bps <= 10000`, `payout_fee_bps <= 100`, else `InvalidRiskParams`. Never touches the totals. Defaults to pass: 3000, 2000, 0, 0. **Upgrade path:** run once right after the program upgrade; until then `deposit`, `withdraw`, `allocate` and `payout` fail with `AccountNotInitialized`. |
+| `payout(amount)` | anyone | `caller` (signer, mut, pays new accounts), `holder` (owner of `holder_yes`; signer unless delegated), `holder_yes` (mut, YES token account), `holder_usdc` (mut, holder's USDC ATA, created if missing), `config`, `vault`, `risk` (mut), `vault_authority`, `vault_usdc` (mut), `touch_market`, `pm_market`, `yes_mint`, `collateral_mint`, `payout_authority`, `payout_yes` (mut, created if missing), `payout_ledger` (mut, created if missing), system, token, associated token programs | Requires `touch_market.touched` (`NotTouched`), neither the `TouchMarket` nor the pm-AMM market resolved (`AlreadyResolved`), `yes_mint` and collateral matching the pm-AMM market, `amount > 0`, and `holder` not a Backstop PDA (`InvalidHolder`). Authority: the holder's signature, or else `holder_yes.delegate == PayoutAuthority` with `delegated_amount >= amount` (`PayoutNotAuthorized`). Moves `amount` YES to `payout_yes` and `amount - fee` USDC (`fee = amount * payout_fee_bps / 10000`, rounded down) from the vault to `holder_usdc`; fails whole with `ReserveEmpty` if the vault holds less, never pays partially. Adds to the ledger and to `payouts_outstanding`, `total_payouts`, `total_payout_fees`. Works in any vault state, before and after `end_ts`, until `resolve`. ~43k CU with all accounts present, ~63k when it creates the ledger and payout YES ATA, more when it also creates `holder_usdc` (see the PR / tests for measured numbers). |
+| `collect_payout()` | anyone | `caller` (signer, mut), `risk` (mut), `vault`, `vault_usdc` (mut), `payout_ledger` (mut), `pm_market`, `collateral_mint`, `yes_mint` (mut), `no_mint` (mut), `pm_vault` (mut), `payout_authority` (mut), `payout_yes` (mut), `payout_no` (mut), `payout_usdc` (mut), `pm_amm_program`, system, token, associated token programs | Requires the pm-AMM market resolved YES (`PmMarketNotResolved`, `PayoutMarketResolvedNo`) and the ledger not collected (`AlreadyCollected`). Creates the payout NO and USDC ATAs (caller pays), CPIs `claim_winnings` signed by `PayoutAuthority`, moves the USDC to the vault, closes the USDC ATA and hands every lamport the PDA got back to the caller. Marks the ledger collected and subtracts `yes_bought` from `payouts_outstanding`. Independent of `settle`: works with or without an allocation in the market, in either order. ~91k CU. |
+| `abandon_payout()` | `config.admin` | `admin` (signer), `config`, `risk` (mut), `payout_ledger` (mut), `pm_market` | Escape hatch like `abandon_allocation`: drops an uncollected ledger from `payouts_outstanding` when the market cannot resolve YES. Refused on a market resolved YES (`MarketResolvedUseCollect`) and, while the account still reads as a pm-AMM market, before `end_ts + 7 days` unless it resolved NO (`AbandonTooEarly`). The YES stay with `PayoutAuthority`. |
+
+Rules decided here:
+- **`end_epoch` and payouts:** `end_epoch` never waits on outstanding payouts. They are certain
+  claims valued at 1 USDC each, so deposits and withdrawals priced on `vault_usdc +
+  payouts_outstanding` stay fair while the vault is Open; withdrawals just cannot exceed liquid
+  USDC until `collect_payout` runs. `abandon_payout` covers a market that can never resolve.
+- **Reserve:** `reserve_bps` only limits `allocate`. `payout` may spend the reserve to zero; that
+  is what it is for. When it is empty, holders wait for expiry and claim from pm-AMM as before.
+- **Delegation:** a delegated holder can be paid by anyone at any time after the touch. They
+  always get 1 USDC per YES minus the fee (max 1%), never less, and always into their own ATA.
+
+### Errors (UP01)
+
+| Code | Name | When |
+|---|---|---|
+| 6039 | `NotTouched` | `payout` before a touch is latched |
+| 6040 | `ReserveEmpty` | `payout` larger than the vault's liquid USDC |
+| 6041 | `PayoutNotAuthorized` | `payout` with no holder signature and no (or too small) delegation to `PayoutAuthority` |
+| 6042 | `InvalidHolder` | `holder` is not the owner of `holder_yes`, or is a Backstop PDA |
+| 6043 | `AlreadyCollected` | `payout`, `collect_payout` or `abandon_payout` on a collected ledger |
+| 6044 | `PayoutMarketResolvedNo` | `collect_payout` on a market resolved NO |
+| 6045 | `MarketResolvedUseCollect` | `abandon_payout` on a market resolved YES |
+| 6046 | `AbandonTooEarly` | `abandon_payout` before `end_ts + 7 days` |
+| 6047 | `InsufficientLiquidity` | `withdraw` paying more than the vault's liquid USDC |
+| 6048 | `DepositCapExceeded` | `deposit` taking the vault value over `deposit_cap` |
+| 6049 | `ReserveTooLow` | `allocate` leaving less than `reserve_bps` of epoch value liquid |
+| 6050 | `AllocationTooLarge` | `allocate` above `max_allocation_bps` of epoch value |
+| 6051 | `InvalidRiskParams` | `set_risk_params` out of range |
+| 6052 | `StalePrice` | `create_touch_market` price older than 120 s |
+| 6053 | `BarrierAlreadyCrossed` | `create_touch_market` with the barrier already touched at the current price |
+| 6054 | `EndTsTooFar` | `create_touch_market` with `end_ts` more than 30 days ahead |
+
+`payout` also uses `ZeroAmount`, `AlreadyResolved`, `InvalidPmAccount`, `WrongPmMarket`;
+`collect_payout` uses `PmMarketNotResolved`, `InvalidPmAccount`; `abandon_payout` and
+`set_risk_params` use `NotAdmin`; `create_touch_market` now also uses `InvalidPriceOwner`,
+`InvalidPriceAccount`, `PriceNotFullyVerified`, `FeedMismatch` and `NonPositivePrice`.
+
+### Events (UP01)
+
+| Event | Emitted by | Fields |
+|---|---|---|
+| `RiskParamsUpdated` | `set_risk_params` | `reserve_bps`, `max_allocation_bps`, `deposit_cap`, `payout_fee_bps` |
+| `PaidOut` | `payout` | `pm_market`, `holder`, `caller`, `amount` (YES), `fee`, `usdc_paid`, `delegated`, `payouts_outstanding` |
+| `PayoutCollected` | `collect_payout` | `pm_market`, `yes_amount`, `usdc_received`, `payouts_outstanding` |
+| `PayoutAbandoned` | `abandon_payout` | `pm_market`, `yes_amount`, `payouts_outstanding` |
+| `EpochValueSnapshot` | first `allocate` of an epoch | `epoch`, `value` |
+
+### Notes for later packages (UP02, UP03)
+
+- **Devnet upgrade (UP02):** the layouts of `Config`, `Vault`, `TouchMarket` and `Allocation`
+  are unchanged (`tests/upgrade.test.ts` runs the new program over accounts dumped from devnet).
+  After `solana program deploy`/upgrade, call `set_risk_params(3000, 2000, 0, 0)` once as admin.
+  The new `.so` is larger; extend the program data account first if the deploy says it is too small.
+- **SDK, keeper, web (UP03):** `create_touch_market` needs a posted `PriceUpdateV2` (fresh,
+  Full, safe side of the barrier) as its last account; the SDK takes it as
+  `CreateTouchMarketParams.priceUpdate`. `deposit`, `withdraw` and `allocate` take `risk` last;
+  Anchor resolves it (constant seeds). Share price and TVL in the SDK must add
+  `risk.payouts_outstanding` to the vault USDC. At purchase, add an SPL `approve` of the YES
+  account to `PayoutAuthority` so the keeper can call `payout` for the trader; watch
+  `Touched`, pay delegated holders, and `collect_payout` every resolved market with a ledger.
 
 ### Notes for later packages
 

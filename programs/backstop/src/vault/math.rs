@@ -7,6 +7,19 @@ use anchor_lang::prelude::*;
 use crate::constants::{LOCKED_SHARES, MIN_FIRST_DEPOSIT};
 use crate::errors::BackstopError;
 
+/// Vault value used for share pricing: liquid USDC plus payout YES valued at 1 USDC.
+pub fn vault_value(liquid: u64, payouts_outstanding: u64) -> Result<u64> {
+    liquid
+        .checked_add(payouts_outstanding)
+        .ok_or_else(|| error!(BackstopError::MathOverflow))
+}
+
+/// `value * bps / 10_000`, rounded down.
+pub fn bps_of(value: u64, bps: u16) -> Result<u64> {
+    u64::try_from(u128::from(value) * u128::from(bps) / u128::from(crate::constants::BPS))
+        .map_err(|_| error!(BackstopError::MathOverflow))
+}
+
 /// Shares for a deposit of `amount` raw USDC: `(to_user, to_lock)`.
 pub fn shares_for_deposit(amount: u64, supply: u64, balance: u64) -> Result<(u64, u64)> {
     require!(amount > 0, BackstopError::ZeroAmount);
@@ -107,6 +120,20 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn value_and_bps() {
+        assert_eq!(vault_value(40, 60).unwrap(), 100);
+        assert!(vault_value(u64::MAX, 1).is_err());
+        assert_eq!(bps_of(1_000, 3_000).unwrap(), 300);
+        assert_eq!(bps_of(999, 3_333).unwrap(), 332); // 332.97 -> 332
+        assert_eq!(bps_of(u64::MAX, 10_000).unwrap(), u64::MAX);
+        // A payout leaves the share price alone: 100 shares over 100 value before and after
+        // 60 USDC moves out as 60 outstanding.
+        let before = usdc_for_shares(10, 100, vault_value(100, 0).unwrap()).unwrap();
+        let after = usdc_for_shares(10, 100, vault_value(40, 60).unwrap()).unwrap();
+        assert_eq!(before, after);
     }
 
     #[test]

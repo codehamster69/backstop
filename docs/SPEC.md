@@ -81,7 +81,7 @@ PDAs:
 Instructions:
 1. `initialize(keeper, fee_destination, grace_secs)`: admin only, once. Creates `Config` and the authority's USDC ATA.
 2. `set_config(keeper, fee_destination, grace_secs)`: admin only.
-3. `create_touch_market(market_id: u64, feed_id: [u8;32], direction: u8, barrier_e8: i64, end_ts: i64, initial_price_bps: u16, name: String)`: signer must be `config.keeper`. Transfers enough lamports from the signer to `MarketAuthority` to cover rent and Metaplex fees, then CPIs `pm_amm::initialize_market` signed by `MarketAuthority`, then creates `TouchMarket`. Emits `TouchMarketCreated`.
+3. `create_touch_market(market_id: u64, feed_id: [u8;32], direction: u8, barrier_e8: i64, end_ts: i64, initial_price_bps: u16, name: String)`: signer must be `config.keeper`. Takes a Pyth `PriceUpdateV2` as its last account (`price_update`) and applies the `record_touch` owner, verification and feed checks to it, plus: publish time at most 120 s before now, the price does not already satisfy the barrier for the direction, and `end_ts <= now + 30 days` (UP01). Transfers enough lamports from the signer to `MarketAuthority` to cover rent and Metaplex fees, then CPIs `pm_amm::initialize_market` signed by `MarketAuthority`, then creates `TouchMarket`. Emits `TouchMarketCreated`.
 4. `record_touch()`: permissionless. Accounts: `touch_market` (mut), `price_update` (a `PriceUpdateV2` owned by the Pyth receiver). Requires all of: account owner is the Pyth receiver program, verification level is Full, `feed_id` matches, `start_ts <= publish_time <= end_ts`, market not already touched, price normalized to e8 satisfies the barrier for the direction. Uses the raw price, not the confidence band. Sets `touched` and stores price and time. Emits `Touched`.
 5. `resolve()`: permissionless. Allowed when `now >= end_ts` and (`touched` or `now >= end_ts + grace_secs`). CPIs `pm_amm::resolve_market` with YES if touched, otherwise NO. Sets `resolved`. Emits `Resolved`.
 6. `sweep_fees()`: permissionless. Moves the whole balance of the authority's USDC ATA to `config.fee_destination`.
@@ -98,12 +98,29 @@ PDAs:
 
 Instructions:
 1. `init_vault()`: admin only.
-2. `deposit(amount)`: only when Open. Shares minted = `amount * share_supply / vault_usdc_balance`, or `amount` when supply is zero. First deposit must be at least 10 USDC and permanently locks 1 USDC of shares to block share inflation attacks.
-3. `withdraw(shares)`: only when Open. Pays `shares * vault_usdc_balance / share_supply`.
+2. `deposit(amount)`: only when Open. Shares minted = `amount * share_supply / vault_value`, or `amount` when supply is zero, where `vault_value = vault_usdc_balance + risk.payouts_outstanding` (UP01). Refused when `risk.deposit_cap > 0` and `vault_value + amount > deposit_cap`. First deposit must be at least 10 USDC and permanently locks 1 USDC of shares to block share inflation attacks.
+3. `withdraw(shares)`: only when Open. Pays `shares * vault_value / share_supply`, only out of liquid USDC (named error when the vault USDC is short).
 4. `start_epoch()`: keeper only. Open to Live.
-5. `allocate(amount)`: keeper only, Live only. Requires a `TouchMarket` for the pm-AMM market that is not resolved. CPIs `pm_amm::deposit_liquidity` signed by `VaultAuthority`. Creates the vault's YES and NO token accounts for that market if missing. Creates `Allocation`, increments `active_allocations`.
+5. `allocate(amount)`: keeper only, Live only. Requires a `TouchMarket` for the pm-AMM market that is not resolved. The first `allocate` of an epoch records the epoch's vault value (`vault_usdc + payouts_outstanding`); each allocation is at most `max_allocation_bps` of it and must leave at least `reserve_bps` of it as liquid USDC (UP01). CPIs `pm_amm::deposit_liquidity` signed by `VaultAuthority`. Creates the vault's YES and NO token accounts for that market if missing. Creates `Allocation`, increments `active_allocations`.
 6. `settle()`: permissionless. Requires the pm-AMM market resolved and the allocation not settled. CPIs `claim_lp_residuals`, then `claim_winnings` for the vault's whole balance of the winning token. Marks settled, decrements `active_allocations`.
-7. `end_epoch()`: permissionless. Requires Live and `active_allocations == 0`. Live to Open, `epoch += 1`.
+7. `end_epoch()`: permissionless. Requires Live and `active_allocations == 0`. Live to Open, `epoch += 1`. Outstanding payouts never block it (they are in the share price at 1 USDC).
+
+### 4.2a Payout at the touch and vault risk limits (UP01)
+
+Once a touch is latched, a YES token is certain to pay 1 USDC at expiry (Backstop is the only resolver and `touched` is never unset). The vault buys touched YES at 1 USDC from its liquid USDC, so cover pays at the touch, and claims the 1 USDC from pm-AMM after resolution.
+
+PDAs (new; the `Config`, `Vault`, `TouchMarket` and `Allocation` layouts are unchanged, so devnet upgrades in place):
+- `RiskState`, seeds `["risk"]`: `reserve_bps: u16` (default 3000), `max_allocation_bps: u16` (default 2000), `payout_fee_bps: u16` (default 0, max 100), `deposit_cap: u64` (raw USDC, 0 = none), `payouts_outstanding: u64` (raw YES bought and not yet collected, valued at 1 USDC), lifetime `total_payouts`, `total_collected`, `total_payout_fees`, the allocation-cap snapshot `value_epoch`, `epoch_value`, `snapshot_set`, `bump`, 64 reserved bytes.
+- `PayoutAuthority`, seeds `["payout_authority"]`: no data, system owned. Delegate on traders' YES accounts; owns the YES the vault buys (its ATA per YES mint).
+- `PayoutLedger`, seeds `["payout", pm_market]`: `pm_market`, `yes_bought`, `usdc_paid`, `fees`, `collected`, `bump`.
+
+Instructions:
+1. `set_risk_params(reserve_bps, max_allocation_bps, deposit_cap, payout_fee_bps)`: admin only. Creates `RiskState` on first call. Must run once after the upgrade; `deposit`, `withdraw`, `allocate` and `payout` take `risk` as their last account.
+2. `payout(amount)`: permissionless. Requires `touched`, the market not resolved (neither `TouchMarket` nor pm-AMM). Moves `amount` YES from the holder's account to the `PayoutAuthority` YES ATA and `amount - amount * payout_fee_bps / 10000` USDC from the vault to the USDC ATA of the YES account's owner (created if missing, caller pays). Authorized by the holder's signature, or by an SPL delegation of the YES account to `PayoutAuthority` covering `amount`, in which case anyone (the keeper) can call it. The USDC never goes to the caller. Fails whole with `ReserveEmpty` when the vault's liquid USDC is short. Adds `amount` to the market's ledger and to `payouts_outstanding`.
+3. `collect_payout()`: permissionless. After pm-AMM resolves the market YES, CPIs `claim_winnings` signed by `PayoutAuthority`, moves the USDC into the vault, marks the ledger collected and subtracts it from `payouts_outstanding`. Independent of `settle`; a market with payouts and no allocation is collectable.
+4. `abandon_payout()`: admin only. Writes an uncollected ledger off `payouts_outstanding` when its market cannot resolve YES; refused on a YES resolution and before `end_ts + 7 days`.
+
+Share price: deposits and withdrawals value the vault at `vault_usdc + payouts_outstanding`, so a payout (fee 0) and its collection leave the share price unchanged; a payout fee raises it. If the reserve is empty, cover pays at expiry as before.
 
 `config.fee_destination` is set to the vault's USDC account, so swept creator fees raise the share price.
 

@@ -6,6 +6,7 @@ use crate::constants::*;
 use crate::errors::BackstopError;
 use crate::events::TouchMarketCreated;
 use crate::oracle::pm_amm_cpi;
+use crate::oracle::pyth::{check_barrier, load_price_update, VerificationLevel};
 use crate::state::{Config, TouchMarket};
 
 #[derive(Accounts)]
@@ -66,6 +67,10 @@ pub struct CreateTouchMarket<'info> {
     pub system_program: Program<'info, System>,
     pub token_program: Program<'info, Token>,
     pub rent: Sysvar<'info, Rent>,
+
+    /// CHECK: a Pyth `PriceUpdateV2`; owner, discriminator, verification, feed and age are
+    /// checked in the handler (UP01 creation guards). Last so older clients can append it.
+    pub price_update: UncheckedAccount<'info>,
 }
 
 /// Lamports `MarketAuthority` must hold before pm-AMM `initialize_market`.
@@ -110,6 +115,26 @@ pub fn handler(
         BackstopError::MarketIdTooLow
     );
     // pm-AMM itself enforces end_ts > now + 300, the 1..=64 byte name and the bps range.
+    let latest_end = now
+        .checked_add(MAX_MARKET_DURATION_SECS)
+        .ok_or_else(|| error!(BackstopError::MathOverflow))?;
+    require!(end_ts <= latest_end, BackstopError::EndTsTooFar);
+
+    // A market whose barrier is already crossed would be touched at once: YES is certain and
+    // the opening price is wrong. Same price checks as `record_touch`, plus freshness.
+    let update = load_price_update(&ctx.accounts.price_update.to_account_info())?;
+    require!(
+        update.verification_level == VerificationLevel::Full,
+        BackstopError::PriceNotFullyVerified
+    );
+    let msg = update.price_message;
+    require!(msg.feed_id == feed_id, BackstopError::FeedMismatch);
+    let age = now
+        .checked_sub(msg.publish_time)
+        .ok_or_else(|| error!(BackstopError::MathOverflow))?;
+    require!(age <= CREATE_PRICE_MAX_AGE_SECS, BackstopError::StalePrice);
+    let check = check_barrier(msg.price, msg.exponent, barrier_e8, direction)?;
+    require!(!check.touched, BackstopError::BarrierAlreadyCrossed);
 
     let rent = &ctx.accounts.rent;
     let authority_ai = ctx.accounts.market_authority.to_account_info();

@@ -34,6 +34,11 @@ export interface CreateTouchMarketParams {
   initialPriceBps: number;
   /** Optional explicit pm-AMM market id. Defaults to the next free id (see `createTouchMarket`). */
   marketId?: bigint;
+  /**
+   * A posted Pyth `PriceUpdateV2` for the asset, fully verified and at most 120 s old, with the
+   * price on the safe side of the barrier. Required by the program since UP01.
+   */
+  priceUpdate?: import("@solana/web3.js").PublicKey;
 }
 
 export interface CoverPosition {

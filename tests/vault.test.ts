@@ -28,6 +28,7 @@ import {
   tokenBalance,
   touchMarketPda,
   writePriceUpdate,
+  safePriceUpdate,
 } from "./harness/backstop";
 import {
   allocateIx,
@@ -44,6 +45,8 @@ import {
   vaultDepositIx,
   vaultUsdc,
   vaultWithdrawIx,
+  OPEN_RISK,
+  setRiskParamsIx,
 } from "./harness/vault";
 
 const CU = ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 });
@@ -59,7 +62,7 @@ interface VEnv extends Env {
 
 function setupVault(): VEnv {
   const env = setupEnv();
-  send(env.svm, [initVaultIx({ admin: env.admin.publicKey, usdc: env.usdc })], env.admin);
+  send(env.svm, [initVaultIx({ admin: env.admin.publicKey, usdc: env.usdc }), setRiskParamsIx(env.admin.publicKey, OPEN_RISK)], env.admin);
   return { ...env, vaultUsdc: vaultUsdc(env.usdc) };
 }
 
@@ -91,6 +94,7 @@ function createMarket(env: Env, marketId: bigint) {
         endTs: END_TS,
         initialPriceBps: 3416,
         name: `SOL<=142.50 #${marketId}`,
+        priceUpdate: safePriceUpdate(env.svm, SOL_FEED, DOWN, BARRIER),
       }),
     ],
     env.keeper,
