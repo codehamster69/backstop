@@ -8,9 +8,14 @@ export const newKey = () => Keypair.generate().publicKey;
 export const baseConfig: KeeperConfig = {
   assets: ["SOL"],
   pctSteps: [0.05, 0.1],
+  assetPctSteps: {},
+  dailyAhead: 1,
+  weeklyPctSteps: [],
   expirySchedule: "daily",
   liquidityPerMarketUsdc: 50,
+  liquidityByPct: {},
   liquiditySource: "wallet",
+  weeklyLiquiditySource: "wallet",
   dryRun: false,
   minLeadSecs: 6 * 3600,
   minFundLeadSecs: 900,
@@ -64,6 +69,7 @@ export function mockDeps(opts: { markets?: TouchMarketView[]; config?: Partial<K
     resolve: vi.fn(async () => "sig-resolve"),
     sweepFees: vi.fn(async () => "sig-sweep"),
     feeBalanceUsd: vi.fn(async () => 0),
+    walletSolBalance: vi.fn(async () => 5),
     walletUsdcBalance: vi.fn(async () => 1000),
     depositLiquidity: vi.fn(async (pm: PublicKey) => {
       const m = markets.find((x) => x.pmMarket === pm.toBase58());

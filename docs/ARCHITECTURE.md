@@ -68,3 +68,10 @@ Dependency direction: `core` <- `sdk` <- `keeper`, `web`; `positions` <- `web`. 
 
 ## Cut order if short on time
 Mainnet launch, then the vault (keeper funds from its wallet, Underwrite page hidden), then BTC/ETH (SOL only).
+
+## Hosted keeper (UP04)
+- Runs as one Railway service built from `services/keeper/Dockerfile` (root `railway.json`): `node services/keeper/dist/cli.js run`, a 20 s loop, restart always. Secrets (`KEEPER_KEYPAIR`, `HERMES_API_KEY`, RPC URL) live only in Railway variables.
+- `GET /health` on `$PORT` (also proxied by the web app at `/api/keeper`, shown on `/status`): last tick, failed-tick streak, last error, last touch and resolution, wallet SOL and USDC, version. `status` is `degraded` (HTTP 503) when SOL < 0.3, three ticks in a row had a failed job, or no tick finished for 5 minutes; the keeper also logs `ALERT` at error level.
+- Restart safety: scan points are memory only. A fresh process, and a forced rescan every 10 minutes, re-read Pyth 1-minute history from each unresolved market's start, so a touch missed while down is still posted. `record_touch` is idempotent (chain checked before sending).
+- Schedule: `EXPIRY_SCHEDULE=daily` keeps `DAILY_AHEAD` 08:00Z expiries listed; `WEEKLY_PCT_STEPS` adds a Friday set. Lines per asset: `PCT_STEPS` / `PCT_STEPS_<ASSET>`.
+- Vault cycle (daily markets, `LIQUIDITY_SOURCE=vault`): funding is just-in-time. Only the earliest unresolved expiry is allocated, and only after every earlier allocation settled, so at each 08:00Z roll: resolve, settle, sweep fees, `end_epoch`, then `start_epoch` and allocate the next day. Weekly lines are funded from the keeper wallet so they never hold the epoch open. Size per line with `LIQUIDITY_BY_PCT`.

@@ -25,6 +25,7 @@ export async function recordIfNeeded(
   }
   const sigs = await deps.postTouch(addr, [update.base64]);
   m.touched = true;
+  deps.state.health?.noteTouch({ market: m.address, at: deps.now(), signature: sigs[sigs.length - 1], detail: `${m.direction} ${m.barrier} @ ${update.price}` });
   res.done++;
   deps.log.info(`recorded touch (${reason})`, {
     market: short(m.address),

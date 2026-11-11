@@ -8,9 +8,20 @@ export type LiquiditySourceKind = "wallet" | "vault";
 export interface KeeperConfig {
   assets: Asset[];
   pctSteps: number[];
+  /** Per-asset override of `pctSteps` (thinner books list fewer lines). */
+  assetPctSteps: Partial<Record<Asset, number[]>>;
   expirySchedule: "daily" | "weekly";
+  /** How many consecutive daily expiries to keep listed (>= 6h away each). */
+  dailyAhead: number;
+  /** Extra weekly set (Friday 08:00Z) with its own distances; empty = none. */
+  weeklyPctSteps: number[];
   liquidityPerMarketUsdc: number;
+  /** Optional USDC per market by distance from spot (e.g. 0.05 -> 60); the nearest listed distance wins. */
+  liquidityByPct: Record<number, number>;
+  /** Funds the main product (daily markets). */
   liquiditySource: LiquiditySourceKind;
+  /** Funds the weekly set. Kept apart from the vault so a daily epoch can close while weeklies are still open. */
+  weeklyLiquiditySource: LiquiditySourceKind;
   dryRun: boolean;
   /** Smallest time-to-expiry (seconds) a new ladder may have. */
   minLeadSecs: number;
@@ -37,12 +48,14 @@ export interface KeeperClient {
   sweepFees(): Promise<string>;
   /** USDC sitting in the MarketAuthority's ATA (creator fees waiting to be swept). */
   feeBalanceUsd(): Promise<number>;
+  /** SOL in the keeper wallet. */
+  walletSolBalance(): Promise<number>;
   /** USDC in the keeper wallet. */
   walletUsdcBalance(): Promise<number>;
   /** Wallet path: deposit USDC from the keeper wallet into the pm-AMM market. */
   depositLiquidity(pmMarket: PublicKey, usdc: number): Promise<string>;
   // vault module (SPEC section 4.2)
-  fetchVault(): Promise<{ state: "open" | "live"; epoch: number; tvlUsd: number }>;
+  fetchVault(): Promise<{ state: "open" | "live"; epoch: number; tvlUsd: number; activeAllocations?: number }>;
   startEpoch(): Promise<string>;
   allocate(pmMarket: PublicKey, usdc: number): Promise<string>;
   settle(pmMarket: PublicKey): Promise<string>;
@@ -86,6 +99,8 @@ export interface Logger {
 export interface KeeperState {
   /** TouchMarket address -> last scanned unix second, for `catchUp`. */
   scanned: Map<string, number>;
+  /** Filled by `tick`; read by the health endpoint. */
+  health?: import("./health.js").HealthTracker;
 }
 
 export interface KeeperDeps {
@@ -98,6 +113,8 @@ export interface KeeperDeps {
   postTouch(touchMarket: PublicKey, updatesBase64: string[]): Promise<string[]>;
   now(): number;
   state: KeeperState;
+  /** Keeper wallet address, shown by /health. */
+  walletAddress?: string;
 }
 
 export interface JobResult {
