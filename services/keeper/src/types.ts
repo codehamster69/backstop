@@ -29,6 +29,8 @@ export interface KeeperConfig {
   demoLinePct: number;
   /** USDC seeded into each demo line from the keeper wallet. */
   demoLineUsdc: number;
+  /** pm-AMM devnet mUSDC faucet (1,000 per wallet per hour). When set, the keeper tops itself up before seeding a demo line. */
+  musdcFaucetUrl: string;
   /** Smallest time-to-expiry (seconds) a new ladder may have. */
   minLeadSecs: number;
   /** Do not top up markets that expire sooner than this. */
@@ -119,6 +121,8 @@ export interface Logger {
 export interface KeeperState {
   /** TouchMarket address -> last scanned unix second, for `catchUp`. */
   scanned: Map<string, number>;
+  /** Unix seconds of the last faucet request (memory only). */
+  lastFaucetAt?: number;
   /** Filled by `tick`; read by the health endpoint. */
   health?: import("./health.js").HealthTracker;
 }

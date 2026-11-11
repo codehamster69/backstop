@@ -13,6 +13,25 @@ export function isDemoLine(config: Pick<KeeperConfig, "demoLineMinutes">, m: Pic
   return config.demoLineMinutes > 0 && m.asset === "SOL" && m.endTs % DAY !== EXPIRY_HOUR_SECS;
 }
 
+/** Asks the pm-AMM devnet faucet for mUSDC, at most once an hour. Never throws: a refused request is logged and the keeper carries on. */
+export async function refillFromFaucet(deps: KeeperDeps): Promise<void> {
+  const { config, log, state } = deps;
+  if (!config.musdcFaucetUrl || !deps.walletAddress) return;
+  const now = deps.now();
+  if (state.lastFaucetAt !== undefined && now - state.lastFaucetAt < 3600) return;
+  state.lastFaucetAt = now;
+  try {
+    const res = await fetch(config.musdcFaucetUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wallet: deps.walletAddress }),
+    });
+    log.info("mUSDC faucet requested", { status: res.status });
+  } catch (e) {
+    log.warn("mUSDC faucet request failed", { error: String(e) });
+  }
+}
+
 /**
  * demoLine: keep one short SOL "down" market just beyond spot (DEMO_LINE_PCT), ending DEMO_LINE_MINUTES ahead,
  * so a visitor can buy a cover and watch a real touch and payout in one sitting. Seeded from the keeper wallet.
@@ -52,7 +71,11 @@ export async function demoLine(deps: KeeperDeps): Promise<JobResult> {
     });
     res.done++;
     log.info("created demo line", { name, touchMarket: touchMarket.toBase58(), pmMarket: pmMarket.toBase58(), initialPriceBps });
-    const have = await client.walletUsdcBalance();
+    let have = await client.walletUsdcBalance();
+    if (have < config.demoLineUsdc) {
+      await refillFromFaucet(deps);
+      have = await client.walletUsdcBalance();
+    }
     if (have < config.demoLineUsdc) {
       log.warn("keeper wallet has too little USDC to seed the demo line", { have, need: config.demoLineUsdc });
       return;
