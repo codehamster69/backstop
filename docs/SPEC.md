@@ -253,5 +253,5 @@ HERMES_URL=https://hermes.pyth.network
 ## 9. Known risks, decided on purpose
 - Touch markets settle to 0 or 1 quickly after a touch, and LPs lose on those. Vault size stays small. The pitch is honest about this.
 - A single Pyth wick can trigger a touch. This matches how liquidations behave, so we accept it.
-- Payout arrives at expiry, not at the touch. After a touch the YES token trades near 1, so a holder can also sell early.
+- Payout arrives at the touch, from the vault's liquid reserve (section 4.2a). pm-AMM pays 1 USDC per YES only at expiry, so the vault buys the touched YES at 1 USDC and collects later. If the reserve is empty, `payout` fails with `ReserveEmpty` and cover pays at expiry as before; the YES also trades near 1 and can be sold early. Payouts count in the share price at 1 USDC until collected, so the vault carries timing risk only if pm-AMM itself fails (`abandon_payout`).
 - pm-AMM is unaudited and upgradeable by one key. We do not control that. Keep mainnet amounts small.
