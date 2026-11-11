@@ -6,7 +6,7 @@
 import { mountScene } from "../load";
 import { urlMode, type FallbackReason } from "../support";
 import type { SceneInfo, UnderwaterScene } from "../UnderwaterScene";
-import { pixelRatioFor, watchdogAverage, watchdogStart, watchdogStep } from "../watchdog";
+import { pixelRatioFor, watchdogStart, watchdogStep } from "../watchdog";
 import { PATH, TOUCH, worldFrame } from "../world";
 import { CATCH } from "../../brand/catch";
 import { EXPIRY_TOP, EXPIRY_X, GRACE_W, fogAt, readout, shotAt, storyTime, weights } from "./film";
@@ -164,14 +164,17 @@ export function startStory(o: StoryRuntimeOptions): StoryRuntime {
     if (!noWatchdog && step > 0 && o.fixed === null) {
       const r = watchdogStep(wd, step);
       wd = r.state;
-      const avg = watchdogAverage(wd).toFixed(1);
-      if (r.action === "lower-dpr") {
+      const avg = r.closedAvg.toFixed(1);
+      if (r.action === "lower-dpr" && scene.info().pixelRatio <= 1) {
+        // PX05: already at pixel ratio 1, so a second window cannot help; give up now (2 s, not 4 s)
+        return giveUp("slow", `GL dropped for the SVG: ${avg} ms a frame at pixel ratio 1`);
+      } else if (r.action === "lower-dpr") {
         lowered = true;
         scene.setPixelRatio(1);
       } else if (r.action === "ok") {
         console.info(`[story] GL kept: ${avg} ms a frame at pixel ratio ${scene.info().pixelRatio}`);
       } else if (r.action === "fallback") {
-        return giveUp("slow", `GL dropped for the SVG: ${avg} ms a frame even at pixel ratio 1`);
+        return giveUp("slow", `GL dropped for the SVG: ${avg} ms a frame (pixel ratio ${lowered ? 1 : "device"})`);
       }
     }
     frame(Math.min(step, 100));

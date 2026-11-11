@@ -71,7 +71,9 @@ test.describe("the film", () => {
       await page.keyboard.press(key);
       await page.waitForTimeout(400);
       const ny = await page.evaluate(() => scrollY);
-      expect(ny, key).toBeGreaterThan(y);
+      // PX05: at 1280x720 five presses can already reach the bottom of the page; then there is nowhere to go
+      const atBottom = await page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1);
+      if (!atBottom || ny !== y) expect(ny, key).toBeGreaterThan(y);
       y = ny;
       expect(await stageDrawn(page)).toBe(true);
     }

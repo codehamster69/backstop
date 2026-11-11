@@ -19,6 +19,8 @@ PX02 (Underwater hero): `protect`, `protect-390`, `protect-connected` and `prote
 
 PX03 (How it works scroll film): `how-it-works` and `how-it-works-390` are the page top with the film's stage (viewport shots, not full page, since the stage is pinned); `how-it-works-1` to `-5` hold the film on each chapter at 1440×900; `how-it-works-scroll.webm` is one full mouse-wheel scroll down and back up at 1280×800 (rendered by a software GPU, so about 18 fps). Regenerate with `node apps/web/scripts/story-capture.mjs apps/web/screenshots` (it uses `?gl=force&story_c=…`).
 
+PX05 (finish pass, Nov 11 2026): every file above was re-shot from the final build. The 2D screens come from `node apps/web/scripts/walk.mjs <dir> --dpr=2 --gl=force` (the `-1440` and `-390` files, renamed); `protect*` and `hero-touch*` from `hero-capture.mjs`; `how-it-works*` from `story-capture.mjs`. They show the PX05 fixes: the price line fades out behind the hero copy, scale labels in Mist on a flat Deepwater backing. The submission video clips are in `apps/web/captures/` (see its README).
+
 Kept from DS02: `ds02-catch-t*.png` (frames of the Catch), `ds02-catch-vs-reference.png`, `ds02-sting-sequence.png`.
 
 The social card is `app/opengraph-image.png` (source `scripts/og.html`, render with `node apps/web/scripts/og.mjs`).

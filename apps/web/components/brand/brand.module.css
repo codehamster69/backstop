@@ -20,7 +20,8 @@
 }
 .who { font-size: 13px; color: var(--mist); }
 .who b { display: block; color: var(--bone); font-weight: 550; font-size: 14.5px; }
-.readout { text-align: right; }
+/* min-width (PX05): wide enough for "Touched. Cover pays" and "$450.00", so the count never moves the box (layout shift) */
+.readout { text-align: right; min-width: 128px; }
 .readout small { display: block; font-size: 12.5px; color: var(--mist); transition: color 200ms var(--ease); }
 .readout strong {
   display: block;

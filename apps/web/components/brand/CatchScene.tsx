@@ -15,6 +15,8 @@ type Props = {
   /** default true in loop mode */
   showReplay?: boolean;
   className?: string;
+  /** Loop mode: hold the loop (the GL hero covers it). */
+  paused?: boolean;
 };
 
 const PAID = s.paid ?? "paid";
@@ -43,7 +45,7 @@ type Refs = {
  * The Catch: a price falls, touches the cover line just above liquidation, the line rings and pays.
  * Every frame is written to the DOM through refs; React renders once.
  */
-export function CatchScene({ mode = "loop", t, caption, showReplay, className }: Props) {
+export function CatchScene({ mode = "loop", t, caption, showReplay, className, paused = false }: Props) {
   const reduce = useReducedMotion();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const fadeId = `catch-fade-${uid}`;
@@ -105,9 +107,12 @@ export function CatchScene({ mode = "loop", t, caption, showReplay, className }:
     [apply],
   );
 
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
   const resumeLoop = useCallback(() => {
     const L = loop.current;
-    if (!L.running || L.raf || !L.onScreen || document.hidden) return;
+    if (!L.running || L.raf || !L.onScreen || document.hidden || pausedRef.current) return;
     L.last = 0;
     L.raf = requestAnimationFrame(tick);
   }, [tick]);
@@ -154,6 +159,14 @@ export function CatchScene({ mode = "loop", t, caption, showReplay, className }:
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [controlled, reduce, apply, play, resumeLoop, stopLoop]);
+
+  // PX05: hidden under the GL hero, the loop stops (it kept writing the SVG every frame); it picks up again
+  // from where it was if the hero falls back to the SVG.
+  useEffect(() => {
+    if (controlled) return;
+    if (paused) stopLoop();
+    else resumeLoop();
+  }, [paused, controlled, stopLoop, resumeLoop]);
 
   // ---- controlled mode ----
   const shownT = useRef(controlled ? t ?? T_REST : T_REST);

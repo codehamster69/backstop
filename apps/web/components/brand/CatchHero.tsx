@@ -137,7 +137,7 @@ export function CatchHero({ force = null, onStatus }: Props) {
       data-hero-reason={reason ?? undefined}
     >
       <div className={`${s.poster} ${gl ? s.posterHidden : ""}`}>
-        <CatchScene />
+        <CatchScene paused={gl} />
       </div>
       {wanted && (
         <div ref={layer} className={`${s.bleed} ${gl ? s.shown : ""}`} data-testid="hero-gl">

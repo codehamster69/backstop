@@ -41,7 +41,13 @@ describe("watchdog", () => {
   });
 
   it("counts very slow frames rather than treating them as hitches", () => {
-    expect(feed(watchdogStart(), 400, 6000).actions).toEqual(["lower-dpr", "fallback"]);
+    // 400 ms frames are hopeless: no second window (PX05)
+    expect(feed(watchdogStart(), 400, 6000).actions).toEqual(["fallback"]);
+  });
+
+  it("gives up after one window when frames are over 3x the budget", () => {
+    expect(feed(watchdogStart(), 80, 3000).actions).toEqual(["fallback"]);
+    expect(feed(watchdogStart(), 60, 4000).actions).toEqual(["lower-dpr", "fallback"]);
   });
 
   it("ignores warm-up frames and pauses", () => {
@@ -50,6 +56,41 @@ describe("watchdog", () => {
     for (const ms of [400, 300, 200, 5000]) s = watchdogStep(s, ms).state;
     expect(s.frames).toBe(0);
     expect(feed(s, 16, 2500).actions).toEqual(["ok"]);
+  });
+});
+
+describe("watchdog, PX05", () => {
+  it("gives up after three pause-length frames in a row (a device too slow to measure)", () => {
+    let s = watchdogStart();
+    for (const ms of [16, 16, 16]) s = watchdogStep(s, ms).state; // warm-up
+    const actions: WatchdogAction[] = [];
+    for (const ms of [1500, 1500, 1500]) {
+      const r = watchdogStep(s, ms);
+      s = r.state;
+      actions.push(r.action);
+    }
+    expect(actions).toEqual(["none", "none", "fallback"]);
+    expect(s.phase).toBe("fallback");
+  });
+
+  it("forgives a single long frame between normal ones", () => {
+    let s = watchdogStart();
+    for (const ms of [16, 16, 16, 1500, 16, 1500, 16]) s = watchdogStep(s, ms).state;
+    expect(s.phase).toBe("first");
+    expect(feed(s, 16, 2000).actions).toEqual(["ok"]);
+  });
+
+  it("reports the average of the window it closes", () => {
+    const r = feed(watchdogStart(), 40, WATCHDOG.windowMs + 200);
+    expect(r.actions).toEqual(["lower-dpr"]);
+    let s = watchdogStart();
+    let closed = 0;
+    for (let t = 0; t < WATCHDOG.windowMs + 400; t += 40) {
+      const x = watchdogStep(s, 40);
+      s = x.state;
+      if (x.action === "lower-dpr") closed = x.closedAvg;
+    }
+    expect(closed).toBeCloseTo(40, 5);
   });
 });
 

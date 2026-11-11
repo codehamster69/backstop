@@ -1,14 +1,13 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { CatchScene } from "./brand/CatchScene";
 import { useReducedMotion } from "./brand/useReducedMotion";
 import { hasWebGL2, preflight, urlMode, type FallbackReason } from "./gl/support";
 
 export type StoryStep = { title: string; t: number; body: ReactNode };
 
-const StoryFilm = dynamic(() => import("./gl/story/StoryFilm").then((m) => m.StoryFilm), { ssr: false });
+type FilmProps = { steps: StoryStep[]; onFallback: (r: FallbackReason) => void };
 
 type Mode = "static" | "film";
 type Anchor = { step: number; top: number };
@@ -41,6 +40,10 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
   const [mode, setMode] = useState<Mode>("static");
   const [reason, setReason] = useState<FallbackReason | null>(null);
   const failed = useRef(false);
+  // PX05: the film's module is loaded before the switch, so the static story stays on screen until the film
+  // can render in the same frame. (With next/dynamic it rendered nothing while loading: the page collapsed
+  // and grew back, a layout shift of about 0.5.)
+  const [Film, setFilm] = useState<ComponentType<FilmProps> | null>(null);
   const anchor = useRef<Anchor | null>(null);
 
   const switchTo = (m: Mode, r: FallbackReason | null) => {
@@ -54,7 +57,17 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
     const pre: FallbackReason | null = reduce ? "reduced-motion" : urlMode() === "off" ? "off" : preflight();
     if (pre) return switchTo("static", pre);
     if (!hasWebGL2(urlMode() !== "force")) return switchTo("static", "no-webgl2");
-    switchTo("film", null);
+    let dead = false;
+    import(/* webpackChunkName: "story-film" */ "./gl/story/StoryFilm")
+      .then((m) => {
+        if (dead || failed.current) return;
+        setFilm(() => m.StoryFilm);
+        switchTo("film", null);
+      })
+      .catch(() => !dead && switchTo("static", "error"));
+    return () => {
+      dead = true;
+    };
   }, [reduce]);
 
   // Keep the reader on the same chapter across a layout switch.
@@ -66,9 +79,9 @@ export function ScrollStory({ steps }: { steps: StoryStep[] }) {
     if (h) window.scrollBy(0, h.getBoundingClientRect().top - a.top);
   });
 
-  if (mode === "film") {
+  if (mode === "film" && Film) {
     return (
-      <StoryFilm
+      <Film
         steps={steps}
         onFallback={(r) => {
           failed.current = true;
