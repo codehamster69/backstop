@@ -20,6 +20,7 @@ export const baseConfig: KeeperConfig = {
   demoLineMinutes: 0,
   demoLinePct: 0.003,
   demoLineUsdc: 20,
+  musdcFaucetUrl: "",
   minLeadSecs: 6 * 3600,
   minFundLeadSecs: 900,
 };

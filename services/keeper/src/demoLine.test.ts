@@ -43,3 +43,21 @@ describe("demoLine", () => {
     expect(seededPm.some((a) => a === m.markets[0]!.pmMarket)).toBe(false);
   });
 });
+
+describe("faucet refill", () => {
+  it("asks the faucet once an hour when the wallet cannot seed the demo line", async () => {
+    const m = mockDeps({ spot: 100, config: { ...on, musdcFaucetUrl: "https://faucet.test/api" } });
+    m.deps.walletAddress = "Wallet111";
+    m.client.walletUsdcBalance.mockResolvedValueOnce(5).mockResolvedValue(1000);
+    const calls: unknown[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (u: string, i: { body: string }) => (calls.push([u, i.body]), { status: 200 })) as never;
+    try {
+      await demoLine(m.deps);
+      expect(calls).toHaveLength(1);
+      expect(m.client.depositLiquidity).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+});

@@ -60,6 +60,7 @@ export function loadConfig(env: Record<string, string | undefined>): KeeperConfi
     demoLineMinutes,
     demoLinePct,
     demoLineUsdc,
+    musdcFaucetUrl: env.MUSDC_FAUCET_URL || "",
     assets,
     liquidityByPct,
     weeklyLiquiditySource: weeklySource,
