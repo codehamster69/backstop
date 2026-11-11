@@ -146,8 +146,27 @@ export class ChainData implements DataLayer {
     return (await this.sdk()).maxCoverTokens(market, cap);
   }
 
+  /**
+   * Checks the things that most often make a signed transaction fail, so the visitor gets a specific message before the wallet opens:
+   * devnet SOL for fees and rent (each new market needs two token accounts) and enough test USDC.
+   */
+  private async preflight(needUsdc = 0): Promise<void> {
+    const wallet = this.wallet!.publicKey;
+    const lamports = await this.connection.getBalance(wallet, "confirmed").catch(() => null);
+    if (lamports !== null && lamports < 10_000_000) {
+      throw new Error("Your wallet has no devnet SOL for network fees. Get free devnet SOL at faucet.solana.com (choose Devnet), then try again.");
+    }
+    if (needUsdc > 0) {
+      const have = await this.getUsdcBalance(wallet);
+      if (have + 1e-6 < needUsdc) {
+        throw new Error(`Your wallet has ${have.toFixed(2)} test USDC and this needs ${needUsdc.toFixed(2)}. Use Get test USDC at the top of the page, then try again.`);
+      }
+    }
+  }
+
   async buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
     this.requireWallet();
+    await this.preflight(quote.premiumUsd);
     const sig = await (await this.sdk()).buyCover(quote, maxSlippageBps);
     this.invalidate();
     return sig;
@@ -155,6 +174,7 @@ export class ChainData implements DataLayer {
 
   async sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string> {
     this.requireWallet();
+    await this.preflight();
     const sig = await (await this.sdk()).sellCover(market, tokens, maxSlippageBps);
     this.invalidate();
     return sig;
@@ -162,6 +182,7 @@ export class ChainData implements DataLayer {
 
   async claim(market: TouchMarketView): Promise<string> {
     this.requireWallet();
+    await this.preflight();
     const sig = await (await this.sdk()).claim(market);
     this.invalidate();
     return sig;
@@ -170,6 +191,7 @@ export class ChainData implements DataLayer {
   // ---- underwriter -----------------------------------------------------------
   async vaultDeposit(usdc: number): Promise<string> {
     this.requireWallet();
+    await this.preflight(usdc);
     const sig = await (await this.sdk()).vaultDeposit(usdc);
     this.invalidate();
     return sig;
@@ -177,6 +199,7 @@ export class ChainData implements DataLayer {
 
   async vaultWithdraw(shares: number): Promise<string> {
     this.requireWallet();
+    await this.preflight();
     const sig = await (await this.sdk()).vaultWithdraw(shares);
     this.invalidate();
     return sig;

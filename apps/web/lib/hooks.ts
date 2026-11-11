@@ -90,7 +90,10 @@ function sameData(a: unknown, b: unknown): boolean {
 }
 
 export function messageOf(e: unknown): string {
-  return friendlyError(e instanceof Error ? e.message : String(e));
+  const raw = e instanceof Error ? `${e.name !== "Error" ? e.name + ": " : ""}${e.message}` : String(e);
+  // The raw error goes to the console so a screenshot plus the console is enough to diagnose a failure.
+  if (typeof console !== "undefined") console.error("[backstop] raw error:", e);
+  return friendlyError(raw);
 }
 
 export type TxState =

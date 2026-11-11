@@ -33,9 +33,15 @@ export function chainAwareSigner(adapter: AdapterLike | null | undefined, chain:
     const account = std?.accounts.find((a) => a.address === address);
     if (feature?.signTransaction && account && account.chains?.includes(chain)) {
       const bytes = "version" in tx ? (tx as VersionedTransaction).serialize() : (tx as Transaction).serialize({ requireAllSignatures: false, verifySignatures: false });
-      const [out] = await feature.signTransaction({ account, chain, transaction: bytes });
-      const signed = out!.signedTransaction;
-      return ("version" in tx ? VersionedTransaction.deserialize(signed) : Transaction.from(signed)) as T;
+      try {
+        const [out] = await feature.signTransaction({ account, chain, transaction: bytes });
+        const signed = out!.signedTransaction;
+        return ("version" in tx ? VersionedTransaction.deserialize(signed) : Transaction.from(signed)) as T;
+      } catch (e) {
+        // A wallet that lists the chain but chokes on it still gets a plain signature request below. A refusal by the person ends it.
+        if (/reject|cancel|denied|declined/i.test(e instanceof Error ? `${e.name} ${e.message}` : String(e))) throw e;
+        console.warn("[backstop] wallet refused the devnet chain, retrying without it:", e);
+      }
     }
     if (!adapter?.signTransaction) throw new Error("This wallet cannot sign transactions.");
     return (await adapter.signTransaction(tx as never)) as T;
