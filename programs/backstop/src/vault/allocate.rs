@@ -5,9 +5,9 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::*;
 use crate::errors::BackstopError;
-use crate::events::Allocated;
-use crate::state::{Allocation, Config, TouchMarket, Vault};
-use crate::vault::pm_amm_lp;
+use crate::events::{Allocated, EpochValueSnapshot};
+use crate::state::{Allocation, Config, RiskState, TouchMarket, Vault};
+use crate::vault::{math, pm_amm_lp};
 
 #[derive(Accounts)]
 pub struct Allocate<'info> {
@@ -81,6 +81,33 @@ pub struct Allocate<'info> {
     pub system_program: Program<'info, System>,
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
+
+    /// Risk limits and outstanding payouts (UP01). Last so older clients can append it.
+    #[account(mut, seeds = [RISK_SEED], bump = risk.bump)]
+    pub risk: Box<Account<'info, RiskState>>,
+}
+
+/// UP01 caps. The base is the vault value (liquid USDC + outstanding payouts) at the first
+/// `allocate` of the epoch: deposits and withdrawals are closed while Live and payouts do not
+/// change value, so it is the value the epoch started with. After this allocation the vault
+/// must keep `reserve_bps` of that value liquid, and one allocation may not exceed
+/// `max_allocation_bps` of it.
+fn check_risk_limits(risk: &mut RiskState, epoch: u64, liquid: u64, amount: u64) -> Result<()> {
+    if !risk.snapshot_set || risk.value_epoch != epoch {
+        risk.epoch_value = math::vault_value(liquid, risk.payouts_outstanding)?;
+        risk.value_epoch = epoch;
+        risk.snapshot_set = true;
+        emit!(EpochValueSnapshot {
+            epoch,
+            value: risk.epoch_value
+        });
+    }
+    let max_one = math::bps_of(risk.epoch_value, risk.max_allocation_bps)?;
+    require!(amount <= max_one, BackstopError::AllocationTooLarge);
+    let min_liquid = math::bps_of(risk.epoch_value, risk.reserve_bps)?;
+    // liquid >= amount was checked by the caller.
+    require!(liquid - amount >= min_liquid, BackstopError::ReserveTooLow);
+    Ok(())
 }
 
 pub fn handler(ctx: Context<Allocate>, amount: u64) -> Result<()> {
@@ -107,6 +134,12 @@ pub fn handler(ctx: Context<Allocate>, amount: u64) -> Result<()> {
         ctx.accounts.vault_usdc.amount >= amount,
         BackstopError::InsufficientVaultBalance
     );
+    check_risk_limits(
+        &mut ctx.accounts.risk,
+        ctx.accounts.vault.epoch,
+        ctx.accounts.vault_usdc.amount,
+        amount,
+    )?;
 
     let m = pm_amm_lp::read_market(&ctx.accounts.pm_market.to_account_info())?;
     require_keys_eq!(

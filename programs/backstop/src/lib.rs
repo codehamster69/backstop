@@ -135,4 +135,40 @@ pub mod backstop {
     pub fn abandon_allocation(ctx: Context<AbandonAllocation>) -> Result<()> {
         vault::abandon_allocation::handler(ctx)
     }
+
+    // ---- payout at the touch and vault risk limits (UP01) ----
+
+    /// Admin only. Creates `RiskState` if missing and sets the vault risk limits.
+    pub fn set_risk_params(
+        ctx: Context<SetRiskParams>,
+        reserve_bps: u16,
+        max_allocation_bps: u16,
+        deposit_cap: u64,
+        payout_fee_bps: u16,
+    ) -> Result<()> {
+        vault::set_risk_params::handler(
+            ctx,
+            reserve_bps,
+            max_allocation_bps,
+            deposit_cap,
+            payout_fee_bps,
+        )
+    }
+
+    /// Permissionless. After a latched touch and before resolution, the vault buys `amount`
+    /// YES at 1 USDC (minus `payout_fee_bps`), paid to the YES account's owner. Authorized by
+    /// the holder's signature or a delegation to `PayoutAuthority`.
+    pub fn payout(ctx: Context<Payout>, amount: u64) -> Result<()> {
+        vault::payout::handler(ctx, amount)
+    }
+
+    /// Permissionless. After pm-AMM resolves YES, claims the payout YES into the vault.
+    pub fn collect_payout(ctx: Context<CollectPayout>) -> Result<()> {
+        vault::collect_payout::handler(ctx)
+    }
+
+    /// Admin only. Writes off payout YES of a market that cannot resolve YES.
+    pub fn abandon_payout(ctx: Context<AbandonPayout>) -> Result<()> {
+        vault::abandon_payout::handler(ctx)
+    }
 }

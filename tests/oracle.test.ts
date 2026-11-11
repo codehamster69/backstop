@@ -37,6 +37,7 @@ import {
   sweepFeesIx,
   tokenBalance,
   touchMarketPda,
+  safePriceUpdate,
   writePriceUpdate,
 } from "./harness/backstop";
 
@@ -57,6 +58,7 @@ function createMarket(env: Env, p: { marketId: bigint; direction: number; barrie
     endTs: p.endTs ?? END_TS,
     initialPriceBps: 3416,
     name: p.direction === DOWN ? "SOL<=142.50 by 2027-01-15 08:00Z" : "SOL>=165.00 by 2027-01-15 08:00Z",
+    priceUpdate: safePriceUpdate(env.svm, SOL_FEED, p.direction, p.barrierE8),
   });
   const res = send(env.svm, [ix], signer);
   const pmMarket = pmMarketAccounts(p.marketId).market;
@@ -149,7 +151,7 @@ describe("create_touch_market", () => {
     expectErr(
       sendFail(
         env.svm,
-        [createTouchMarketIx({ keeper: env.keeper.publicKey, collateralMint: env.usdc, marketId: 5n, feedId: SOL_FEED, direction: DOWN, barrierE8: 1n, endTs: END_TS, initialPriceBps: 5000, name: "x" })],
+        [createTouchMarketIx({ keeper: env.keeper.publicKey, collateralMint: env.usdc, marketId: 5n, feedId: SOL_FEED, direction: DOWN, barrierE8: 1n, endTs: END_TS, initialPriceBps: 5000, name: "x", priceUpdate: safePriceUpdate(env.svm, SOL_FEED, DOWN, 1n) })],
         env.keeper,
       ),
       "MarketIdTooLow",
@@ -159,13 +161,13 @@ describe("create_touch_market", () => {
   it("non-keeper cannot create a market (test 8)", () => {
     const env = setupEnv();
     const other = fundedKeypair(env.svm);
-    const ix = createTouchMarketIx({ keeper: other.publicKey, collateralMint: env.usdc, marketId: 1n, feedId: SOL_FEED, direction: DOWN, barrierE8: DOWN_BARRIER, endTs: END_TS, initialPriceBps: 5000, name: "x" });
+    const ix = createTouchMarketIx({ keeper: other.publicKey, collateralMint: env.usdc, marketId: 1n, feedId: SOL_FEED, direction: DOWN, barrierE8: DOWN_BARRIER, endTs: END_TS, initialPriceBps: 5000, name: "x", priceUpdate: safePriceUpdate(env.svm, SOL_FEED, DOWN, DOWN_BARRIER) });
     expectErr(sendFail(env.svm, [ix], other), "NotKeeper");
   });
 
   it("rejects bad direction, barrier and end_ts", () => {
     const env = setupEnv();
-    const base = { keeper: env.keeper.publicKey, collateralMint: env.usdc, marketId: 1n, feedId: SOL_FEED, direction: DOWN, barrierE8: DOWN_BARRIER, endTs: END_TS, initialPriceBps: 5000, name: "x" };
+    const base = { keeper: env.keeper.publicKey, collateralMint: env.usdc, marketId: 1n, feedId: SOL_FEED, direction: DOWN, barrierE8: DOWN_BARRIER, endTs: END_TS, initialPriceBps: 5000, name: "x", priceUpdate: safePriceUpdate(env.svm, SOL_FEED, DOWN, DOWN_BARRIER) };
     expectErr(sendFail(env.svm, [createTouchMarketIx({ ...base, direction: 2 })], env.keeper), "InvalidDirection");
     expectErr(sendFail(env.svm, [createTouchMarketIx({ ...base, barrierE8: 0n })], env.keeper), "InvalidBarrier");
     expectErr(sendFail(env.svm, [createTouchMarketIx({ ...base, endTs: START_TS })], env.keeper), "InvalidEndTs");

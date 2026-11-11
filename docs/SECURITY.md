@@ -89,9 +89,11 @@ Response: the admin rotates the keeper with `set_config`, and uses `abandon_allo
 markets that should not hold the vault hostage.
 
 Recommended follow-ups (interface changes, not made here; SPEC owner decides):
-- `create_touch_market` takes a Pyth price account and rejects a barrier already crossed,
-  and caps `end_ts` (for example 30 days).
-- An admin-set cap per allocation (fraction of vault USDC) in `Config`.
+- Done in UP01: `create_touch_market` takes a Pyth price account, rejects a barrier already
+  crossed and a price older than 120 s, and caps `end_ts` at 30 days.
+- Done in UP01: admin-set `max_allocation_bps` and `reserve_bps` (in the new `RiskState` PDA,
+  not `Config`) cap each allocation and keep a liquid reserve. UP01's own new surface
+  (`payout`, `collect_payout`, `abandon_payout`, `set_risk_params`) is reviewed in UP02.
 - `Allocation.abandoned` flag so a written-off LP position can be recovered by `settle`
   later instead of needing an upgrade.
 

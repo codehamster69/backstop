@@ -9,7 +9,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "fixtures": "node scripts/dump-fixtures.mjs",
+    "fixtures": "node scripts/dump-fixtures.mjs && node scripts/dump-devnet-accounts.mjs",
     "keeper": "pnpm --filter @backstop/keeper build && node services/keeper/dist/cli.js"
   },
   "devDependencies": {
