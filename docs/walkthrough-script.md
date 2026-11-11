@@ -1,6 +1,6 @@
 # Code walkthrough script (5 minutes maximum)
 
-Voice lines are the quoted paragraphs that start with `>`. They total about 450 words, about 3 minutes at 150 words per minute, leaving time for scrolling and the terminal. Record the screen in an editor with the repo open. Each scene names the file to show. Scenes marked **LATER PASS** wait for UP04 (hosted keeper) or UP08 (mainnet).
+Voice lines are the quoted paragraphs that start with `>`. They total about 450 words, about 3 minutes at 150 words per minute, leaving time for scrolling and the terminal. Record the screen in an editor with the repo open. Each scene names the file to show.
 
 ## 1. Layout (0:00 to 0:25)
 
@@ -42,7 +42,7 @@ Show: `docs/SECURITY.md` findings table.
 
 Show: `services/keeper/src/tick.ts`, then https://backstop.hokora.xyz/status.
 
-> The keeper is a stateless loop: list markets, record touches, pay touched holders, resolve, settle, sweep. It cannot resolve any way except by the price. **LATER PASS:** once hosted, say "It runs always-on on Railway, and this page is its public health." Until then say "It runs from a script today, and hosting is the next step."
+> The keeper is a stateless loop: list markets, record touches, pay touched holders, resolve, settle, sweep. It cannot resolve any way except by the price. It runs always-on on Railway, and this page is its public health.
 
 ## 8. Close (4:40 to 5:00)
 

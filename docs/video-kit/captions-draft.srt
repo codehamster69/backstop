@@ -88,7 +88,7 @@ Underwriters can lose money, so the vault is small on purpose.
 
 23
 00:02:32,000 --> 00:02:40,000
-There are no outside users yet, and we say so." Final line once UP08 and UP09 are real: "On mainnet, N wallets have made N trades for N dollars, which is N percent of everything ever traded on pm-AMM."
+There are no outside users yet, and we say so.
 
 24
 00:02:40,000 --> 00:02:45,000

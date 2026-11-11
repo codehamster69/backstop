@@ -1,6 +1,6 @@
 # Pitch video script (3 minutes maximum)
 
-Voice lines are the quoted paragraphs that start with `>`. They total about 335 words, about 2 minutes 15 seconds at 150 words per minute, with the sting and end card filling the rest. Scenes marked **LATER PASS** depend on UP08 (mainnet) and UP09 (traction); until they are real, record the fallback line given in the scene. Never say anything the live product does not do.
+Voice lines are the quoted paragraphs that start with `>`. They total about 335 words, about 2 minutes 15 seconds at 150 words per minute, with the sting and end card filling the rest. The scene marked **LATER PASS** depends on UP09 (devnet traction); until it is real, record the line as written. Never say anything the live product does not do.
 
 Say "cover", "cover line" and "premium", never "YES token" or "barrier" (system names are for the walkthrough). Say "devnet" and "test money" out loud while on devnet. Shot-by-shot URLs and clicks: [video-kit/shot-list.md](video-kit/shot-list.md).
 
@@ -40,11 +40,11 @@ Picture: Underwrite page.
 
 > Someone takes the other side. Underwriters deposit USDC into a vault. A third stays liquid to pay touches, no market gets more than a fifth, and the creator half of every swap fee comes back to the vault. Underwriters can lose money, so the vault is small on purpose.
 
-## 7. Mainnet numbers (2:25 to 2:40) **LATER PASS**
+## 7. Where it runs today (2:25 to 2:40)
 
-Picture: `pnpm --filter @backstop/scripts stats` output, mainnet.
+Picture: `pnpm --filter @backstop/scripts stats` output.
 
-> Fallback until mainnet exists: "Today this runs on devnet with test money. There are no outside users yet, and we say so." Final line once UP08 and UP09 are real: "On mainnet, N wallets have made N trades for N dollars, which is N percent of everything ever traded on pm-AMM."
+> Today this runs on devnet with test money, on purpose. Mainnet is the step after the hackathon. There are no outside users yet, and we say so. **LATER PASS** (UP09): if there are outside devnet wallets by recording day, replace the last sentence with their count.
 
 ## 8. The ask and close (2:40 to 3:00)
 
