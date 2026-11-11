@@ -37,7 +37,7 @@ export {
   type ConfigAccount,
   type TouchMarketAccount,
 } from "./accounts";
-export { poolAt, poolPrice, poolDepth, yesForUsdc, usdcForYes, usdcForSellingYes, type Pool } from "./curve";
+export { poolAt, poolPrice, poolDepth, yesForUsdc, usdcForYes, maxYesFillable, usdcForSellingYes, type Pool } from "./curve";
 export type {
   AnchorWallet,
   ClientOptions,

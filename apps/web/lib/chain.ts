@@ -142,6 +142,10 @@ export class ChainData implements DataLayer {
     return (await this.sdk()).quoteCover(market, tokens);
   }
 
+  async maxCover(market: TouchMarketView, cap: number): Promise<number> {
+    return (await this.sdk()).maxCoverTokens(market, cap);
+  }
+
   async buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
     this.requireWallet();
     const sig = await (await this.sdk()).buyCover(quote, maxSlippageBps);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { coverTokens, marketName, selectCoverMarket, type CoverQuote, type PerpPosition, type TouchMarketView } from "@backstop/core";
+import { CLUSTER } from "@/lib/config";
 import { liqDistance, missingBarrierMessage } from "@/lib/cover";
 import { countdown, distanceFrac, pct, price, usd } from "@/lib/format";
 import { messageOf, useNow, useTx } from "@/lib/hooks";
@@ -118,6 +119,8 @@ function PriceRail({ pos, spot, barrier, coveragePct }: { pos: PerpPosition; spo
   );
 }
 
+const MIN_LEAD_SECS = 6 * 3600;
+
 type Snap = { tokens: number; premium: number; barrier: number; endTs: number; asset: string; insured: string };
 
 export function PositionCard({
@@ -139,9 +142,32 @@ export function PositionCard({
   const [snap, setSnap] = useState<Snap | null>(null);
   const tx = useTx();
 
-  const market = useMemo(() => selectCoverMarket(pos, markets, now), [pos, markets, Math.floor(now / 60)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lines about to expire are not worth selling cover on (a few hours of protection, thin pools), so prefer lines with at least MIN_LEAD left.
+  const market = useMemo(() => {
+    const roomy = markets.filter((m) => m.endTs - now >= MIN_LEAD_SECS);
+    return selectCoverMarket(pos, roomy, now) ?? selectCoverMarket(pos, markets, now);
+  }, [pos, markets, Math.floor(now / 60)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tokens = useMemo(() => coverTokens(pos, coveragePct / 100), [pos, coveragePct]);
   const marketAddr = market?.address;
+  // Most cover the chosen line can fill right now (null until known). Caps the slider so a visitor can only ask for what exists.
+  const [maxFill, setMaxFill] = useState<number | null>(null);
+  useEffect(() => {
+    setMaxFill(null);
+    if (!market) return;
+    let cancelled = false;
+    data
+      .maxCover(market, pos.collateralUsd)
+      .then((n) => !cancelled && setMaxFill(n))
+      .catch(() => !cancelled && setMaxFill(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [data, marketAddr, pos.collateralUsd]); // eslint-disable-line react-hooks/exhaustive-deps
+  const capPct = maxFill == null ? 100 : Math.min(100, Math.floor(((maxFill / pos.collateralUsd) * 100) / 5) * 5);
+  const soldOut = maxFill != null && capPct < 25;
+  useEffect(() => {
+    if (!soldOut && coveragePct > capPct) setCoveragePct(Math.max(25, capPct));
+  }, [capPct, soldOut, coveragePct]);
 
   // A new market invalidates the old quote; a new amount keeps it on screen (so the numbers roll) until the next one arrives.
   useEffect(() => {
@@ -150,7 +176,7 @@ export function PositionCard({
 
   useEffect(() => {
     setQuoteError(null);
-    if (!market || !(tokens > 0)) return;
+    if (!market || !(tokens > 0) || soldOut || tokens > (maxFill ?? Infinity)) return;
     let cancelled = false;
     const t = setTimeout(() => {
       data
@@ -162,7 +188,7 @@ export function PositionCard({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [data, market, tokens]);
+  }, [data, market, tokens, soldOut, maxFill]);
 
   const fresh = quote != null && quote.tokens === tokens;
   const dist = liqDistance(pos, spot);
@@ -212,7 +238,7 @@ export function PositionCard({
             ["Entry", price(pos.entryPrice), undefined, undefined],
             ["Mark", <Tick key="m" value={price(spot)} />, undefined, undefined],
             ["Liquidation", price(pos.liqPrice), "text-flare", "liq-price"],
-            ["Distance to liquidation", pct(dist), dist < 0.05 ? "text-flare" : "text-bone", "liq-distance"],
+            ["Distance to liquidation", dist <= 0 ? "Past it" : pct(dist), dist < 0.05 ? "text-flare" : "text-bone", "liq-distance"],
           ].map(([k, v, tone, id]) => (
             <div key={k as string}>
               <span className="block text-[13px] text-mist">{k}</span>
@@ -224,6 +250,11 @@ export function PositionCard({
         </div>
 
         <PriceRail pos={pos} spot={spot} barrier={market?.barrier ?? null} coveragePct={coveragePct} />
+        {dist <= 0 && (
+          <div className="mt-3">
+            <ErrorNote message={`At the current mark of ${price(spot)}, this position is already at or past its liquidation price of ${price(pos.liqPrice)}. Check the entry and liquidation prices you entered.`} />
+          </div>
+        )}
         {market && (
           <p className="t-fine mt-1.5">
             Your cover line sits {pct(barrierGap)} before your liquidation price, so the cover is already paid when the position goes.
@@ -241,14 +272,26 @@ export function PositionCard({
             <h4 className="t-h3">No cover line fits this position yet</h4>
             <p className="text-sm text-mist">{missingBarrierMessage(pos, markets, spot, now)}</p>
           </div>
+        ) : soldOut ? (
+          <div data-testid="sold-out" className="flex h-full flex-col justify-center gap-2">
+            <h4 className="t-h3">This cover line is nearly sold out</h4>
+            <p className="text-sm text-mist">
+              It can fill about {usd(maxFill ?? 0)} of cover right now, less than the smallest amount we sell for this position. More is listed at the next listing, 08:00 UTC.
+            </p>
+          </div>
         ) : (
           <div className="flex flex-col">
             <p className="t-deal mb-[22px]" data-testid="deal-sentence">
-              Pay{" "}
-              <b className="num font-normal text-bone">
-                {quote ? <RollingNumber value={quote.premiumUsd} format={usd} /> : <Spinner />}
-              </b>{" "}
-              now. Get{" "}
+              {quote ? (
+                <>
+                  Pay{" "}
+                  <b className="num font-normal text-bone">
+                    <RollingNumber value={quote.premiumUsd} format={usd} />
+                  </b>{" "}
+                  now.{" "}
+                </>
+              ) : null}
+              Get{" "}
               <b className="num font-normal text-brass">
                 <RollingNumber value={tokens} format={usd} />
               </b>{" "}
@@ -266,10 +309,10 @@ export function PositionCard({
               data-testid="coverage-slider"
               type="range"
               min={25}
-              max={100}
+              max={capPct}
               step={5}
               value={coveragePct}
-              style={{ "--fill": `${((coveragePct - 25) / 75) * 100}%` } as CSSProperties}
+              style={{ "--fill": `${capPct > 25 ? ((coveragePct - 25) / (capPct - 25)) * 100 : 100}%` } as CSSProperties}
               onChange={(e) => {
                 setCoveragePct(Number(e.target.value));
                 setSnap(null);
@@ -278,8 +321,13 @@ export function PositionCard({
             />
             <div className="num flex justify-between text-xs text-fog">
               <span>25%</span>
-              <span>100%</span>
+              <span>{capPct}%</span>
             </div>
+            {capPct < 100 && (
+              <p className="t-fine mt-1.5" data-testid="fill-cap">
+                This cover line can fill up to {usd(maxFill ?? 0)} right now, so the slider stops at {capPct}% of collateral.
+              </p>
+            )}
 
             <div className="num my-[18px] border-t border-seam">
               <div className="kv">
@@ -371,6 +419,7 @@ export function PositionCard({
               )}
             </div>
 
+            {CLUSTER === "devnet" && <p className="t-fine mt-3">Backstop runs on Solana devnet. Set your wallet to Devnet before you sign.</p>}
             <p className="t-fine mt-3">Cover pays at expiry. After a touch the cover token trades near 1 USDC, so you can sell it sooner.</p>
           </div>
         )}

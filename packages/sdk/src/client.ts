@@ -40,7 +40,7 @@ import {
   assetForFeed,
   feedIdFor,
 } from "./constants";
-import { poolAt, poolDepth, poolPrice, usdcForSellingYes, usdcForYes, type Pool } from "./curve";
+import { maxYesFillable, poolAt, poolDepth, poolPrice, usdcForSellingYes, usdcForYes, type Pool } from "./curve";
 import {
   allocationPda,
   authorityUsdcAta,
@@ -194,6 +194,13 @@ export class BackstopClient {
     if (!q) throw new Error("not enough liquidity in the market for that many tokens");
     const premiumUsd = q.amountIn / USDC_UNIT;
     return { market, tokens, premiumUsd, avgPrice: premiumUsd / tokens, priceImpact: q.priceImpact };
+  }
+
+  /** Most cover (USDC paid on a touch) this market can fill right now, up to `cap`. 0 when the market has no liquidity. */
+  async maxCoverTokens(market: TouchMarketView, cap: number): Promise<number> {
+    const pool = await this.fetchPool(market);
+    if (!pool) return 0;
+    return Math.floor((maxYesFillable(pool, Math.round(cap * USDC_UNIT)) / USDC_UNIT) * 100) / 100;
   }
 
   /** Estimated USDC proceeds (after the 2% fee) for selling `tokens` YES tokens now. */

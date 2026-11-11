@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import type { Asset, PerpPosition } from "@backstop/core";
-import { parseManualPosition, type ManualInput } from "@/lib/cover";
+import { exampleManual, parseManualPosition, type ManualInput } from "@/lib/cover";
 import { ErrorNote } from "./ui";
 
 const EMPTY: ManualInput = { asset: "SOL", side: "long", sizeUsd: "", collateralUsd: "", entryPrice: "", liqPrice: "" };
 
-export function ManualForm({ onAdd }: { onAdd: (p: PerpPosition) => void }) {
+export function ManualForm({ onAdd, spots }: { onAdd: (p: PerpPosition) => void; spots?: Partial<Record<Asset, number>> }) {
   const [f, setF] = useState<ManualInput>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof ManualInput) => (v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -21,7 +21,7 @@ export function ManualForm({ onAdd }: { onAdd: (p: PerpPosition) => void }) {
   }
 
   function example() {
-    setF({ asset: "SOL", side: "long", sizeUsd: "5000", collateralUsd: "500", entryPrice: "150", liqPrice: "136.5" });
+    setF(exampleManual(f.asset as Asset, f.side === "short" ? "short" : "long", spots?.[f.asset as Asset]));
     setError(null);
   }
 

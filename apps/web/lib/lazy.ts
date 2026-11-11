@@ -33,6 +33,9 @@ export class LazyChainData implements DataLayer {
   quoteCover(market: TouchMarketView, tokens: number): Promise<CoverQuote> {
     return this.chain().then((c) => c.quoteCover(market, tokens));
   }
+  maxCover(market: TouchMarketView, cap: number): Promise<number> {
+    return this.chain().then((c) => c.maxCover(market, cap));
+  }
   buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
     return this.chain().then((c) => c.buyCover(quote, maxSlippageBps));
   }

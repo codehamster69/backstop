@@ -361,6 +361,10 @@ export class MockData implements DataLayer {
     return priceCover(market, tokens);
   }
 
+  async maxCover(_market: TouchMarketView, cap: number): Promise<number> {
+    return cap;
+  }
+
   async buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
     const owner = this.requireOwner();
     this.seed(owner);
