@@ -7,7 +7,7 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 | | |
 |---|---|
 | Live app | https://backstop.hokora.xyz (devnet, test funds only) |
-| Network | Solana **devnet** only. Backstop is not deployed on mainnet. |
+| Network | Solana **devnet** (test money). Not deployed on mainnet yet: see [What is not done yet](#what-is-not-done-yet). |
 | Backstop program (devnet) | [`DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa`](https://explorer.solana.com/address/DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa?cluster=devnet) |
 | pm-AMM (not ours) | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
 | Pyth receiver (not ours) | `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ` |
@@ -17,9 +17,11 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 
 ## The pitch
 
-A perp trader can lose a whole position to a brief wick, and nothing sells protection against it. Backstop does. A cover is the YES token of a binary prediction market on [pm-AMM](https://github.com/sparkfun-labs/pm-amm): it pays 1 USDC per token if a Pyth price touches a barrier near your liquidation price before expiry. Our program creates those markets, is their only resolver, and resolves them from Pyth prices with no human involved. Underwriters fund the markets through a vault and earn the creator half of the swap fees.
+A 20x SOL long was liquidated by a wick on 28 of the last 180 days, and on 13 of those the price was back above the line within an hour. (Wick report from Pyth 1-minute history, method and caveats in [apps/web/lib/wick-report.json](apps/web/lib/wick-report.json); venues add fees and use their own mark price.) Nothing sells protection against that. Backstop does.
 
-Paste a wallet, Backstop reads its Jupiter Perps positions, picks the market whose cover line sits at your liquidation price, and quotes the premium. Cover pays at expiry, not at the touch. After a touch the cover trades near 1 USDC, so you can also sell it early.
+A cover is the YES token of a binary prediction market on [pm-AMM](https://github.com/sparkfun-labs/pm-amm): it pays 1 USDC per token if a Pyth price touches a barrier near your liquidation price before expiry. Our program creates those markets, is their only resolver, and resolves them from Pyth prices with no human involved. Underwriters fund the markets through a vault and earn the creator half of the swap fees.
+
+Paste a wallet, Backstop reads its Jupiter Perps positions, picks the market whose cover line sits at your liquidation price, and quotes the premium. **Cover pays at the touch.** pm-AMM cannot resolve before expiry, so once a touch is latched the vault buys the now-certain YES from you at 1 USDC out of a reserve it keeps liquid, and claims the winnings at expiry. If the reserve is empty, cover pays at expiry as before, and you can always sell the YES early.
 
 ## How it works
 
@@ -35,6 +37,7 @@ Paste a wallet, Backstop reads its Jupiter Perps positions, picks the market who
    |                                 |                               |                |
    |          anyone: resolve() -- YES if touched, else NO after grace -> resolve_market
    |                                 |                               |                |
+   |<- payout (vault buys touched YES at 1 USDC, keeper signs via delegate, no click)
    |-- claim_winnings -----------------------------------------------> pays 1 USDC / YES
    |                                 |                               |
    |   fees: creator half of the 2% swap fee -> MarketAuthority ATA -> sweep_fees -> vault -> underwriters
@@ -44,39 +47,50 @@ Paste a wallet, Backstop reads its Jupiter Perps positions, picks the market who
 2. A trader buys YES tokens with a normal pm-AMM swap. Backstop is not in the trade path.
 3. If the price crosses the barrier, anyone can post a verified Pyth price update to `record_touch`. pm-AMM cannot resolve before `end_ts`, so the touch is latched and applied at expiry.
 4. `resolve` is permissionless. It resolves YES if touched, and NO only after `end_ts` plus a grace period, so a late proof of a touch inside the window still counts.
-5. Underwriters deposit USDC in a share-based vault. The keeper allocates it to markets as pm-AMM liquidity, and `settle` claims it back after resolution.
+5. **Payout at the touch.** At purchase the buy approves the `PayoutAuthority` PDA as delegate on the trader's YES. After a touch, the keeper calls `payout`: the vault takes the YES and pays 1 USDC from its liquid reserve (30% of the vault is kept unallocated, no allocation may exceed 20%). After resolution, `collect_payout` claims the 1 USDC per YES from pm-AMM. Opting out revokes the delegation. Why it is safe: a latched touch cannot be undone and only our PDA can resolve, so every YES the vault buys is certain to pay ([docs/SECURITY.md](docs/SECURITY.md), UP02 review).
+6. Underwriters deposit USDC in a share-based vault. The keeper allocates it to markets as pm-AMM liquidity, and `settle` claims it back after resolution.
 
 The full contract is [docs/SPEC.md](docs/SPEC.md). How the pieces fit is [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## What works today
 
-Everything below is on devnet. Numbers come from [`scripts/stats.ts`](scripts/stats.ts); the run used here is saved in [docs/stats-snapshot.txt](docs/stats-snapshot.txt).
+Everything below is on devnet with test money. Usage numbers come from [`scripts/stats.ts`](scripts/stats.ts); the snapshot is [docs/stats-snapshot.txt](docs/stats-snapshot.txt).
 
-- The program (oracle and vault modules), the TypeScript SDK, the keeper, and the web app are built and merged.
-- The keeper has created SOL touch markets on devnet, recorded touches from Pyth, and resolved them.
-- An end-to-end script ran the full path on devnet for both outcomes, including the vault: [`scripts/e2e-devnet.ts`](scripts/e2e-devnet.ts) Proof on devnet:
+- The program (oracle, vault and payout), the TypeScript SDK, the keeper and the web app are built and merged. The app is hosted at https://backstop.hokora.xyz and redeploys from `main`.
+- Browser wallet flows (buy, sell, vault deposit and withdraw) pass on the live site with a MetaMask-like test wallet (`apps/web/scripts/e2e-wallet.mjs`), and Rohan bought cover from his own wallet.
+- The landing page shows the wick report, live cover prices and a proof panel; risks, fees and terms pages and a keeper `/status` page are live.
+- **Payout at the touch, proven on devnet.** Run of Nov 11, 2026: the trader bought cover and approved the delegate, `record_touch` latched the touch, and the keeper paid the trader 19.999986 USDC for 19.999986 YES with no trader signature; the vault later collected the same amount from pm-AMM. Signatures are in the table below.
+- The older end-to-end script ([`scripts/e2e-devnet.ts`](scripts/e2e-devnet.ts)) ran both outcomes through the vault (touched and lapsed).
 
   | Outcome | Step | Signature |
   |---|---|---|
-  | Touched, paid | `record_touch` | [`3X9Ghe2Z...NBiM`](https://explorer.solana.com/tx/3X9Ghe2Z3P68ABYkwZbc3uwrw4MYYtE2pmG9ef6geBUxxBoe8TiXbK3SoU6waMg1pvyQwAigStjNegrJwMZZNBiM?cluster=devnet) |
-  | Touched, paid | `resolve` | [`sTEXZUrt...Xq1r`](https://explorer.solana.com/tx/sTEXZUrthJo1bLTzK3zkkxx4vZK82i1UeXMhkAL2FVnh7mMKjwweSn3fsg4Uybuh1TD1xuXG9f4wNJ2xCsXXq1r?cluster=devnet) |
-  | Touched, paid | `claim_winnings` | [`7BQLbEaH...PN1Y`](https://explorer.solana.com/tx/7BQLbEaHn3MY2XKYvWb1mRdMSevrHM9zPiNsK1AQjwUn2HKGfkxxYgwWMSEZKuE7iwNu9nRYxhR9wuSx6gPPN1Y?cluster=devnet) |
-  | Lapsed | `resolve` | [`3q2x4z7T...eaNC`](https://explorer.solana.com/tx/3q2x4z7TdCo3jtjgRRWanZbQPbPKf3qZNSJYLQPRwTzwTyZ6Ee8GK4NhqfXzKwQzn8vqqanEmKLSvu6P3dPreaNC?cluster=devnet) |
-  | Lapsed | vault `settle` | [`NAuUb5VS...njtS`](https://explorer.solana.com/tx/NAuUb5VSP1tp6inW1knKht7op23UFfMhY3tGqPNeb8MzyX5WYmhpQmAxeLQbaojKnvQNyxHurtPMyRRG4QWnjtS?cluster=devnet) |
+  | Touched, paid at the touch | `record_touch` | [`3z8698km...KNym`](https://explorer.solana.com/tx/3z8698kmpKiKqxPfYyyCDs2Y9an4bRrweucwrrUtSrg8TAZP79vj5D3guGRJF7jxPHmDjp1A3cLuHYESX4FFNKym?cluster=devnet) |
+  | Touched, paid at the touch | `payout` (keeper, delegated) | [`pougngrE...4dbr`](https://explorer.solana.com/tx/pougngrERjv7bMqNNACM4Gn5YghECxGvQddRfTPS7YsH3M7UBQ6U1k1SrbY1ByBo2iHhkV4fqvCjBsd6YXT4dbr?cluster=devnet) |
+  | Touched, paid at the touch | `resolve` | [`2QU34RHg...DJ8`](https://explorer.solana.com/tx/2QU34RHgpxJ34znyTrXXgbbnMPYxYk8KWhio8yS8Kf9JNMg1kXjWPwtVEcwzyFgwJLHvp5s8LeDFxJ9ny73mLDJ8?cluster=devnet) |
+  | Touched, paid at the touch | `collect_payout` | [`V7gDRVJ8...bZ3p`](https://explorer.solana.com/tx/V7gDRVJ8mPaEHYMM8f1szML6NDDdxeMr3oqbCfZ2C9d1Lr5SGA7roHyCZUodMjdLqoAhPEHompkPKKU1YJtbZ3p?cluster=devnet) |
+  | Touched (earlier run) | `claim_winnings` | [`7BQLbEaH...PN1Y`](https://explorer.solana.com/tx/7BQLbEaHn3MY2XKYvWb1mRdMSevrHM9zPiNsK1AQjwUn2HKGfkxxYgwWMSEZKuE7iwNu9nRYxhR9wuSx6gPPN1Y?cluster=devnet) |
+  | Lapsed (earlier run) | `resolve` | [`3q2x4z7T...eaNC`](https://explorer.solana.com/tx/3q2x4z7TdCo3jtjgRRWanZbQPbPKf3qZNSJYLQPRwTzwTyZ6Ee8GK4NhqfXzKwQzn8vqqanEmKLSvu6P3dPreaNC?cluster=devnet) |
 
-- Usage so far is our own testing: at the last run, 13 markets, 6 swaps and about $26 of mock-USDC volume, all from our own wallets. There are no outside users yet and no mainnet figures, because there is no mainnet deployment.
+- Usage so far is our own testing (13 markets, 6 swaps and about $26 of mock-USDC volume at the Nov 11 snapshot, all from our own wallets). **There are no outside users and no mainnet figures.**
+
+## What is not done yet
+
+Each item is owned by a work package and will be filled in only when it is real.
+
+- **Always-on keeper (UP04):** the code is merged; hosting on Railway is in progress. Until it is live, expiries on devnet are resolved by hand with `keeper-maintain-devnet.ts`.
+- **One-click test-money trial (UP07), traction run (UP09):** not started. No outside wallet has used Backstop.
+- **Mainnet (UP08):** not deployed. It needs the owner's approval and funds.
 
 ## Honest limits
 
-- **Devnet only.** No real money has moved through Backstop. A mainnet launch needs the owner's approval and has not happened.
-- **Browser wallet signing is untested on devnet.** The buy, sell, deposit and withdraw flows were run through the SDK with a script, which is the same code path the UI calls, but nobody has clicked through them with a real wallet extension yet.
-- **The 3D hero and the scroll film have not been watched on a real GPU or a phone.** They were built and captured on a machine without a GPU. A flat fallback exists.
-- **A stolen keeper key is the biggest open risk.** It can create mispriced markets and allocate vault money into them, which can drain allocated vault capital. The admin can rotate the key, but a hardware wallet or multisig and the follow-ups in [docs/SECURITY.md](docs/SECURITY.md) should be settled before mainnet.
-- **pm-AMM is unaudited and upgradeable by one key we do not control.** Its upgrade authority could change swap and claim logic. Backstop cannot defend against that, so mainnet amounts must stay small.
-- **Underwriters can lose money.** A touch settles a market to 0 or 1 quickly, and the pool keeps trading until resolution, so arbitrageurs buy cover from it. The vault stays small on purpose.
+- **Devnet only for now.** No real money has moved through Backstop.
+- **Payout at the touch depends on the vault reserve.** The vault keeps 30% liquid and pays touched cover from it; if it runs out, cover pays at expiry, and the YES can always be sold on pm-AMM.
+- **The 3D hero and the scroll film have not been confirmed on a laptop GPU.** They rendered on a phone; a flat fallback exists.
+- **A stolen keeper key is the biggest open risk.** It can create mispriced markets (now bounded: creation needs a fresh Pyth price and a barrier outside its confidence band, allocation is capped at 20% of the vault) and trigger payouts. The admin can rotate the key; a hardware wallet or multisig should be settled before mainnet. See [docs/SECURITY.md](docs/SECURITY.md).
+- **pm-AMM is unaudited and upgradeable by one key we do not control.** Backstop cannot defend against that, so any mainnet amounts must stay small.
+- **Underwriters can lose money.** A touch settles a market to 0 or 1 quickly, and arbitrageurs buy cover from the pool until resolution. The vault stays small on purpose.
 - **A single Pyth wick can trigger a touch.** That matches how liquidations behave, so it is on purpose.
-- **A touch only counts if someone posts the proof in time.** The keeper does, and so can any trader, but if nobody does before `end_ts` plus the grace period the market resolves NO.
-- **Payout arrives at expiry, not at the touch.**
+- **A touch only counts if someone posts the proof in time.** The keeper does, and so can any trader; if nobody does before `end_ts` plus the grace period the market resolves NO.
 
 The program's security review, with findings and accepted risks, is in [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -112,6 +126,7 @@ Prices from Pyth Hermes need `HERMES_API_KEY` (a secret, never committed). The w
 - [docs/walkthrough-script.md](docs/walkthrough-script.md): script for the 5 minute code walkthrough
 - [docs/why-pm-amm.md](docs/why-pm-amm.md): the pm-AMM bounty write-up
 - [docs/submission-form.md](docs/submission-form.md): draft answers for the hackathon form
+- [docs/video-kit/](docs/video-kit/): shot list, rehearsal checklist and captions for the two videos
 - Video clips for the recording: [apps/web/captures/](apps/web/captures/)
 
 ## Credits

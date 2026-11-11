@@ -1,49 +1,53 @@
 # Pitch video script (3 minutes maximum)
 
-Voice lines are the quoted paragraphs that start with `>`. They total about 410 words, which is 2 minutes 45 seconds at 150 words per minute, leaving 15 seconds of silence for the sting and end card. The word count is checked in the WP12 pull request.
+Voice lines are the quoted paragraphs that start with `>`. They total about 335 words, about 2 minutes 15 seconds at 150 words per minute, with the sting and end card filling the rest. Scenes marked **LATER PASS** depend on UP08 (mainnet) and UP09 (traction); until they are real, record the fallback line given in the scene. Never say anything the live product does not do.
 
-Clips are in `apps/web/captures/` (1920x1080, 30 fps, recorded from mock data). Brand rules for the open and close are in `design/BRAND.md` section 8. Say "cover", "cover line" and "premium", never "YES token" or "barrier" (the system names are for the how-it-works scene only).
+Say "cover", "cover line" and "premium", never "YES token" or "barrier" (system names are for the walkthrough). Say "devnet" and "test money" out loud while on devnet. Shot-by-shot URLs and clicks: [video-kit/shot-list.md](video-kit/shot-list.md).
 
-Before recording: replace the numbers in scene 6 with a fresh run of `pnpm --filter @backstop/scripts stats`. Say "devnet" and "test money" out loud. If the Vercel deploy exists by then, record scene 3 live and note the URL in the video description; otherwise use `protect-flow.webm`.
+## 1. The number (0:00 to 0:15)
 
-## 1. Sting and hook (0:00 to 0:15)
+Picture: sting, then the landing page opening number.
 
-Picture: the logo sting from `/brand/sting` (ball drops, bar catches, wordmark, "Liquidation, covered."), then cut to the first loop of `hero-loop.webm`, the Underwater hero, as the price falls toward the brass bar.
+> A twenty-times SOL long was wicked to liquidation on twenty-eight of the last hundred and eighty days. On thirteen of them, the price was back above the line within the hour. That is a lot of money lost to a few minutes.
 
-> You open a leveraged position. The price wicks down for a few seconds, touches your liquidation price, and it is gone. Nobody sells protection against that. Until now.
+## 2. The wick (0:15 to 0:35)
 
-## 2. The problem (0:15 to 0:35)
+Picture: `hero-loop.webm`, or the live 3D hero: the price falls, strikes the brass bar, the payout counts up.
 
-Picture: `hero-loop.webm`, the wick going under the bar and the payout counting up.
+> Nobody sells protection against that wick. Backstop does. Pay a premium. If the price touches your cover line before expiry, your cover pays.
 
-> Perp traders lose whole positions to brief spikes. Insurance exists for almost everything else, but there is no way to buy cover on a liquidation. Backstop is that cover. Pay a premium. If the price touches your cover line before expiry, your cover pays.
+## 3. Cover in two clicks (0:35 to 1:05)
 
-## 3. Buying cover (0:35 to 1:10)
+Picture: live app, a real Jupiter Perps wallet, the position appears, drag the slider, Protect position, cover slip prints.
 
-Picture: `protect-flow.webm`. Connect the demo wallet, the SOL position appears, drag the coverage slider, press Protect position, the cover slip prints with its Covered stamp. Hold on the slip for two seconds.
+> Paste a wallet. Backstop reads its Jupiter Perps positions, finds the market whose cover line sits at the liquidation price, and quotes it in one sentence. I pick how much to cover, press Protect, approve in my wallet, and the slip prints.
 
-> Paste any wallet. Backstop reads its Jupiter Perps positions. Here is a SOL long. Backstop finds the market whose cover line sits at the liquidation price, and quotes it in one sentence: this much now, this much if SOL touches that line before expiry. I choose how much collateral to cover, press Protect position, and the cover slip prints. Cover pays at expiry, not at the touch, and the slip says so. If the price touches early, the cover trades near full value, so I can also sell it.
+## 4. The touch, and the money lands (1:05 to 1:45)
 
-## 4. Resolution without an admin (1:10 to 1:50)
+Picture: the Portfolio page, a short test market just beyond spot touching, the status turning to Paid, then the wallet balance, then the explorer transaction.
 
-Picture: `how-it-works-film.webm`, one steady scroll through the five chapters. Hold on the chapter about the touch and the resolve.
+> Now the price touches. I do nothing. A keeper posts the verified Pyth price, our program latches the touch, and the vault pays me one dollar per cover, straight into my wallet, before the market has even expired. That works because the touch cannot be undone, and only our program can resolve the market. Wicked out, paid out.
 
-> Here is the part that matters. Every cover is a market on pm-AMM, a prediction market on Solana. Our program creates the market and is its only resolver. When the price crosses the line, anyone can post a verified Pyth price update. The program checks the owner, the feed, the time window, and the barrier, and latches the touch. At expiry, anyone can resolve it. Touched means paid. Otherwise it lapses. No admin, no keeper decision, no vote. A keeper helps, but it cannot resolve a market any other way than the price.
+## 5. The proof (1:45 to 2:05)
 
-## 5. Underwriters (1:50 to 2:15)
+Picture: the landing proof panel, then `/status`.
 
-Picture: `markets.webm`, rows arriving, the ladder, hovering lines. Cut to the Underwrite page in the app if it is hosted.
+> Everything is checkable. The landing page shows live depth, live quotes at fixed sizes, and every settled market with its transaction link. The keeper has a public status page.
 
-> Someone has to take the other side. Underwriters deposit USDC into a vault. The keeper puts it into these markets as liquidity, and the creator half of every swap fee comes back to the vault. Underwriters can lose money when a touch settles a market, so the vault is kept small on purpose.
+## 6. Underwriters (2:05 to 2:25)
 
-## 6. What is live today (2:15 to 2:40)
+Picture: Underwrite page.
 
-Picture: a terminal with `pnpm --filter @backstop/scripts stats` output, then the Markets page.
+> Someone takes the other side. Underwriters deposit USDC into a vault. A third stays liquid to pay touches, no market gets more than a fifth, and the creator half of every swap fee comes back to the vault. Underwriters can lose money, so the vault is small on purpose.
 
-> Today, Backstop is live on devnet. The program is deployed, the keeper creates SOL markets, and an end-to-end script has run both outcomes on chain, paid and lapsed, including the vault. At the last run there were thirteen markets and six swaps, about twenty-six dollars of test volume, all from our own wallets. There are no outside users yet, and nothing is on mainnet.
+## 7. Mainnet numbers (2:25 to 2:40) **LATER PASS**
 
-## 7. What comes next and close (2:40 to 3:00)
+Picture: `pnpm --filter @backstop/scripts stats` output, mainnet.
 
-Picture: a Deepwater card with the lockup, then the end line.
+> Fallback until mainnet exists: "Today this runs on devnet with test money. There are no outside users yet, and we say so." Final line once UP08 and UP09 are real: "On mainnet, N wallets have made N trades for N dollars, which is N percent of everything ever traded on pm-AMM."
 
-> Next: a hosted app, testing with real wallets, and a small, capped mainnet launch after a hardware wallet protects the admin key. The biggest open risk is a stolen keeper key, and we say so in the docs. Backstop. The line pays.
+## 8. The ask and close (2:40 to 3:00)
+
+Picture: end card.
+
+> We built on pm-AMM because a touch cover needs a market that always quotes and settles from an oracle with no admin. We would ask pm-AMM for one thing: early resolution. Backstop. The line pays.
