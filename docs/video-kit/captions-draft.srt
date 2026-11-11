@@ -1,0 +1,107 @@
+1
+00:00:00,000 --> 00:00:05,000
+A twenty-times SOL long was wicked to liquidation on twenty-eight of the last hundred and eighty days.
+
+2
+00:00:05,000 --> 00:00:10,000
+On thirteen of them, the price was back above the line within the hour.
+
+3
+00:00:10,000 --> 00:00:15,000
+That is a lot of money lost to a few minutes.
+
+4
+00:00:15,000 --> 00:00:20,000
+Nobody sells protection against that wick.
+
+5
+00:00:20,000 --> 00:00:25,000
+Backstop does.
+
+6
+00:00:25,000 --> 00:00:30,000
+Pay a premium.
+
+7
+00:00:30,000 --> 00:00:35,000
+If the price touches your cover line before expiry, your cover pays.
+
+8
+00:00:35,000 --> 00:00:45,000
+Paste a wallet.
+
+9
+00:00:45,000 --> 00:00:55,000
+Backstop reads its Jupiter Perps positions, finds the market whose cover line sits at the liquidation price, and quotes it in one sentence.
+
+10
+00:00:55,000 --> 00:01:05,000
+I pick how much to cover, press Protect, approve in my wallet, and the slip prints.
+
+11
+00:01:05,000 --> 00:01:13,000
+Now the price touches.
+
+12
+00:01:13,000 --> 00:01:21,000
+I do nothing.
+
+13
+00:01:21,000 --> 00:01:29,000
+A keeper posts the verified Pyth price, our program latches the touch, and the vault pays me one dollar per cover, straight into my wallet, before the market has even expired.
+
+14
+00:01:29,000 --> 00:01:37,000
+That works because the touch cannot be undone, and only our program can resolve the market.
+
+15
+00:01:37,000 --> 00:01:45,000
+Wicked out, paid out.
+
+16
+00:01:45,000 --> 00:01:51,000
+Everything is checkable.
+
+17
+00:01:51,000 --> 00:01:58,000
+The landing page shows live depth, live quotes at fixed sizes, and every settled market with its transaction link.
+
+18
+00:01:58,000 --> 00:02:05,000
+The keeper has a public status page.
+
+19
+00:02:05,000 --> 00:02:10,000
+Someone takes the other side.
+
+20
+00:02:10,000 --> 00:02:15,000
+Underwriters deposit USDC into a vault.
+
+21
+00:02:15,000 --> 00:02:20,000
+A third stays liquid to pay touches, no market gets more than a fifth, and the creator half of every swap fee comes back to the vault.
+
+22
+00:02:20,000 --> 00:02:25,000
+Underwriters can lose money, so the vault is small on purpose.
+
+23
+00:02:32,000 --> 00:02:40,000
+There are no outside users yet, and we say so." Final line once UP08 and UP09 are real: "On mainnet, N wallets have made N trades for N dollars, which is N percent of everything ever traded on pm-AMM."
+
+24
+00:02:40,000 --> 00:02:45,000
+We built on pm-AMM because a touch cover needs a market that always quotes and settles from an oracle with no admin.
+
+25
+00:02:45,000 --> 00:02:50,000
+We would ask pm-AMM for one thing: early resolution.
+
+26
+00:02:50,000 --> 00:02:55,000
+Backstop.
+
+27
+00:02:55,000 --> 00:03:00,000
+The line pays.
