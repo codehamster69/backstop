@@ -12,10 +12,12 @@ const FRIENDLY = "We could not read positions right now. Try again in a moment, 
 export async function GET(req: Request) {
   const wallet = new URL(req.url).searchParams.get("wallet")?.trim() ?? "";
   const urls = [process.env.MAINNET_RPC_URL, ...FALLBACKS].filter((u): u is string => !!u);
-  for (const rpcUrl of urls) {
+  for (const [i, rpcUrl] of urls.entries()) {
     try {
       const positions = await getPerpPositions(wallet, { rpcUrl });
-      return NextResponse.json({ positions }, { headers: { "Cache-Control": "private, max-age=10" } });
+      // `source` says which RPC answered, never the URL: primary is MAINNET_RPC_URL, fallback is the public RPC.
+      const source = process.env.MAINNET_RPC_URL && i === 0 ? "primary" : "fallback";
+      return NextResponse.json({ positions, source }, { headers: { "Cache-Control": "private, max-age=10" } });
     } catch (e) {
       if (e instanceof PositionsError && e.code === "INVALID_WALLET") {
         return NextResponse.json({ error: "That does not look like a Solana wallet address." }, { status: 400 });
