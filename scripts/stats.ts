@@ -44,6 +44,7 @@ interface Stats {
   uniqueWallets?: number;
   uniqueWalletsExcludingOurs?: number;
   swapsExcludingOurs?: number;
+  wallets?: Record<string, { swaps: number; buys: number; volumeUsd: number; ours: boolean }>;
   claims?: number;
   claimedUsd?: number;
   vault?: { state: string; epoch: number; tvlUsd: number; sharePrice: number };
@@ -66,6 +67,12 @@ async function devnetStats(): Promise<Stats> {
 
   // The trial faucet treasury is ours; wallets it funds are outside users unless listed in SELF_WALLETS.
   const ours = new Set<string>(["AQyooiXua88P6PH1VhLm1FVfpzgUTBTFS3RZmSER8yZj", ...(process.env.SELF_WALLETS ?? "").split(",").filter(Boolean)]);
+  const selfFile = new URL("../docs/self-wallets.txt", import.meta.url);
+  if (fs.existsSync(selfFile))
+    for (const l of fs.readFileSync(selfFile, "utf8").split("\n")) {
+      const a = l.split("#")[0].trim();
+      if (a) ours.add(a);
+    }
   if (fs.existsSync(DEPLOY_JSON)) {
     const d = JSON.parse(fs.readFileSync(DEPLOY_JSON, "utf8"));
     for (const k of ["admin", "keeper", "traderWallet"]) if (d[k]) ours.add(d[k]);
@@ -99,7 +106,7 @@ async function devnetStats(): Promise<Stats> {
     swaps: u.swaps, buys: u.buys, sells: u.sells, swapsExcludingOurs: u.outsideSwaps,
     volumeUsd: u.volumeUsd, feesUsd: u.feesUsd, creatorFeesUsd: u.creatorFeesUsd,
     uniqueWallets: u.wallets, uniqueWalletsExcludingOurs: u.outsideWallets,
-    claims: u.claims, claimedUsd: u.paidUsd,
+    claims: u.claims, claimedUsd: u.paidUsd, wallets: u.byWallet,
   });
   out.notes.push(
     "Devnet collateral is pm-AMM's mock USDC, so all USD figures are test money.",
