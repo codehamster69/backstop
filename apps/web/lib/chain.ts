@@ -13,7 +13,7 @@ export interface ChainWallet {
   signAllTransactions: <T>(txs: T[]) => Promise<T[]>;
 }
 
-const CACHE_MS = 15_000;
+const CACHE_MS = 14_000; // just under the 15s poll so every tick really refetches
 const DEFAULT_RPC = { devnet: "https://api.devnet.solana.com", "mainnet-beta": "https://api.mainnet-beta.solana.com" };
 
 type Sdk = typeof import("@backstop/sdk");

@@ -11,7 +11,8 @@ import type { PublicKey } from "@solana/web3.js";
 import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
 import { DATA_MODE } from "./config";
 import { MockData } from "./mock";
-import { ChainData, type ChainWallet } from "./chain";
+import type { ChainWallet } from "./chain";
+import { LazyChainData } from "./lazy";
 
 export interface VaultView {
   state: "open" | "live";
@@ -65,6 +66,6 @@ export class NotConnectedError extends Error {
 
 /** `owner` is the connected wallet's base58 address, or null when none is connected. */
 export function getData(owner: string | null, wallet: ChainWallet | null = null): DataLayer {
-  if (DATA_MODE === "live") return new ChainData(owner, wallet);
+  if (DATA_MODE === "live") return new LazyChainData(owner, wallet);
   return new MockData(owner);
 }

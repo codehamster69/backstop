@@ -38,6 +38,7 @@ export default function ProtectPage() {
   const walletPositions = useAsync(
     async () => (tab === "wallet" && account.address ? data.getPerpPositions(account.address) : []),
     [data, account.address, tab],
+    { poll: false },
   );
 
   async function loadPasted() {
