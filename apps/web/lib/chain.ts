@@ -4,7 +4,7 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, getAccount } from "@solana/spl-token";
 import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
-import { CLUSTER, MAINNET_RPC_URL, RPC_URL } from "./config";
+import { CLUSTER, RPC_URL } from "./config";
 import { NotConnectedError, type CoverHolding, type DataLayer, type SpotPrices, type VaultView } from "./data";
 
 export interface ChainWallet {
@@ -124,8 +124,17 @@ export class ChainData implements DataLayer {
   }
 
   async getPerpPositions(wallet: string): Promise<PerpPosition[]> {
-    const { getPerpPositions } = await import("@backstop/positions");
-    return getPerpPositions(wallet, { rpcUrl: MAINNET_RPC_URL || DEFAULT_RPC["mainnet-beta"] });
+    // Server route: public mainnet RPCs reject getProgramAccounts from browsers (HTTP 403).
+    const friendly = "We could not read positions right now. Try again in a moment, or use Enter manually.";
+    let res: Response;
+    try {
+      res = await fetch(`/api/positions?wallet=${encodeURIComponent(wallet)}`);
+    } catch {
+      throw new Error(friendly);
+    }
+    const body = (await res.json().catch(() => ({}))) as { positions?: PerpPosition[]; error?: string };
+    if (!res.ok || !body.positions) throw new Error(body.error ?? friendly);
+    return body.positions;
   }
 
   // ---- trader ----------------------------------------------------------------
