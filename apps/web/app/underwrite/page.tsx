@@ -6,7 +6,7 @@ import { Sparkline } from "@/components/Sparkline";
 import { RollingNumber } from "@/components/brand/RollingNumber";
 import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
-import { ConnectPrompt, ErrorNote, PageTitle, Skeleton, TxStatus } from "@/components/ui";
+import { ConnectPrompt, DevnetWalletNote, ErrorNote, PageTitle, Skeleton, TxStatus } from "@/components/ui";
 import { TxButton } from "@/components/TxButton";
 import { CLUSTER } from "@/lib/config";
 import { num, usd } from "@/lib/format";
@@ -170,6 +170,7 @@ export default function UnderwritePage() {
                     onClick={submit}
                     data-testid="vault-submit"
                   />
+                  <DevnetWalletNote />
                   <TxStatus state={tx.state} successLabel={mode === "deposit" ? "Deposit confirmed" : "Withdrawal confirmed"} onDismiss={tx.reset} />
                 </>
               )}

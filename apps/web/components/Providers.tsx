@@ -7,6 +7,7 @@ import { WalletModalProvider, useWalletModal } from "@solana/wallet-adapter-reac
 import { CLUSTER, DATA_MODE, RPC_URL } from "@/lib/config";
 import { DEMO_WALLET } from "@/lib/constants";
 import { getData, type DataLayer } from "@/lib/data";
+import { chainAwareSigner, chainFor } from "@/lib/walletSign";
 import { trackWallet } from "./walletSignal";
 
 const DEMO_KEY = "backstop-demo-connected";
@@ -93,7 +94,13 @@ function AppState({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const data = useMemo(() => getData(address, (anchorWallet ? trackWallet(anchorWallet) : anchorWallet) as never), [address, anchorWallet]);
+  const adapter = wallet.wallet?.adapter;
+  const signer = useMemo(() => chainAwareSigner(adapter as never, chainFor(CLUSTER)), [adapter, wallet.publicKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chainWallet = useMemo(
+    () => (anchorWallet ? trackWallet({ publicKey: anchorWallet.publicKey, signTransaction: signer.signTransaction, signAllTransactions: signer.signAllTransactions } as never) : anchorWallet),
+    [anchorWallet, signer],
+  );
+  const data = useMemo(() => getData(address, chainWallet as never), [address, chainWallet]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   const value = useMemo<AppContextValue>(
