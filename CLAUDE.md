@@ -23,6 +23,7 @@ Architecture: see docs/ARCHITECTURE.md. The binding contract between packages is
 - Keeper: `pnpm keeper tick` (all jobs once) / `pnpm keeper run` (loop every 20s)
 - Wallet flow in a real browser (buy, sell, vault; MetaMask-like test wallet, throwaway devnet key you fund, never committed): `TEST_WALLET_KEYPAIR=<json> SITE=<url> node apps/web/scripts/e2e-wallet.mjs [market]`. Site RPC key is domain-restricted, so run it against the deployed site or a local build on the public devnet RPC
 - Seed devnet demo markets: `FIRST_WEEK=0 LIQ=200,150 pnpm --filter @backstop/scripts exec tsx seed-demo-devnet.ts` (keeper wallet needs mUSDC; use the public RPC)
+- Devnet demo upkeep (no always-on keeper): `keeper-maintain-devnet.ts` (resolve expired, settle, sweep; run after each expiry), `deepen-devnet.ts` (ASSET, DAY, BARRIERS, USDC), both in `scripts/`; run with the public devnet RPC because the Helius key is domain-restricted
 - Single test: `pnpm --filter @backstop/core exec vitest run -t "<name>"`
 - CI runs exactly: `pnpm install && anchor build --ignore-keys && pnpm -r build && pnpm -r test` (workflow is manual-only; verify locally)
 
