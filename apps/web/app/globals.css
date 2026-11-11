@@ -168,7 +168,7 @@ input[type="range"]:active::-webkit-slider-thumb { box-shadow: 0 0 0 8px rgba(23
 @keyframes route-in { from { opacity: 0.01; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* header on scroll: sticky, opaque Deepwater, Seam hairline, no blur */
-.site-header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid transparent; transition: background-color 120ms var(--ease), border-color 120ms var(--ease); }
+.site-header { position: sticky; top: 0; z-index: 30; background: var(--deep, #07161a); border-bottom: 1px solid transparent; transition: background-color 120ms var(--ease), border-color 120ms var(--ease); }
 .site-header[data-scrolled="true"] { background: var(--deep, #07161a); border-bottom-color: var(--seam); }
 
 /* header nav: one Brass underline slides between items (positioned by Header.tsx) */
