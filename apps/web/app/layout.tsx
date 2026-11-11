@@ -8,6 +8,13 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { ClusterBanner, Header } from "@/components/Header";
 
+// PX05: preload the two faces the first screen sets (body Geist, display Fraunces) so they are in before the
+// first paint; without it the swap from the fallback face nudged the header (CLS about 0.001).
+const PRELOAD_FONTS = [
+  new URL("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2", import.meta.url).pathname,
+  new URL("../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2", import.meta.url).pathname,
+];
+
 export const metadata: Metadata = {
   title: "Backstop: Liquidation, covered.",
   description:
@@ -17,6 +24,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {PRELOAD_FONTS.map((href) => (
+          <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="anonymous" />
+        ))}
+      </head>
       <body className="min-h-screen">
         <Providers>
           <ClusterBanner />

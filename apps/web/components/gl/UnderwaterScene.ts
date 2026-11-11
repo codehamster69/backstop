@@ -254,6 +254,7 @@ export class UnderwaterScene {
     }
     this.tubeGeo = own(new TubeGeometry(path, TUBE_SEG, TUBE_R, RAD_SEG, false));
     this.lineMat = own(new MeshBasicMaterial({ color: T.bone, transparent: true, fog: false }));
+    this.withCopyFade(this.lineMat);
     const line = new Mesh(this.tubeGeo, this.lineMat);
     line.renderOrder = 1;
     const headGeo = own(new SphereGeometry(HEAD_R, 24, 16));
@@ -280,6 +281,7 @@ export class UnderwaterScene {
     const mirror = new Group();
     mirror.scale.y = -1;
     this.mLineMat = own(new MeshBasicMaterial({ color: T.bone, transparent: true, opacity: 0.42, fog: false, clippingPlanes: clipBelow }));
+    this.withCopyFade(this.mLineMat);
     const mLine = new Mesh(this.tubeGeo, this.mLineMat);
     this.mHead = new Mesh(headGeo, this.mLineMat);
     const mBarMat = own(new MeshBasicMaterial({ color: T["brass-lo"], transparent: true, opacity: 0.75, clippingPlanes: clipBelow }));
@@ -343,6 +345,7 @@ export class UnderwaterScene {
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.applyCopyFade();
     this.render();
   }
 
@@ -379,6 +382,34 @@ export class UnderwaterScene {
   extend(build: (x: SceneExtension) => void): void {
     if (!this.mounted) return;
     build({ scene: this.scene, tokens: this.tokens, own: (m) => (this.disposables.push(m), m) });
+  }
+
+  /**
+   * PX05: the price line fades out over the page copy (left of `x` CSS px, over `width` px), so it never
+   * crosses the headline's glyphs on a laptop. Pass null to draw it everywhere (the film, the lab).
+   */
+  setCopyFade(x: number | null, width = 128): void {
+    this.copyFadeCss = x === null ? null : [x, width];
+    this.applyCopyFade();
+  }
+
+  private copyFade = { value: new Vector2(-1, 1) };
+  private copyFadeCss: [number, number] | null = null;
+  private applyCopyFade(): void {
+    const c = this.copyFadeCss;
+    this.copyFade.value.set(c ? c[0] * this.dpr : -1, c ? Math.max(1, c[1] * this.dpr) : 1);
+  }
+
+  private withCopyFade(m: MeshBasicMaterial): void {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uCopyFade = this.copyFade;
+      sh.fragmentShader = sh.fragmentShader
+        .replace("void main() {", "uniform vec2 uCopyFade;\nvoid main() {")
+        .replace(
+          "#include <dithering_fragment>",
+          "#include <dithering_fragment>\n  if (uCopyFade.x >= 0.0) gl_FragColor.a *= smoothstep(uCopyFade.x - uCopyFade.y, uCopyFade.x, gl_FragCoord.x);",
+        );
+    };
   }
 
   /** Replace the hero's camera move with a rig, or pass null for the hero's camera. */
@@ -454,6 +485,7 @@ export class UnderwaterScene {
     // ring pulse and water
     this.ring.scale.setScalar(Math.max(0.001, f.ringRadius));
     this.ringMat.opacity = f.ringOpacity;
+    this.ring.visible = f.ringOpacity > 0.001; // PX05: no draw call while the ring is invisible
     this.waterMat.uniforms.uWarm!.value = f.warm;
     this.waterMat.uniforms.uRipple!.value = f.ripple;
 

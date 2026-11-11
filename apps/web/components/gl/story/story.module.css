@@ -83,6 +83,9 @@
 }
 .coverTag { color: var(--brass-hi); visibility: visible; }
 .liqTag, .noteTag { color: var(--flare); visibility: visible; }
+/* PX05: Flare at 13px fell to 2.9:1 where the wick's reflection crosses the lit water; a flat Deepwater
+   backing (no blur, no shadow) keeps it at 5:1 or better whatever passes behind */
+.liqTag, .noteTag { background: color-mix(in srgb, var(--deep) 88%, transparent); padding: 1px 6px; margin: -1px -6px; border-radius: 4px; }
 .expiry { color: var(--bone); font-size: 12.5px; letter-spacing: 0.04em; text-transform: uppercase; }
 .grace { color: var(--mist); font-size: 12.5px; }
 
@@ -100,6 +103,9 @@
 .readout { position: absolute; bottom: 14px; right: var(--story-right, 16px); text-align: right; transition: opacity 200ms var(--ease); }
 /* low on the right, clear of the price line's high end */
 @media (min-width: 900px) { .readout { bottom: 56px; } }
+/* PX05: a box wide enough for "$450.00", so the counting payout never moves its left edge (layout shift) */
+.readout { min-width: 150px; }
+@media (min-width: 900px) { .readout { min-width: 210px; } }
 .readout small { display: block; font-size: 13px; color: var(--mist); transition: color 200ms var(--ease); }
 .readout strong {
   display: block;

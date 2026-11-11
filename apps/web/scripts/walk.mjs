@@ -1,6 +1,7 @@
 // Design walk: screenshots every screen at three viewports, connected and disconnected, with mock data.
-// Usage: node scripts/walk.mjs <outDir> [baseUrl] [--only=name1,name2] [--dpr=1] [--reduced]
+// Usage: node scripts/walk.mjs <outDir> [baseUrl] [--only=name1,name2] [--dpr=1] [--reduced] [--gl=force|off] [--no-webgl]
 // Expects `next start` running with NEXT_PUBLIC_DATA=mock.
+// --gl=force adds `?gl=force` (lets a software GPU draw the scenes); --no-webgl launches Chromium with WebGL disabled.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +12,8 @@ const base = args.filter((a) => !a.startsWith("--"))[1] ?? "http://localhost:310
 const only = args.find((a) => a.startsWith("--only="))?.slice(7).split(",");
 const dpr = Number(args.find((a) => a.startsWith("--dpr="))?.slice(6) ?? 1);
 const reduced = args.includes("--reduced");
+const glMode = args.find((a) => a.startsWith("--gl="))?.slice(5);
+const noWebgl = args.includes("--no-webgl");
 mkdirSync(out, { recursive: true });
 
 const VIEWPORTS = [
@@ -48,7 +51,8 @@ const SCREENS = [
   { name: "sting", path: "/brand/sting", connected: false, wait: 4500 },
 ];
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(noWebgl ? { args: ["--disable-webgl", "--disable-3d-apis"] } : {});
+const withGl = (path) => (glMode ? `${path}${path.includes("?") ? "&" : "?"}gl=${glMode}` : path);
 
 async function marketAddress(page, kind) {
   await page.goto(`${base}/markets`);
@@ -98,7 +102,7 @@ for (const vp of VIEWPORTS) {
     );
     const page = await ctx.newPage();
     const path = s.path.startsWith("market:") ? cache[s.path.slice(7)] : s.path;
-    await page.goto(base + path);
+    await page.goto(base + withGl(path));
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(s.wait ?? 1200);
     if (s.prep) await s.prep(page);

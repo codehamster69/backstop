@@ -8,7 +8,7 @@ import { buildHud } from "./hud";
 import { applyRightInset, containerInsets, mountScene } from "./load";
 import { urlMode, urlTime, type FallbackReason } from "./support";
 import type { SceneInfo, UnderwaterScene } from "./UnderwaterScene";
-import { pixelRatioFor, watchdogAverage, watchdogStart, watchdogStep } from "./watchdog";
+import { pixelRatioFor, watchdogStart, watchdogStep } from "./watchdog";
 import { tFromDashOffset } from "./world";
 
 const CONTEXT_RESTORE_MS = 3000;
@@ -68,7 +68,10 @@ export function startHero(o: HeroRuntimeOptions): HeroRuntime {
     hud.insetRight = ins.right;
     // On a laptop the copy sits over the scene's left; labels start just right of it.
     const copy = cb === section ? section.firstElementChild : null;
-    hud.labelLeft = copy && copy !== host ? Math.max(ins.left, copy.getBoundingClientRect().right + 32) : ins.left;
+    const copyRight = copy && copy !== host ? copy.getBoundingClientRect().right : null;
+    hud.labelLeft = copyRight !== null ? Math.max(ins.left, copyRight + 32) : ins.left;
+    // PX05: the price line fades out behind the copy instead of crossing the headline.
+    scene?.setCopyFade(copyRight !== null ? copyRight + 24 : null);
     applyRightInset(layer, ins.right);
     const ro = hud.readout;
     hud.topClear = ro ? ro.offsetTop + ro.offsetHeight + 12 : 0;
@@ -124,14 +127,17 @@ export function startHero(o: HeroRuntimeOptions): HeroRuntime {
       if (!noWatchdog && frame > 0) {
         const r = watchdogStep(wd, frame + (force === "slow" ? SLOW_PENALTY_MS : 0));
         wd = r.state;
-        const avg = watchdogAverage(wd).toFixed(1);
-        if (r.action === "lower-dpr") {
+        const avg = r.closedAvg.toFixed(1);
+        if (r.action === "lower-dpr" && sc.info().pixelRatio <= 1) {
+          // PX05: already at pixel ratio 1, so a second window cannot help; give up now (2 s, not 4 s)
+          return giveUp("slow", `GL dropped for the SVG: ${avg} ms a frame at pixel ratio 1`);
+        } else if (r.action === "lower-dpr") {
           lowered = true;
           sc.setPixelRatio(1);
         } else if (r.action === "ok") {
           console.info(`[hero] GL kept: ${avg} ms a frame at pixel ratio ${sc.info().pixelRatio}`);
         } else if (r.action === "fallback") {
-          return giveUp("slow", `GL dropped for the SVG: ${avg} ms a frame even at pixel ratio 1`);
+          return giveUp("slow", `GL dropped for the SVG: ${avg} ms a frame (pixel ratio ${lowered ? 1 : "device"})`);
         }
       }
     }
@@ -178,6 +184,7 @@ export function startHero(o: HeroRuntimeOptions): HeroRuntime {
   try {
     layout();
     scene = mountScene(cv, hud, dpr());
+    layout();
   } catch (e) {
     queueMicrotask(() => giveUp("error", `GL failed, showing the SVG: ${e instanceof Error ? e.message : String(e)}`));
     return { stop, info: () => null };
