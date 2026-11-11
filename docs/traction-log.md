@@ -8,8 +8,8 @@ Targets by Dec 2 (goals, not promises): 25 outside wallets that bought cover, 10
 
 | Date (UTC) | Markets | Swaps | Volume | Fees | Wallets (ours / unattributed / outside) | Touches paid (claims) | Vault TVL | Keeper SOL |
 |---|---|---|---|---|---|---|---|---|
-| Nov 11 | 93 (15 touched, 30 resolved) | 56 | $438.19 | $8.76 | 6 / 2 / 0 confirmed | 2 ($23) | $743.25 | 5.91 |
+| Nov 11 | 93 (15 touched, 30 resolved) | 56 | $438.19 | $8.76 | 7 / 1 / 0 confirmed | 2 ($23) | $743.25 | 5.91 |
 
 ## Notes
-- Nov 11: baseline. Two unattributed wallets: `6P1rVA23…` = `6P1rVA23AXfKmx5kedPXifgP9EsT5zCWpamanocXLKga` (5 swaps, $185) and `8S8e2RnF…` = `8S8e2RnFhK5rWMJH4KPn9cD3psUV5dTCbJHVVGDNgZVN` (16 swaps, $49). Probably Rohan's wallet and e2e test wallets; to confirm with Rohan. The 15:03 UTC trial claim (`AgqsD9iS…`) was the UP07 production end-to-end test, so it is ours.
+- Nov 11: baseline. One unattributed wallet: `8S8e2RnF…` = `8S8e2RnFhK5rWMJH4KPn9cD3psUV5dTCbJHVVGDNgZVN` (16 swaps, $49). Probably an e2e test wallet; to confirm with Rohan. `6P1rVA23…` is Rohan's own test wallet (confirmed Nov 11), so it is ours. The 15:03 UTC trial claim (`AgqsD9iS…`) was the UP07 production end-to-end test, so it is ours.
 - Keeper health ok (47 ticks, no failed ticks); `/api/keeper` matches. Trial treasury holds 12.4 SOL.
