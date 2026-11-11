@@ -12,6 +12,15 @@ import { ErrorNote, Skeleton, Spinner } from "@/components/ui";
 import { DEMO_WALLET } from "@/lib/constants";
 import { messageOf, useAsync } from "@/lib/hooks";
 import { shortAddr } from "@/lib/format";
+import { INSTANT_PAYOUT } from "@/lib/instantPayout";
+import { CoverPrices } from "@/components/proof/CoverPrices";
+import { HowItDiffers } from "@/components/proof/HowItDiffers";
+import { OpeningNumber } from "@/components/proof/LandingNumbers";
+import dynamic from "next/dynamic";
+
+// Below the fold: split out so first-load JS stays in budget.
+const ProofPanel = dynamic(() => import("@/components/proof/ProofPanel").then((m) => m.ProofPanel));
+const WickReport = dynamic(() => import("@/components/proof/LandingNumbers").then((m) => m.WickReport));
 
 type Tab = "wallet" | "paste" | "manual";
 
@@ -97,10 +106,13 @@ export default function ProtectPage() {
         data-testid="hero"
       >
         <div className="relative z-[2]">
-          <h1 className="t-hero mb-5">Wicked out? Paid out.</h1>
+          <h1 className="t-hero mb-4">Wicked out? Paid out.</h1>
+          <p className="mb-3 text-[19px] text-bone" data-testid="payout-line">
+            {INSTANT_PAYOUT ? "Cover pays to your wallet within a minute of the touch." : "Cover pays at expiry. Sell it any time before."}
+          </p>
           <p className="mb-[22px] max-w-[46ch] text-[17px] text-mist">
             Backstop is liquidation insurance for perp positions. Choose how much collateral to cover and pay a premium. If the Pyth price touches your cover
-            line before expiry, every cover token pays 1 USDC.
+            line before expiry, every cover token pays 1 USDC{INSTANT_PAYOUT ? "" : " at expiry"}.
           </p>
           <ul className="flex flex-wrap gap-x-[22px] gap-y-2 text-sm text-bone">
             {["No claim forms", "Resolved by Pyth, not people", "Sell your cover any time"].map((f) => (
@@ -114,7 +126,10 @@ export default function ProtectPage() {
         <CatchHero />
       </section>
 
-      <div className="mb-5 mt-3.5 inline-flex gap-[22px] border-b border-seam" role="tablist" aria-label="Position source">
+      <OpeningNumber />
+      <CoverPrices />
+
+      <div className="mb-5 mt-14 inline-flex gap-[22px] border-b border-seam" role="tablist" aria-label="Position source">
         {tabBtn("wallet", "Connected wallet")}
         {tabBtn("paste", "Paste a wallet")}
         {tabBtn("manual", "Enter manually")}
@@ -179,6 +194,10 @@ export default function ProtectPage() {
           {manual.length > 0 && cards(manual, true)}
         </section>
       )}
+
+      <ProofPanel />
+      <WickReport />
+      <HowItDiffers />
     </div>
   );
 }

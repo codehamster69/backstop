@@ -5,7 +5,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, getAccount } from "@solana/spl-token";
 import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
 import { CLUSTER, RPC_URL } from "./config";
-import { NotConnectedError, type CoverHolding, type DataLayer, type SpotPrices, type VaultView } from "./data";
+import { NotConnectedError, type CoverHolding, type DataLayer, type ProofUsage, type SpotPrices, type VaultView } from "./data";
 
 export interface ChainWallet {
   publicKey: PublicKey;
@@ -84,10 +84,14 @@ export class ChainData implements DataLayer {
 
   fetchVault(): Promise<VaultView> {
     return this.vault.get(async () => {
-      const v = await (await this.sdk()).fetchVault();
+      const sdk = await loadSdk();
+      const client = await this.sdk();
+      const v = await client.fetchVault();
+      const vaultAddress = sdk.vaultUsdcAta((await client.fetchConfig()).collateralMint).toBase58();
       // The SDK view has no supply or allocation counters; derive what we can.
       return {
         ...v,
+        vaultAddress,
         totalShares: v.sharePrice > 0 ? v.tvlUsd / v.sharePrice : 0,
         activeAllocations: 0,
         ...(v.state === "live" ? { epochProgress: await this.epochProgress() } : {}),
@@ -203,6 +207,12 @@ export class ChainData implements DataLayer {
     const sig = await (await this.sdk()).vaultWithdraw(shares);
     this.invalidate();
     return sig;
+  }
+
+  async getUsage(): Promise<ProofUsage> {
+    const res = await fetch("/api/proof");
+    if (!res.ok) throw new Error(`Usage unavailable (${res.status})`);
+    return (await res.json()) as ProofUsage;
   }
 
   // ---- UI helpers --------------------------------------------------------------

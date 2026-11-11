@@ -13,6 +13,10 @@ export const MAINNET_RPC_URL = process.env.NEXT_PUBLIC_MAINNET_RPC_URL || "";
 
 export const PM_AMM_FAUCET_URL = "https://pm-amm-devnet.vercel.app";
 
+export function explorerAddressUrl(address: string, cluster: Cluster = CLUSTER): string {
+  return `https://explorer.solana.com/address/${address}${cluster === "devnet" ? "?cluster=devnet" : ""}`;
+}
+
 export function explorerTxUrl(signature: string, cluster: Cluster = CLUSTER): string {
   const suffix = cluster === "devnet" ? "?cluster=devnet" : "";
   return `https://explorer.solana.com/tx/${signature}${suffix}`;

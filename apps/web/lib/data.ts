@@ -20,6 +20,10 @@ export interface VaultView {
   tvlUsd: number;
   sharePrice: number; // USDC per share
   userShares: number;
+  /** Vault USDC account, for the explorer link. Live layer only. */
+  vaultAddress?: string;
+  /** USDC held back to pay touched covers (UP01). Absent until the program has one. */
+  payoutReserveUsd?: number;
   totalShares: number;
   activeAllocations: number;
   /** 0..1 progress of the live epoch, derived from its funded markets. Absent when unknown. */
@@ -32,6 +36,24 @@ export interface CoverHolding {
   market: TouchMarketView;
   tokens: number;
   valueUsd: number;
+}
+
+/** Usage and settlement facts that need transaction history (server-side scan). */
+export interface ProofUsage {
+  /** Covers sold = pm-AMM buys. */
+  buys: number;
+  sells: number;
+  volumeUsd: number;
+  wallets: number;
+  /** Wallets, swaps that are not the project's own. */
+  outsideWallets: number;
+  outsideSwaps: number;
+  /** Claims paid on markets that touched, and the USDC they received. */
+  claims: number;
+  paidUsd: number;
+  /** Resolve transaction per TouchMarket address. */
+  resolveSigs: Record<string, string>;
+  asOf: string;
 }
 
 export type SpotPrices = Record<Asset, number>;
@@ -55,6 +77,7 @@ export interface DataLayer {
   // UI helpers
   getSpotPrices(): Promise<SpotPrices>;
   getUsdcBalance(owner: PublicKey | string): Promise<number>;
+  getUsage(): Promise<ProofUsage>;
   /** Live layer only: USD of cover outstanding across open markets. */
   getCoversOutstanding?(): Promise<number>;
 }
