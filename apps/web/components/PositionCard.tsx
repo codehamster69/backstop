@@ -119,6 +119,8 @@ function PriceRail({ pos, spot, barrier, coveragePct }: { pos: PerpPosition; spo
   );
 }
 
+const MIN_LEAD_SECS = 6 * 3600;
+
 type Snap = { tokens: number; premium: number; barrier: number; endTs: number; asset: string; insured: string };
 
 export function PositionCard({
@@ -140,7 +142,11 @@ export function PositionCard({
   const [snap, setSnap] = useState<Snap | null>(null);
   const tx = useTx();
 
-  const market = useMemo(() => selectCoverMarket(pos, markets, now), [pos, markets, Math.floor(now / 60)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lines about to expire are not worth selling cover on (a few hours of protection, thin pools), so prefer lines with at least MIN_LEAD left.
+  const market = useMemo(() => {
+    const roomy = markets.filter((m) => m.endTs - now >= MIN_LEAD_SECS);
+    return selectCoverMarket(pos, roomy, now) ?? selectCoverMarket(pos, markets, now);
+  }, [pos, markets, Math.floor(now / 60)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tokens = useMemo(() => coverTokens(pos, coveragePct / 100), [pos, coveragePct]);
   const marketAddr = market?.address;
   // Most cover the chosen line can fill right now (null until known). Caps the slider so a visitor can only ask for what exists.
