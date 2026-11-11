@@ -1,7 +1,7 @@
 export const PACKAGE_NAME = "@backstop/sdk";
 
 export { BackstopClient } from "./client";
-export { postAndRecordTouch } from "./pyth";
+export { postAndRecordTouch, postAndCreateTouchMarket, runPostAndCreate } from "./pyth";
 export { KeypairWallet, readOnlyWallet } from "./wallet";
 export {
   BACKSTOP_IDL,
@@ -26,12 +26,19 @@ export {
   vaultUsdcAta,
   lockedSharesAta,
   vaultLpPosition,
+  payoutAuthorityPda,
+  riskPda,
+  payoutLedgerPda,
 } from "./pda";
 export {
   decodeConfig,
   decodeTouchMarket,
   decodeVault,
   decodeAllocation,
+  decodeRisk,
+  decodePayoutLedger,
+  type RiskAccount,
+  type PayoutLedgerAccount,
   type VaultAccount,
   type AllocationAccount,
   type ConfigAccount,
@@ -41,7 +48,11 @@ export { poolAt, poolPrice, poolDepth, yesForUsdc, usdcForYes, maxYesFillable, u
 export type {
   AnchorWallet,
   ClientOptions,
+  BuyCoverOptions,
   CoverPosition,
   CreateTouchMarketParams,
+  CreateTouchMarketIx,
+  PaidCover,
+  PayoutStatus,
   VaultView,
 } from "./types";

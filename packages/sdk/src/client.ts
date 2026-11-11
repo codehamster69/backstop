@@ -1,4 +1,4 @@
-import { AnchorProvider, BN, Program, type Idl } from "@anchor-lang/core";
+import { AnchorProvider, BN, EventParser, Program, type Idl } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 import { i80f48ToNumber } from "@pm-amm/sdk/math";
@@ -7,6 +7,7 @@ import {
   AccountLayout,
   MintLayout,
   TOKEN_PROGRAM_ID,
+  createApproveInstruction,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
@@ -14,6 +15,7 @@ import {
   ComputeBudgetProgram,
   Connection,
   PublicKey,
+  SystemProgram,
   Transaction,
   type Signer,
   type TransactionInstruction,
@@ -21,11 +23,14 @@ import {
 import { marketName, type CoverQuote, type TouchMarketView } from "@backstop/core";
 import {
   type ConfigAccount,
+  type RiskAccount,
   type TouchMarketAccount,
   accountDiscriminator,
   camelize,
   decodeAllocation,
   decodeConfig,
+  decodePayoutLedger,
+  decodeRisk,
   decodeVault,
   decodeTouchMarket,
 } from "./accounts";
@@ -47,6 +52,9 @@ import {
   configPda,
   lockedSharesAta,
   marketAuthorityPda,
+  payoutAuthorityPda,
+  payoutLedgerPda,
+  riskPda,
   shareMintPda,
   touchMarketPda,
   vaultAuthorityPda,
@@ -54,13 +62,25 @@ import {
   vaultPda,
   vaultUsdcAta,
 } from "./pda";
-import type { AnchorWallet, ClientOptions, CoverPosition, CreateTouchMarketParams, VaultView } from "./types";
+import type {
+  AnchorWallet,
+  BuyCoverOptions,
+  ClientOptions,
+  CoverPosition,
+  CreateTouchMarketIx,
+  CreateTouchMarketParams,
+  PaidCover,
+  PayoutStatus,
+  VaultView,
+} from "./types";
 
 const CU_LIMIT = (units: number) => ComputeBudgetProgram.setComputeUnitLimit({ units });
 const CU_MARKET_CREATE = 600_000;
 const CU_PM_AMM = 1_400_000; // pm-AMM swap / claim need well over the 200k default
 const CU_RESOLVE = 400_000;
 const CU_VAULT_CPI = 1_000_000; // allocate is ~710k CU
+const CU_PAYOUT = 400_000;
+const CU_COLLECT = 600_000; // collect_payout CPIs into pm-AMM claim_winnings
 const MAX_MARKET_ID_TRIES = 8;
 
 export class BackstopClient {
@@ -148,6 +168,12 @@ export class BackstopClient {
     return m ? poolAt(m as never, this.now()) : null;
   }
 
+  /** Risk limits and payout counters, or null before `set_risk_params` has run. */
+  async fetchRisk(): Promise<RiskAccount | null> {
+    const info = await this.connection.getAccountInfo(riskPda(this.programId), this.commitment);
+    return info ? decodeRisk(info.data) : null;
+  }
+
   /**
    * Vault state. `tvlUsd` is idle USDC plus the cost of unsettled allocations, so it stays
    * meaningful while Live; `sharePrice` = tvl / share supply (1 when there are no shares yet).
@@ -157,10 +183,12 @@ export class BackstopClient {
     if (!vaultInfo) throw new Error("Vault is not initialized (init_vault has not run)");
     const vault = decodeVault(vaultInfo.data);
     const userSharesAta = getAssociatedTokenAddressSync(vault.shareMint, this.wallet.publicKey, true);
-    const [usdcInfo, mintInfo, userInfo] = await this.connection.getMultipleAccountsInfo(
-      [vault.usdcAccount, vault.shareMint, userSharesAta],
+    const [usdcInfo, mintInfo, userInfo, riskInfo] = await this.connection.getMultipleAccountsInfo(
+      [vault.usdcAccount, vault.shareMint, userSharesAta, riskPda(this.programId)],
       this.commitment,
     );
+    const risk = riskInfo ? decodeRisk(riskInfo.data) : null;
+    const outstanding = risk ? Number(risk.payoutsOutstanding) : 0;
     const idle = usdcInfo ? Number(AccountLayout.decode(usdcInfo.data).amount) : 0;
     const supply = mintInfo ? Number(MintLayout.decode(mintInfo.data).supply) : 0;
     let deployed = 0;
@@ -174,13 +202,17 @@ export class BackstopClient {
         if (!a.settled) deployed += Number(a.amount);
       }
     }
-    const tvl = idle + deployed;
+    // YES the vault bought at the touch count at 1 USDC until collected, so share value is unchanged by a payout.
+    const tvl = idle + deployed + outstanding;
     return {
       state: vault.state,
       epoch: vault.epoch,
       tvlUsd: tvl / USDC_UNIT,
       sharePrice: supply > 0 ? tvl / supply : 1,
       userShares: userInfo ? Number(AccountLayout.decode(userInfo.data).amount) / USDC_UNIT : 0,
+      reserveUsd: idle / USDC_UNIT,
+      payoutsOutstandingUsd: outstanding / USDC_UNIT,
+      depositCapUsd: risk ? Number(risk.depositCap) / USDC_UNIT : 0,
     };
   }
 
@@ -210,7 +242,13 @@ export class BackstopClient {
     return usdcForSellingYes(pool, Math.round(tokens * USDC_UNIT)) / USDC_UNIT;
   }
 
-  async buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
+  /**
+   * Buys cover with a pm-AMM swap. Unless `autoPayout` is false, the same transaction approves the
+   * `PayoutAuthority` PDA as delegate on the wallet's YES tokens for this market (existing balance
+   * plus the new tokens), so Backstop can pay the cover to this wallet at the touch with no click.
+   * The delegate can only sell those YES to the vault at 1 USDC each; it cannot move the USDC.
+   */
+  async buyCover(quote: CoverQuote, maxSlippageBps: number, opts: BuyCoverOptions = {}): Promise<string> {
     const pm = await this.pm();
     const owner = this.wallet.publicKey;
     const market = new PublicKey(quote.market.pmMarket);
@@ -224,7 +262,15 @@ export class BackstopClient {
       minOutput,
       creatorAuthority: this.marketAuthority,
     });
-    return this.sendTx([CU_LIMIT(CU_PM_AMM), ...this.outcomeAtas(pm, market, owner), swap]);
+    const ixs = [CU_LIMIT(CU_PM_AMM), ...this.outcomeAtas(pm, market, owner), swap];
+    if (opts.autoPayout !== false) {
+      const yesAta = getAssociatedTokenAddressSync(pm.yesMint(market), owner, true);
+      const held = await this.tokenAmount(yesAta);
+      // The swap can fill up to the quote (it only has to clear `minOutput`), so delegate that much.
+      const raw = held + BigInt(Math.round(quote.tokens * USDC_UNIT));
+      ixs.push(createApproveInstruction(yesAta, payoutAuthorityPda(this.programId), owner, raw));
+    }
+    return this.sendTx(ixs);
   }
 
   async sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string> {
@@ -268,6 +314,181 @@ export class BackstopClient {
       covers.push({ market, tokens, valueUsd: tokens * market.yesPrice });
     });
     return covers;
+  }
+
+  // ---- payout at the touch ---------------------------------------------------
+  /** Delegation, balance and reserve for `owner`'s cover in a touched market. */
+  async fetchPayoutStatus(market: TouchMarketView, owner: PublicKey = this.wallet.publicKey): Promise<PayoutStatus> {
+    const pm = await this.pm();
+    const config = await this.fetchConfig();
+    const yesAta = getAssociatedTokenAddressSync(pm.yesMint(new PublicKey(market.pmMarket)), owner, true);
+    const [yesInfo, vaultUsdcInfo, riskInfo] = await this.connection.getMultipleAccountsInfo(
+      [yesAta, vaultUsdcAta(config.collateralMint, this.programId), riskPda(this.programId)],
+      this.commitment,
+    );
+    const yes = yesInfo ? AccountLayout.decode(yesInfo.data) : null;
+    const balance = yes ? Number(yes.amount) : 0;
+    const delegatedToUs = !!yes && yes.delegateOption === 1 && new PublicKey(yes.delegate).equals(payoutAuthorityPda(this.programId));
+    const delegated = delegatedToUs ? Math.min(Number(yes!.delegatedAmount), balance) : 0;
+    const reserve = vaultUsdcInfo ? Number(AccountLayout.decode(vaultUsdcInfo.data).amount) : 0;
+    const feeBps = riskInfo ? decodeRisk(riskInfo.data).payoutFeeBps : 0;
+    const payable = market.touched && !market.resolved && riskInfo !== null;
+    // usdc_paid = amount * (1 - fee); the vault must hold usdc_paid.
+    const fillable = Math.floor((reserve * 10_000) / (10_000 - feeBps));
+    return {
+      balance: balance / USDC_UNIT,
+      delegated: delegated / USDC_UNIT,
+      payable,
+      reserveUsd: reserve / USDC_UNIT,
+      payableNow: payable ? Math.min(balance, fillable) / USDC_UNIT : 0,
+      feeBps,
+    };
+  }
+
+  /** The `payout` instruction. `holder` defaults to the wallet; any other holder must have delegated to `PayoutAuthority`. */
+  async payoutInstruction(market: { pmMarket: string }, tokens: number, holder: PublicKey = this.wallet.publicKey) {
+    const pm = await this.pm();
+    const config = await this.fetchConfig();
+    const pmMarket = new PublicKey(market.pmMarket);
+    const yesMint = pm.yesMint(pmMarket);
+    const pa = payoutAuthorityPda(this.programId);
+    return this.methods
+      .payout(new BN(Math.round(tokens * USDC_UNIT)))
+      .accountsPartial({
+        caller: this.wallet.publicKey,
+        holder,
+        holderYes: getAssociatedTokenAddressSync(yesMint, holder, true),
+        holderUsdc: getAssociatedTokenAddressSync(config.collateralMint, holder, true),
+        config: this.configAddress,
+        vault: vaultPda(this.programId),
+        risk: riskPda(this.programId),
+        vaultAuthority: vaultAuthorityPda(this.programId),
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+        touchMarket: this.touchMarketAddress(pmMarket),
+        pmMarket,
+        yesMint,
+        collateralMint: config.collateralMint,
+        payoutAuthority: pa,
+        payoutYes: getAssociatedTokenAddressSync(yesMint, pa, true),
+        payoutLedger: payoutLedgerPda(pmMarket, this.programId),
+        systemProgram: SystemProgram.programId,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      })
+      .instruction() as Promise<TransactionInstruction>;
+  }
+
+  /**
+   * Sells `tokens` touched YES to the vault at 1 USDC each (minus the payout fee). With no `holder`
+   * the wallet signs for itself ("Get paid now"); the keeper passes a holder that delegated.
+   */
+  async payout(market: { pmMarket: string }, tokens: number, holder?: PublicKey): Promise<string> {
+    return this.sendTx([CU_LIMIT(CU_PAYOUT), await this.payoutInstruction(market, tokens, holder)]);
+  }
+
+  /** Anyone: after pm-AMM resolution, claims the 1 USDC per YES the vault bought at the touch. */
+  async collectPayout(pmMarket: PublicKey): Promise<string> {
+    const pm = await this.pm();
+    const config = await this.fetchConfig();
+    const pa = payoutAuthorityPda(this.programId);
+    const yesMint = pm.yesMint(pmMarket);
+    const noMint = pm.noMint(pmMarket);
+    const ix = await this.methods
+      .collectPayout()
+      .accountsPartial({
+        caller: this.wallet.publicKey,
+        risk: riskPda(this.programId),
+        vault: vaultPda(this.programId),
+        vaultUsdc: vaultUsdcAta(config.collateralMint, this.programId),
+        payoutLedger: payoutLedgerPda(pmMarket, this.programId),
+        pmMarket,
+        collateralMint: config.collateralMint,
+        yesMint,
+        noMint,
+        pmVault: pm.marketVault(pmMarket),
+        payoutAuthority: pa,
+        payoutYes: getAssociatedTokenAddressSync(yesMint, pa, true),
+        payoutNo: getAssociatedTokenAddressSync(noMint, pa, true),
+        payoutUsdc: getAssociatedTokenAddressSync(config.collateralMint, pa, true),
+        pmAmmProgram: PM_AMM_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      })
+      .instruction();
+    return this.sendTx([CU_LIMIT(CU_COLLECT), ix]);
+  }
+
+  /** Markets where the vault has bought YES (a ledger exists) and has not collected yet. Keeper input for `collect_payout`. */
+  async fetchUncollectedPayouts(): Promise<PublicKey[]> {
+    const rows = await this.connection.getProgramAccounts(this.programId, {
+      commitment: this.commitment,
+      filters: [{ memcmp: { offset: 0, bytes: bs58Encode(accountDiscriminator("PayoutLedger")) } }],
+    });
+    return rows.map((r) => decodePayoutLedger(r.account.data)).filter((l) => !l.collected).map((l) => l.pmMarket);
+  }
+
+  /** Holders of a touched market's YES with a live delegation to `PayoutAuthority`, largest first. */
+  async fetchDelegatedHolders(market: { pmMarket: string }): Promise<{ owner: PublicKey; tokens: number }[]> {
+    const pm = await this.pm();
+    const pa = payoutAuthorityPda(this.programId);
+    const rows = await this.connection.getProgramAccounts(TOKEN_PROGRAM_ID, {
+      commitment: this.commitment,
+      filters: [
+        { dataSize: AccountLayout.span },
+        { memcmp: { offset: 0, bytes: pm.yesMint(new PublicKey(market.pmMarket)).toBase58() } },
+      ],
+    });
+    const out: { owner: PublicKey; tokens: number }[] = [];
+    for (const r of rows) {
+      const a = AccountLayout.decode(r.account.data);
+      if (a.delegateOption !== 1 || !new PublicKey(a.delegate).equals(pa)) continue;
+      const raw = a.amount < a.delegatedAmount ? a.amount : a.delegatedAmount;
+      if (raw <= 0n) continue;
+      if (new PublicKey(a.owner).equals(pa)) continue;
+      out.push({ owner: new PublicKey(a.owner), tokens: Number(raw) / USDC_UNIT });
+    }
+    return out.sort((x, y) => y.tokens - x.tokens);
+  }
+
+  /**
+   * Payouts `owner` already received, read from the `PaidOut` events of transactions that touched
+   * their YES account. Only touched markets where the account exists and is now empty are scanned.
+   */
+  async fetchPaidCovers(owner: PublicKey = this.wallet.publicKey): Promise<PaidCover[]> {
+    const touched = (await this.fetchTouchMarkets()).filter((m) => m.touched);
+    if (touched.length === 0) return [];
+    const pm = await this.pm();
+    const atas = touched.map((m) => getAssociatedTokenAddressSync(pm.yesMint(new PublicKey(m.pmMarket)), owner, true));
+    const infos = await this.connection.getMultipleAccountsInfo(atas, this.commitment);
+    const parser = new EventParser(this.programId, this.program.coder);
+    const out: PaidCover[] = [];
+    for (let i = 0; i < touched.length; i++) {
+      const info = infos[i];
+      if (!info) continue;
+      const market = touched[i]!;
+      const sigs = await this.connection.getSignaturesForAddress(atas[i]!, { limit: 25 }, this.commitment === "processed" ? "confirmed" : this.commitment);
+      for (const s of sigs) {
+        if (s.err) continue;
+        const tx = await this.connection.getTransaction(s.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+        const logs = tx?.meta?.logMessages;
+        if (!logs) continue;
+        for (const ev of parser.parseLogs(logs)) {
+          const d = camelize(ev.data as Record<string, any>);
+          if (ev.name !== "PaidOut" && ev.name !== "paidOut") continue;
+          if (new PublicKey(d.pmMarket).toBase58() !== market.pmMarket || new PublicKey(d.holder).toBase58() !== owner.toBase58()) continue;
+          out.push({
+            market,
+            usdc: Number(d.usdcPaid.toString()) / USDC_UNIT,
+            tokens: Number(d.amount.toString()) / USDC_UNIT,
+            signature: s.signature,
+            time: tx?.blockTime ?? 0,
+            delegated: !!d.delegated,
+          });
+        }
+      }
+    }
+    return out.sort((a, b) => b.time - a.time);
   }
 
   // ---- underwriter -----------------------------------------------------------
@@ -318,6 +539,17 @@ export class BackstopClient {
    * skips ids whose pm-AMM market already exists. Pass `marketId` to choose one yourself.
    */
   async createTouchMarket(p: CreateTouchMarketParams): Promise<{ touchMarket: PublicKey; pmMarket: PublicKey }> {
+    const { instruction, touchMarket, pmMarket } = await this.createTouchMarketInstruction(p);
+    await this.sendTx([CU_LIMIT(CU_MARKET_CREATE), instruction]);
+    return { touchMarket, pmMarket };
+  }
+
+  /**
+   * The `create_touch_market` instruction without sending it. Since UP01 the program needs `priceUpdate`
+   * (a posted, fully verified Pyth `PriceUpdateV2` at most 120 s old, price outside barrier +/- confidence).
+   * `postAndCreateTouchMarket` posts one and sends this instruction in the same batch.
+   */
+  async createTouchMarketInstruction(p: CreateTouchMarketParams): Promise<CreateTouchMarketIx> {
     const pm = await this.pm();
     const config = await this.fetchConfig();
     const barrierE8 = BigInt(Math.round(p.barrier * E8));
@@ -355,8 +587,7 @@ export class BackstopClient {
         priceUpdate: p.priceUpdate ?? null,
       })
       .instruction();
-    await this.sendTx([CU_LIMIT(CU_MARKET_CREATE), ix]);
-    return { touchMarket: this.touchMarketAddress(pmMarket), pmMarket };
+    return { instruction: ix, touchMarket: this.touchMarketAddress(pmMarket), pmMarket };
   }
 
   /** `record_touch` with an already posted `PriceUpdateV2` account. See `postAndRecordTouch` for the one-shot path. */
@@ -508,6 +739,11 @@ export class BackstopClient {
     const res = await this.connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, this.commitment);
     if (res.value.err) throw new Error(`transaction ${signature} failed: ${JSON.stringify(res.value.err)}`);
     return signature;
+  }
+
+  private async tokenAmount(ata: PublicKey): Promise<bigint> {
+    const info = await this.connection.getAccountInfo(ata, this.commitment);
+    return info ? AccountLayout.decode(info.data).amount : 0n;
   }
 
   private outcomeAtas(pm: PmAmmClient, market: PublicKey, owner: PublicKey): TransactionInstruction[] {

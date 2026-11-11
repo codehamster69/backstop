@@ -43,6 +43,8 @@ export interface KeeperClient {
     barrier: number;
     endTs: number;
     initialPriceBps: number;
+    /** Base64 Hermes update that the program verifies; must be fresh (<= 120 s). */
+    priceUpdateBase64: string;
   }): Promise<{ touchMarket: PublicKey; pmMarket: PublicKey }>;
   resolve(touchMarket: PublicKey): Promise<string>;
   sweepFees(): Promise<string>;
@@ -55,11 +57,23 @@ export interface KeeperClient {
   /** Wallet path: deposit USDC from the keeper wallet into the pm-AMM market. */
   depositLiquidity(pmMarket: PublicKey, usdc: number): Promise<string>;
   // vault module (SPEC section 4.2)
-  fetchVault(): Promise<{ state: "open" | "live"; epoch: number; tvlUsd: number; activeAllocations?: number }>;
+  fetchVault(): Promise<{ state: "open" | "live"; epoch: number; tvlUsd: number; reserveUsd?: number; activeAllocations?: number }>;
   startEpoch(): Promise<string>;
   allocate(pmMarket: PublicKey, usdc: number): Promise<string>;
   settle(pmMarket: PublicKey): Promise<string>;
   endEpoch(): Promise<string>;
+  /** Risk limits set by `set_risk_params`; null before it has run. */
+  fetchRisk(): Promise<{ reserveBps: number; maxAllocationBps: number } | null>;
+  // payout at the touch (UP01)
+  /** Liquid vault USDC, the pool that pays covers at the touch. */
+  reserveUsd(): Promise<number>;
+  /** Holders of the market's YES that delegated to `PayoutAuthority`, largest first. */
+  fetchDelegatedHolders(pmMarket: PublicKey): Promise<{ owner: PublicKey; tokens: number }[]>;
+  /** Buys `tokens` YES from `holder` (delegated) at 1 USDC each. */
+  payout(pmMarket: PublicKey, tokens: number, holder: PublicKey): Promise<string>;
+  /** Pm-AMM markets where the vault bought YES and has not collected yet. */
+  fetchUncollectedPayouts(): Promise<PublicKey[]>;
+  collectPayout(pmMarket: PublicKey): Promise<string>;
   /** Optional: null when the vault has no allocation for this market. Absent until the SDK offers it. */
   fetchAllocation?(pmMarket: PublicKey): Promise<{ settled: boolean } | null>;
 }

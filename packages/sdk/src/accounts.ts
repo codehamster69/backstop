@@ -43,6 +43,26 @@ export interface TouchMarketAccount {
   resolved: boolean;
 }
 
+/** On-chain `RiskState` (raw USDC units; bps are basis points). */
+export interface RiskAccount {
+  reserveBps: number;
+  maxAllocationBps: number;
+  payoutFeeBps: number;
+  depositCap: bigint;
+  payoutsOutstanding: bigint;
+  totalPayouts: bigint;
+  totalCollected: bigint;
+}
+
+/** On-chain `PayoutLedger` (raw USDC units). */
+export interface PayoutLedgerAccount {
+  pmMarket: PublicKey;
+  yesBought: bigint;
+  usdcPaid: bigint;
+  fees: bigint;
+  collected: boolean;
+}
+
 type Bn = { toString(): string; toNumber(): number };
 const big = (v: Bn) => BigInt(v.toString());
 
@@ -102,8 +122,26 @@ export function decodeAllocation(data: Buffer | Uint8Array): AllocationAccount {
   return { pmMarket: a.pmMarket, amount: big(a.amount), settled: a.settled };
 }
 
+export function decodeRisk(data: Buffer | Uint8Array): RiskAccount {
+  const a = camelize(accountsCoder().decode("RiskState", Buffer.from(data)));
+  return {
+    reserveBps: a.reserveBps,
+    maxAllocationBps: a.maxAllocationBps,
+    payoutFeeBps: a.payoutFeeBps,
+    depositCap: big(a.depositCap),
+    payoutsOutstanding: big(a.payoutsOutstanding),
+    totalPayouts: big(a.totalPayouts),
+    totalCollected: big(a.totalCollected),
+  };
+}
+
+export function decodePayoutLedger(data: Buffer | Uint8Array): PayoutLedgerAccount {
+  const a = camelize(accountsCoder().decode("PayoutLedger", Buffer.from(data)));
+  return { pmMarket: a.pmMarket, yesBought: big(a.yesBought), usdcPaid: big(a.usdcPaid), fees: big(a.fees), collected: a.collected };
+}
+
 /** Discriminator bytes of an account type, for getProgramAccounts memcmp filters. */
-export function accountDiscriminator(name: "Config" | "TouchMarket" | "Vault" | "Allocation"): Buffer {
+export function accountDiscriminator(name: "Config" | "TouchMarket" | "Vault" | "Allocation" | "RiskState" | "PayoutLedger"): Buffer {
   const item = BACKSTOP_IDL.accounts.find((x) => x.name === name);
   if (!item) throw new Error(`${name} missing from the backstop IDL`);
   return Buffer.from(item.discriminator);

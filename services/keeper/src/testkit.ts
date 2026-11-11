@@ -76,7 +76,13 @@ export function mockDeps(opts: { markets?: TouchMarketView[]; config?: Partial<K
       if (m) m.liquidityUsd = 50;
       return "sig-deposit";
     }),
-    fetchVault: vi.fn(async () => ({ state: "open" as "open" | "live", epoch: 1, tvlUsd: 1000 })),
+    fetchVault: vi.fn(async () => ({ state: "open" as "open" | "live", epoch: 1, tvlUsd: 1000, reserveUsd: 1000 })),
+    fetchRisk: vi.fn(async () => ({ reserveBps: 3000, maxAllocationBps: 2000 })),
+    reserveUsd: vi.fn(async () => 1000),
+    fetchDelegatedHolders: vi.fn(async (): Promise<{ owner: PublicKey; tokens: number }[]> => []),
+    payout: vi.fn(async () => "sig-payout"),
+    fetchUncollectedPayouts: vi.fn(async (): Promise<PublicKey[]> => []),
+    collectPayout: vi.fn(async () => "sig-collect"),
     startEpoch: vi.fn(async () => "sig-start"),
     allocate: vi.fn(async (pm: PublicKey) => {
       const m = markets.find((x) => x.pmMarket === pm.toBase58());

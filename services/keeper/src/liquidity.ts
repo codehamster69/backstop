@@ -65,16 +65,45 @@ export async function fundMarket(deps: KeeperDeps, m: FundTarget, snapshot?: Tou
   const sigs: string[] = [];
   try {
     const vault = await client.fetchVault();
+    const amount = await allocatable(deps, vault, usdc);
+    if (amount < MIN_ALLOCATION_USDC) {
+      log.warn("vault reserve rules leave no room for this allocation", { market, wanted: usdc, allowed: amount });
+      return sigs;
+    }
+    if (amount < usdc) log.info("allocation reduced to the vault's risk limits", { market, wanted: usdc, allowed: amount });
     if (vault.state === "open") sigs.push(await client.startEpoch());
-    sigs.push(await client.allocate(pmMarket, usdc));
+    sigs.push(await client.allocate(pmMarket, amount));
   } catch (e) {
-    if (/InsufficientVaultBalance/i.test(msg(e))) {
-      log.warn("vault has too little idle USDC for this allocation", { market, need: usdc });
+    if (/InsufficientVaultBalance|ReserveTooLow|AllocationTooLarge/i.test(msg(e))) {
+      log.warn("vault cannot cover this allocation within its risk limits", { market, need: usdc, error: msg(e) });
       return sigs;
     }
     throw e;
   }
   return sigs;
+}
+
+const MIN_ALLOCATION_USDC = 1;
+
+/**
+ * Largest allocation (<= `wanted`) the program will accept (UP01): at most `max_allocation_bps` of the
+ * vault value, and `reserve_bps` of it must stay liquid. Vault value is liquid USDC plus payouts
+ * outstanding plus deployed cost, which is what the program snapshots at the epoch's first allocation.
+ */
+export async function allocatable(
+  deps: KeeperDeps,
+  vault: { tvlUsd: number; reserveUsd?: number },
+  wanted: number,
+): Promise<number> {
+  const risk = await deps.client.fetchRisk();
+  if (!risk) return wanted; // limits not set yet; the program rejects allocate until set_risk_params
+  const value = vault.tvlUsd;
+  const liquid = vault.reserveUsd ?? value;
+  const maxOne = (value * risk.maxAllocationBps) / 10_000;
+  const roomForReserve = liquid - (value * risk.reserveBps) / 10_000;
+  // When a limit binds, round down to a cent and leave a cent of slack against rounding in the program.
+  const limit = Math.min(maxOne, roomForReserve) - 0.01;
+  return wanted <= limit ? wanted : Math.max(0, Math.floor(limit * 100 + 1e-6) / 100);
 }
 
 /**

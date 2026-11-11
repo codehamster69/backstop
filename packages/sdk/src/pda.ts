@@ -41,3 +41,15 @@ export const vaultLpPosition = (pmMarket: PublicKey, programId = BACKSTOP_PROGRA
     [Buffer.from("lp"), pmMarket.toBuffer(), vaultAuthorityPda(programId).toBuffer()],
     PM_AMM_PROGRAM_ID,
   )[0];
+
+/** `PayoutAuthority`: delegate on holders' YES (set at purchase) and owner of the YES the vault buys at the touch. */
+export const payoutAuthorityPda = (programId = BACKSTOP_PROGRAM_ID) =>
+  PublicKey.findProgramAddressSync([Buffer.from("payout_authority")], programId)[0];
+
+/** `RiskState`: reserve, allocation cap, deposit cap and payout counters. */
+export const riskPda = (programId = BACKSTOP_PROGRAM_ID) =>
+  PublicKey.findProgramAddressSync([Buffer.from("risk")], programId)[0];
+
+/** Per-market record of YES the vault bought at the touch. */
+export const payoutLedgerPda = (pmMarket: PublicKey, programId = BACKSTOP_PROGRAM_ID) =>
+  PublicKey.findProgramAddressSync([Buffer.from("payout"), pmMarket.toBuffer()], programId)[0];
