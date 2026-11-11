@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Asset } from "@backstop/core";
-import { explorerTxUrl } from "@/lib/config";
+import { CLUSTER, explorerTxUrl } from "@/lib/config";
 import { STATUS_LABEL, type MarketStatus } from "@/lib/format";
 import type { TxState } from "@/lib/hooks";
 import { EmptyMark } from "./EmptyMark";
@@ -205,5 +205,15 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
       </svg>
       {children}
     </Link>
+  );
+}
+
+/** Shown next to every signing button on devnet. Wallets often sit on Mainnet and warn about a devnet transaction. */
+export function DevnetWalletNote({ className = "" }: { className?: string }) {
+  if (CLUSTER !== "devnet") return null;
+  return (
+    <p className={`t-fine ${className}`} data-testid="devnet-wallet-note">
+      Backstop runs on Solana devnet with test money. Your wallet may say the transaction will fail or show Solana Mainnet, because it checks the wrong network. That warning is expected here and approving is safe: it only moves test tokens and the app sends it to devnet itself. Phantom and Solflare can switch to Devnet (Phantom: Settings, Developer Settings, Testnet Mode; Solflare: Settings, Network).
+    </p>
   );
 }

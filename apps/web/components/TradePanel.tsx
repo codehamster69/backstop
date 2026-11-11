@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { CoverQuote, TouchMarketView } from "@backstop/core";
-import { CLUSTER } from "@/lib/config";
 import { SWAP_FEE } from "@/lib/constants";
 import { marketStatus, num, pct, price, usd } from "@/lib/format";
 import { dateLabel } from "@/lib/marketText";
@@ -10,7 +9,7 @@ import { messageOf, useAsync, useNow, useTx } from "@/lib/hooks";
 import { useApp } from "./Providers";
 import { RollingNumber } from "./brand/RollingNumber";
 import { TxButton } from "./TxButton";
-import { ErrorNote, KV, SlippageControl, Spinner, TxStatus } from "./ui";
+import { ErrorNote, KV, SlippageControl, Spinner, TxStatus, DevnetWalletNote } from "./ui";
 
 export function TradePanel({ market }: { market: TouchMarketView }) {
   const { account, data, slippageBps } = useApp();
@@ -191,7 +190,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       />
         </>
       )}
-      {CLUSTER === "devnet" && <p className="t-fine">Backstop runs on Solana devnet. Set your wallet to Devnet before you sign.</p>}
+      <DevnetWalletNote className="mt-3" />
       <TxStatus state={tx.state} successLabel={side === "buy" ? "Cover purchased" : "Cover sold"} onDismiss={tx.reset} />
     </div>
   );

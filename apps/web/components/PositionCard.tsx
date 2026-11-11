@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { coverTokens, marketName, selectCoverMarket, type CoverQuote, type PerpPosition, type TouchMarketView } from "@backstop/core";
-import { CLUSTER } from "@/lib/config";
 import { liqDistance, missingBarrierMessage } from "@/lib/cover";
 import { countdown, distanceFrac, pct, price, usd } from "@/lib/format";
 import { messageOf, useNow, useTx } from "@/lib/hooks";
@@ -13,7 +12,7 @@ import { Tick } from "./motion";
 import { useTickClass } from "./feedback";
 import { TxButton } from "./TxButton";
 import { useApp } from "./Providers";
-import { AssetIcon, ErrorNote, ExplorerLink, SlippageControl, Spinner, TxStatus } from "./ui";
+import { AssetIcon, ErrorNote, ExplorerLink, SlippageControl, Spinner, TxStatus, DevnetWalletNote } from "./ui";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -419,7 +418,7 @@ export function PositionCard({
               )}
             </div>
 
-            {CLUSTER === "devnet" && <p className="t-fine mt-3">Backstop runs on Solana devnet. Set your wallet to Devnet before you sign.</p>}
+            <DevnetWalletNote className="mt-3" />
             <p className="t-fine mt-3">Cover pays at expiry. After a touch the cover token trades near 1 USDC, so you can sell it sooner.</p>
           </div>
         )}

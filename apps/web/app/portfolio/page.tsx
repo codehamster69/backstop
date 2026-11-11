@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "@/components/EpochRing";
 import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
-import { ConnectPrompt, ErrorNote, ExplorerLink, PageTitle, Skeleton, Stamp, StatusChip, TxStatus } from "@/components/ui";
+import { ConnectPrompt, DevnetWalletNote, ErrorNote, ExplorerLink, PageTitle, Skeleton, Stamp, StatusChip, TxStatus } from "@/components/ui";
 import { TxButton } from "@/components/TxButton";
 import { EmptyMark } from "@/components/EmptyMark";
 import { countdown, marketStatus, num, usd, type MarketStatus } from "@/lib/format";
@@ -190,6 +190,7 @@ export default function PortfolioPage() {
       />
 
       <div className="space-y-4">
+        {claimable > 0 && <DevnetWalletNote />}
         <TxStatus
           state={tx.state}
           pendingLabel="Claiming"
