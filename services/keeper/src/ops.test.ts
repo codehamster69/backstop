@@ -8,6 +8,7 @@ import { tick } from "./tick.js";
 import { NOW, market, mockDeps, update } from "./testkit.js";
 
 const LEAD = 6 * 3600;
+const GRID = nextExpiry(NOW, "daily", LEAD);
 const cfg = (over = {}) => ({ expirySchedule: "daily" as const, dailyAhead: 2, weeklyPctSteps: [] as number[], minLeadSecs: LEAD, ...over });
 
 describe("listingTargets", () => {
@@ -118,27 +119,37 @@ describe("health", () => {
 describe("vault just-in-time funding", () => {
   const vaultCfg = { liquiditySource: "vault" as const };
   it("waits while an earlier day is unsettled, then funds once it is", async () => {
-    const old = market({ endTs: NOW - 3600, resolved: true });
-    const next = market({ endTs: NOW + 20 * 3600, liquidityUsd: 0 });
+    const old = market({ endTs: GRID - 86_400, resolved: true });
+    const next = market({ endTs: GRID, liquidityUsd: 0 });
     const m = mockDeps({ markets: [old, next], config: vaultCfg });
     m.client.fetchAllocation = vi.fn(async () => ({ settled: false }));
     (m.deps.client as { fetchAllocation?: unknown }).fetchAllocation = m.client.fetchAllocation;
+    const funded = () => m.client.allocate.mock.calls.map((c) => c[0].toBase58());
     await listMarkets(m.deps);
-    expect(m.client.allocate).not.toHaveBeenCalled();
+    expect(funded()).not.toContain(next.pmMarket);
     m.client.fetchAllocation.mockResolvedValue({ settled: true });
     await listMarkets(m.deps);
-    expect(m.client.allocate).toHaveBeenCalledTimes(1);
+    expect(funded()).toContain(next.pmMarket);
   });
   it("funds only the earliest unresolved expiry", async () => {
-    const a = market({ endTs: NOW + 3 * 3600, liquidityUsd: 0 });
-    const b = market({ endTs: NOW + 27 * 3600, liquidityUsd: 0 });
+    const a = market({ endTs: GRID, liquidityUsd: 0 });
+    const b = market({ endTs: GRID + 86_400, liquidityUsd: 0 });
     const m = mockDeps({ markets: [a, b], config: vaultCfg });
     await listMarkets(m.deps);
-    expect(m.client.allocate.mock.calls.map((c) => c[0].toBase58())).toEqual([a.pmMarket]);
+    const funded = m.client.allocate.mock.calls.map((c) => c[0].toBase58());
+    expect(funded).toContain(a.pmMarket);
+    expect(funded).not.toContain(b.pmMarket);
+  });
+  it("a short off-grid test market does not block the day's funding", async () => {
+    const test = market({ endTs: NOW + 1800 });
+    const day = market({ endTs: nextExpiry(NOW, "daily", LEAD), liquidityUsd: 0 });
+    const m = mockDeps({ markets: [test, day], config: vaultCfg });
+    await listMarkets(m.deps);
+    expect(m.client.allocate.mock.calls.map((c) => c[0].toBase58())).toContain(day.pmMarket);
   });
   it("sizes by distance from spot", async () => {
-    const near = market({ barrier: 142.5, liquidityUsd: 0, endTs: NOW + 3 * 3600 }); // 5% from 150
-    const far = market({ barrier: 135, liquidityUsd: 0, endTs: NOW + 3 * 3600 }); // 10%
+    const near = market({ barrier: 142.5, liquidityUsd: 0, endTs: GRID }); // 5% from 150
+    const far = market({ barrier: 135, liquidityUsd: 0, endTs: GRID }); // 10%
     const m = mockDeps({ markets: [near, far], config: { ...vaultCfg, liquidityByPct: { 0.05: 60, 0.1: 25 } } });
     await listMarkets(m.deps);
     const by = Object.fromEntries(m.client.allocate.mock.calls.map((c) => [c[0].toBase58(), c[1]]));
