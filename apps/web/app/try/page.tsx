@@ -17,7 +17,7 @@ import { isDemoLine } from "@/lib/demoLine";
 const DAY = 86_400;
 /** A 10x long is liquidated about 9.5% below entry. */
 const LIQ_DROP = 0.095;
-const SIZES = [25, 50, 100];
+const SIZES = [10, 25, 50];
 
 interface FaucetStatus {
   open?: boolean;
@@ -94,7 +94,17 @@ export default function TryPage() {
     if (demo) setPick("demo");
   }, [demo?.address]); // eslint-disable-line react-hooks/exhaustive-deps
   const market = pick === "demo" ? demo : daily;
-  const [size, setSize] = useState(50);
+  const [size, setSize] = useState(25);
+  // Sizes the line can actually fill: the demo line is seeded small, so offer what fits instead of an error.
+  const fill = useAsync(async () => (market ? data.maxCover(market, 50) : 0), [data, market?.address]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sizes = useMemo(() => {
+    const max = fill.data ?? 50;
+    const fits = SIZES.filter((x) => x <= max);
+    return fits.length ? fits : max >= 1 ? [Math.floor(max)] : [];
+  }, [fill.data]);
+  useEffect(() => {
+    if (sizes.length && !sizes.includes(size)) setSize(sizes[sizes.length - 1]!);
+  }, [sizes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Step 3: buy
   const [quote, setQuote] = useState<CoverQuote | null>(null);
@@ -103,7 +113,7 @@ export default function TryPage() {
   useEffect(() => {
     setQuote(null);
     setQuoteError(null);
-    if (!market) return;
+    if (!market || !sizes.includes(size)) return;
     let cancelled = false;
     data
       .quoteCover(market, size)
@@ -112,7 +122,7 @@ export default function TryPage() {
     return () => {
       cancelled = true;
     };
-  }, [data, market?.address, size]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, market?.address, size, sizes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bought = tx.state.status === "success";
   const shareText = "I just bought liquidation cover on Backstop with test money in under two minutes. Wicked out? Paid out.";
@@ -231,7 +241,7 @@ export default function TryPage() {
             <>
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Cover size">
                 <span className="t-label mr-1">Pays if touched</span>
-                {SIZES.map((s) => (
+                {sizes.map((s) => (
                   <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)} className={`num rounded-full border px-3 py-1 text-[13.5px] ${size === s ? "border-brass text-bone" : "border-seam-strong text-mist"}`}>
                     {usd(s, 0)}
                   </button>
