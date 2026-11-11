@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PACKAGE_NAME, PROTOCOL_DAO, USDC_MINTS, assetForFeed, authorityUsdcAta, configPda, feedIdFor, marketAuthorityPda, touchMarketPda } from "./index";
 import { decodeTouchMarket } from "./accounts";
 import { BACKSTOP_IDL } from "./constants";
-import { poolAt, poolPrice, usdcForSellingYes, usdcForYes, yesForUsdc, type Pool } from "./curve";
+import { maxYesFillable, poolAt, poolPrice, usdcForSellingYes, usdcForYes, yesForUsdc, type Pool } from "./curve";
 
 // 1000 USDC deposit at ~34% price, one week left (numbers from a real pm-AMM market).
 const pool: Pool = { reserveYes: 1_000_000_000, reserveNo: 358_090_469.01, lEff: 1_572_920_307.7 };
@@ -47,6 +47,14 @@ describe("TouchMarket decoding", () => {
 
 describe("pool math", () => {
   it("prices the pool like pm-AMM", () => expect(poolPrice(pool)).toBeCloseTo(0.3416, 4));
+
+  it("maxYesFillable finds the largest fillable amount", () => {
+    const max = maxYesFillable(pool, 1e15);
+    expect(max).toBeGreaterThan(0);
+    expect(usdcForYes(pool, max)).not.toBeNull();
+    expect(usdcForYes(pool, max * 1.05)).toBeNull();
+    expect(maxYesFillable(pool, 1)).toBe(1);
+  });
 
   it("usdcForYes returns the smallest input that reaches the target", () => {
     const target = 100e6;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PerpPosition, TouchMarketView } from "@backstop/core";
-import { missingBarrierMessage, parseManualPosition } from "./cover";
+import { exampleManual, missingBarrierMessage, parseManualPosition } from "./cover";
 import { buildMarkets, priceCover } from "./mock";
 import { countdown, marketStatus } from "./format";
 
@@ -16,6 +16,16 @@ describe("parseManualPosition", () => {
   });
   it("rejects a short whose liquidation is below entry", () => {
     expect(parseManualPosition({ ...base, side: "short" })).toHaveProperty("error");
+  });
+  it("rejects a liquidation price that does not fit the leverage", () => {
+    const r = parseManualPosition({ ...base, liqPrice: "10" });
+    expect(r).toHaveProperty("error");
+    expect("error" in r && r.error).toMatch(/10x/);
+  });
+  it("builds an example that validates around the live mark", () => {
+    for (const side of ["long", "short"] as const) {
+      expect(parseManualPosition(exampleManual("SOL", side, 83.01))).toHaveProperty("position");
+    }
   });
   it("rejects collateral above size", () => {
     expect(parseManualPosition({ ...base, collateralUsd: "9000" })).toHaveProperty("error");

@@ -44,6 +44,8 @@ export interface DataLayer {
   getPerpPositions(wallet: string): Promise<PerpPosition[]>;
   // trader
   quoteCover(market: TouchMarketView, tokens: number): Promise<CoverQuote>;
+  /** Most cover (USDC paid on a touch) the market can fill right now, capped at `cap`. */
+  maxCover(market: TouchMarketView, cap: number): Promise<number>;
   buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string>;
   sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string>;
   claim(market: TouchMarketView): Promise<string>;

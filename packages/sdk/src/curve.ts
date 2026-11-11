@@ -77,6 +77,23 @@ export function usdcForYes(p: Pool, tokensRaw: number) {
   return res.priceAfter > MAX_PRICE_AFTER ? null : res;
 }
 
+/**
+ * Largest whole-USDC amount of YES tokens (raw units in, raw units out) the pool can fill right
+ * now, using the same limits as `usdcForYes`. Bisects over `usdcForYes`; returns 0 when nothing fits.
+ */
+export function maxYesFillable(p: Pool, capRaw: number): number {
+  if (!(capRaw > 0)) return 0;
+  if (usdcForYes(p, capRaw)) return capRaw;
+  let lo = 0;
+  let hi = capRaw;
+  for (let i = 0; i < 40 && hi - lo > 1_000; i++) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (usdcForYes(p, mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
 // Inverse curve helpers (same parametrisation as the SDK's estimate: y = L(u Phi(u) + phi(u)),
 // x = y - L u).
 function xOnCurve(y: number, lEff: number): number {

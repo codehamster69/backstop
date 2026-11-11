@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CoverQuote, TouchMarketView } from "@backstop/core";
+import { CLUSTER } from "@/lib/config";
 import { SWAP_FEE } from "@/lib/constants";
 import { marketStatus, num, pct, price, usd } from "@/lib/format";
 import { dateLabel } from "@/lib/marketText";
@@ -190,6 +191,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       />
         </>
       )}
+      {CLUSTER === "devnet" && <p className="t-fine">Backstop runs on Solana devnet. Set your wallet to Devnet before you sign.</p>}
       <TxStatus state={tx.state} successLabel={side === "buy" ? "Cover purchased" : "Cover sold"} onDismiss={tx.reset} />
     </div>
   );

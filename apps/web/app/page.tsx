@@ -175,7 +175,7 @@ export default function ProtectPage() {
 
       {tab === "manual" && (
         <section aria-label="Enter a position" className="space-y-4">
-          <ManualForm onAdd={(p) => setManual((m) => [p, ...m])} />
+          <ManualForm onAdd={(p) => setManual((m) => [p, ...m])} spots={spots.data} />
           {manual.length > 0 && cards(manual, true)}
         </section>
       )}

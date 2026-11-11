@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "./errors";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Providers";
 import { DATA_MODE } from "./config";
@@ -89,7 +90,7 @@ function sameData(a: unknown, b: unknown): boolean {
 }
 
 export function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  return friendlyError(e instanceof Error ? e.message : String(e));
 }
 
 export type TxState =
