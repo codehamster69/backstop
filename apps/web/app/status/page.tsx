@@ -101,6 +101,11 @@ export default function StatusPage() {
               <a className="t-fine underline" href={addrUrl(k.wallet.address)} target="_blank" rel="noreferrer">{shortAddr(k.wallet.address)}</a>
             </Row>
             <Row label="Build">{k.version}{k.dryRun ? " (dry run)" : ""}</Row>
+            {k.lastError && now - k.lastError.at < 3600 && (
+              <Row label="Last problem">
+                <span className="text-flare">{k.lastError.message.slice(0, 160)}</span> <span className="t-fine">{ago(now - k.lastError.at)}</span>
+              </Row>
+            )}
             {k.alerts.map((a) => (
               <div key={a} className="mt-3"><ErrorNote message={a} /></div>
             ))}
