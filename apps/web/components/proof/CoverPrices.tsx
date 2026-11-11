@@ -33,7 +33,8 @@ export function CoverPrices() {
     const [markets, spots] = await Promise.all([data.fetchTouchMarkets({ activeOnly: true }), data.getSpotPrices()]);
     const spot = spots.SOL;
     const now = Date.now() / 1000;
-    const sol = markets.filter((m) => m.asset === "SOL" && m.direction === "down");
+    // Ignore short-lived test lines: a real cover has hours left.
+    const sol = markets.filter((m) => m.asset === "SOL" && m.direction === "down" && m.endTs - now > 3600);
     const expiry = next0800(now);
     const sameExpiry = sol.filter((x) => x.endTs === expiry);
     // Fall back to the earliest listed expiry when the next 08:00 has no lines yet.
