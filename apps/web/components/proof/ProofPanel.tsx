@@ -173,7 +173,7 @@ export function ProofPanel() {
         )}
       </div>
       <p className="t-fine mt-3">
-        Read from {CLUSTER === "devnet" ? "Solana devnet" : "Solana mainnet"} transactions{DATA_MODE === "mock" ? " (sample figures: this build runs on demo data)" : ""}. “Ours” are the wallets that run the project: deployer, keeper and test trader.
+        Read from {CLUSTER === "devnet" ? "Solana devnet" : "Solana mainnet"} transactions{DATA_MODE === "mock" ? " (sample figures: this build runs on demo data)" : ""}. “Ours” are the project’s deployer, keeper and test trader wallets; every other wallet counts as outside, which includes the team’s own personal test wallets.
       </p>
     </section>
   );
