@@ -8,6 +8,7 @@ import {
   MintLayout,
   TOKEN_PROGRAM_ID,
   createApproveInstruction,
+  createRevokeInstruction,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
@@ -93,6 +94,7 @@ export class BackstopClient {
   private readonly commitment: NonNullable<ClientOptions["commitment"]>;
   private pmClient?: PmAmmClient;
   private configCache?: ConfigAccount;
+  private readonly paidOutCache = new Map<string, { pmMarket: string; holder: string; usdc: number; tokens: number; time: number; delegated: boolean }[]>();
 
   constructor(connection: Connection, wallet: AnchorWallet, opts: ClientOptions) {
     this.connection = connection;
@@ -263,12 +265,16 @@ export class BackstopClient {
       creatorAuthority: this.marketAuthority,
     });
     const ixs = [CU_LIMIT(CU_PM_AMM), ...this.outcomeAtas(pm, market, owner), swap];
+    const yesAta = getAssociatedTokenAddressSync(pm.yesMint(market), owner, true);
+    const acct = await this.connection.getAccountInfo(yesAta, this.commitment);
+    const current = acct ? AccountLayout.decode(acct.data) : null;
     if (opts.autoPayout !== false) {
-      const yesAta = getAssociatedTokenAddressSync(pm.yesMint(market), owner, true);
-      const held = await this.tokenAmount(yesAta);
       // The swap can fill up to the quote (it only has to clear `minOutput`), so delegate that much.
-      const raw = held + BigInt(Math.round(quote.tokens * USDC_UNIT));
+      const raw = (current?.amount ?? 0n) + BigInt(Math.round(quote.tokens * USDC_UNIT));
       ixs.push(createApproveInstruction(yesAta, payoutAuthorityPda(this.programId), owner, raw));
+    } else if (current && current.delegateOption === 1 && new PublicKey(current.delegate).equals(payoutAuthorityPda(this.programId))) {
+      // Opting out also withdraws an earlier opt-in on the same market, or the keeper would still pay it.
+      ixs.push(createRevokeInstruction(yesAta, owner));
     }
     return this.sendTx(ixs);
   }
@@ -470,21 +476,30 @@ export class BackstopClient {
       const sigs = await this.connection.getSignaturesForAddress(atas[i]!, { limit: 25 }, this.commitment === "processed" ? "confirmed" : this.commitment);
       for (const s of sigs) {
         if (s.err) continue;
-        const tx = await this.connection.getTransaction(s.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
-        const logs = tx?.meta?.logMessages;
-        if (!logs) continue;
-        for (const ev of parser.parseLogs(logs)) {
-          const d = camelize(ev.data as Record<string, any>);
-          if (ev.name !== "PaidOut" && ev.name !== "paidOut") continue;
-          if (new PublicKey(d.pmMarket).toBase58() !== market.pmMarket || new PublicKey(d.holder).toBase58() !== owner.toBase58()) continue;
-          out.push({
-            market,
-            usdc: Number(d.usdcPaid.toString()) / USDC_UNIT,
-            tokens: Number(d.amount.toString()) / USDC_UNIT,
-            signature: s.signature,
-            time: tx?.blockTime ?? 0,
-            delegated: !!d.delegated,
-          });
+        // Confirmed transactions never change, so each signature is read once per client.
+        let events = this.paidOutCache.get(s.signature);
+        if (!events) {
+          const tx = await this.connection.getTransaction(s.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+          const logs = tx?.meta?.logMessages;
+          if (!tx || !logs) continue;
+          events = [];
+          for (const ev of parser.parseLogs(logs)) {
+            if (ev.name !== "PaidOut" && ev.name !== "paidOut") continue;
+            const d = camelize(ev.data as Record<string, any>);
+            events.push({
+              pmMarket: new PublicKey(d.pmMarket).toBase58(),
+              holder: new PublicKey(d.holder).toBase58(),
+              usdc: Number(d.usdcPaid.toString()) / USDC_UNIT,
+              tokens: Number(d.amount.toString()) / USDC_UNIT,
+              time: tx.blockTime ?? 0,
+              delegated: !!d.delegated,
+            });
+          }
+          this.paidOutCache.set(s.signature, events);
+        }
+        for (const e of events) {
+          if (e.pmMarket !== market.pmMarket || e.holder !== owner.toBase58()) continue;
+          out.push({ market, usdc: e.usdc, tokens: e.tokens, signature: s.signature, time: e.time, delegated: e.delegated });
         }
       }
     }
@@ -739,11 +754,6 @@ export class BackstopClient {
     const res = await this.connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, this.commitment);
     if (res.value.err) throw new Error(`transaction ${signature} failed: ${JSON.stringify(res.value.err)}`);
     return signature;
-  }
-
-  private async tokenAmount(ata: PublicKey): Promise<bigint> {
-    const info = await this.connection.getAccountInfo(ata, this.commitment);
-    return info ? AccountLayout.decode(info.data).amount : 0n;
   }
 
   private outcomeAtas(pm: PmAmmClient, market: PublicKey, owner: PublicKey): TransactionInstruction[] {

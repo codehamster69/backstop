@@ -5,7 +5,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, getAccount } from "@solana/spl-token";
 import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
 import { CLUSTER, RPC_URL } from "./config";
-import { NotConnectedError, type CoverHolding, type DataLayer, type ProofUsage, type SpotPrices, type VaultView } from "./data";
+import { NotConnectedError, type CoverHolding, type DataLayer, type PaidCover, type PayoutStatus, type ProofUsage, type SpotPrices, type VaultView } from "./data";
 
 export interface ChainWallet {
   publicKey: PublicKey;
@@ -92,6 +92,9 @@ export class ChainData implements DataLayer {
       return {
         ...v,
         vaultAddress,
+        payoutReserveUsd: v.reserveUsd,
+        payoutsOutstandingUsd: v.payoutsOutstandingUsd,
+        depositCapUsd: v.depositCapUsd,
         totalShares: v.sharePrice > 0 ? v.tvlUsd / v.sharePrice : 0,
         activeAllocations: 0,
         ...(v.state === "live" ? { epochProgress: await this.epochProgress() } : {}),
@@ -168,10 +171,10 @@ export class ChainData implements DataLayer {
     }
   }
 
-  async buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
+  async buyCover(quote: CoverQuote, maxSlippageBps: number, opts?: { autoPayout?: boolean }): Promise<string> {
     this.requireWallet();
     await this.preflight(quote.premiumUsd);
-    const sig = await (await this.sdk()).buyCover(quote, maxSlippageBps);
+    const sig = await (await this.sdk()).buyCover(quote, maxSlippageBps, opts);
     this.invalidate();
     return sig;
   }
@@ -190,6 +193,24 @@ export class ChainData implements DataLayer {
     const sig = await (await this.sdk()).claim(market);
     this.invalidate();
     return sig;
+  }
+
+  async fetchPayoutStatus(market: TouchMarketView): Promise<PayoutStatus> {
+    const s = await (await this.sdk()).fetchPayoutStatus(market, this.owner ? new PublicKey(this.owner) : undefined);
+    return { balance: s.balance, delegated: s.delegated, payable: s.payable, reserveUsd: s.reserveUsd, payableNow: s.payableNow };
+  }
+
+  async payoutNow(market: TouchMarketView, tokens: number): Promise<string> {
+    this.requireWallet();
+    await this.preflight();
+    const sig = await (await this.sdk()).payout(market, tokens);
+    this.invalidate();
+    return sig;
+  }
+
+  async fetchPaidCovers(owner: PublicKey | string): Promise<PaidCover[]> {
+    const rows = await (await this.sdk()).fetchPaidCovers(new PublicKey(owner.toString()));
+    return rows.map((r) => ({ market: r.market, usdc: r.usdc, tokens: r.tokens, signature: r.signature, time: r.time, automatic: r.delegated }));
   }
 
   // ---- underwriter -----------------------------------------------------------

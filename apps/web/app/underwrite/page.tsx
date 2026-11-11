@@ -56,6 +56,15 @@ export default function UnderwritePage() {
                   { label: "Your shares", value: num(v.userShares), count: { value: v.userShares, format: num, roll: true }, sub: <>Worth <RollingNumber value={v.userShares * v.sharePrice} format={usd} /></>, testId: "vault-user-shares" },
                 ]}
               />
+              {v.payoutReserveUsd !== undefined && (
+                <StatsStrip
+                  items={[
+                    { label: "Payout reserve", value: usd(v.payoutReserveUsd, 0), count: { value: v.payoutReserveUsd, format: (n) => usd(n, 0) }, sub: "liquid, pays touched covers", testId: "vault-reserve" },
+                    { label: "Payouts outstanding", value: usd(v.payoutsOutstandingUsd ?? 0, 0), count: { value: v.payoutsOutstandingUsd ?? 0, format: (n) => usd(n, 0) }, sub: "paid out, collected at expiry", testId: "vault-outstanding" },
+                    { label: "Deposit cap", value: v.depositCapUsd ? usd(v.depositCapUsd, 0) : "None", sub: v.depositCapUsd ? `${usd(Math.max(0, v.depositCapUsd - v.tvlUsd), 0)} of room left` : "no limit set", testId: "vault-cap" },
+                  ]}
+                />
+              )}
               <p className="mt-5 border-t border-seam pt-3 text-[14.5px] text-mist">
                 {open ? "Deposits and withdrawals are open." : `${v.activeAllocations} markets funded. Locked until they settle.`}
               </p>

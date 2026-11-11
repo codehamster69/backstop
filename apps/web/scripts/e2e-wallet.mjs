@@ -1,6 +1,12 @@
 // Drives the real UI with a throwaway devnet keypair exposed as an injected Wallet Standard wallet that behaves like MetaMask
 // (mainnet chain only, no devnet). Follows buy and sell to confirmation on devnet. No keys are committed.
 //   TEST_WALLET_KEYPAIR=/path/to/keypair.json SITE=https://backstop.hokora.xyz node scripts/e2e-wallet.mjs [marketAddress]
+// Payout scenarios (UP03): MODE=autopay|manual|claim with a comma list of market addresses, e.g.
+//   MODE=manual node scripts/e2e-wallet.mjs <marketA>,<marketB>
+//   autopay: buy with "pays automatically" on, wait for the keeper to pay, expect a "Paid at touch" row in the portfolio.
+//   manual:  buy with it off, wait for the touch, press "Get paid now" in the portfolio.
+//   claim:   buy with it off, wait for resolution, press Claim in the portfolio. (A keeper must be running: `pnpm keeper run`.)
+//   WAIT_MIN (default 25) bounds the wait for the touch or resolution.
 // Env: THROW_DEVNET=1 makes the wallet throw when asked to sign for devnet (a wallet that lists but mishandles it). SITE (default https://backstop.hokora.xyz), CHAINS (comma list the shim reports, default solana:mainnet), AMOUNT (default 10), SHOT (screenshot path).
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -63,8 +69,12 @@ await ctx.exposeFunction("__sign", (bytes, chain) => {
 });
 await ctx.addInitScript(shim, [kp.publicKey.toBase58(), Array.from(kp.publicKey.toBytes()), CHAINS, THROW_DEVNET]);
 const page = await ctx.newPage();
-page.on("console", (m) => {
-  if (m.type() === "error" || /backstop/.test(m.text())) seen.errors.push(m.text().slice(0, 300));
+page.on("console", async (m) => {
+  if (m.type() === "error" || /backstop/.test(m.text())) {
+    // Error objects print as "JSHandle@error"; read their message so a failure is diagnosable from the log.
+    const parts = await Promise.all(m.args().map((a) => a.evaluate((x) => (x instanceof Error ? `${x.name}: ${x.message}` : String(x))).catch(() => "")));
+    seen.errors.push(`${m.text()} ${parts.join(" ")}`.slice(0, 600));
+  }
 });
 
 let failures = 0;
@@ -78,6 +88,59 @@ async function outcome(timeout = 90_000) {
   await Promise.race([ok.waitFor({ timeout }), bad.waitFor({ timeout })]).catch(() => {});
   if (await ok.isVisible().catch(() => false)) return { ok: true, text: await ok.innerText() };
   return { ok: false, text: (await bad.innerText().catch(() => "no result shown")).slice(0, 300) };
+}
+
+const MODE = process.env.MODE ?? "trade";
+if (MODE !== "trade") {
+  const addrs = (process.argv[2] ?? "").split(",").filter(Boolean);
+  const deadline = Date.now() + Number(process.env.WAIT_MIN ?? 25) * 60_000;
+  const t0 = Date.now();
+  for (const a of process.env.SKIP_BUY ? [] : addrs) {
+    await page.goto(`${SITE}/markets/${a}`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(3000);
+    const toggle = page.getByTestId("auto-payout-toggle");
+    check(await toggle.isVisible().catch(() => false), `auto-payout option is shown (NEXT_PUBLIC_INSTANT_PAYOUT on) on ${a.slice(0, 6)}`);
+    if (MODE === "autopay") await toggle.check();
+    else await toggle.uncheck();
+    await page.getByTestId("trade-amount").fill(AMOUNT);
+    await page.waitForFunction(() => /\$/.test(document.querySelector('[data-testid="trade-premium"]')?.textContent ?? ""), null, { timeout: 20_000 }).catch(() => {});
+    await page.getByTestId("trade-submit").click();
+    const buy = await outcome();
+    check(buy.ok, `${MODE}: buy $${AMOUNT} cover on ${a.slice(0, 6)}: ${buy.text.replace(/\s+/g, " ").slice(0, 120)}`);
+  }
+  await page.goto(`${SITE}/portfolio`, { waitUntil: "networkidle" });
+  const want = { autopay: "paid-row", manual: "payout-button", claim: "claim-button" }[MODE];
+  let seenIt = false;
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(15_000);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForTimeout(2500);
+    if (await page.getByTestId(want).first().isVisible().catch(() => false)) {
+      seenIt = true;
+      break;
+    }
+  }
+  check(seenIt, `${MODE}: "${want}" appeared after ${Math.round((Date.now() - t0) / 1000)}s`);
+  if (seenIt && MODE === "autopay") {
+    console.log("paid row:", (await page.getByTestId("paid-row").first().innerText()).replace(/\s+/g, " "));
+    check(await page.getByTestId("explorer-link").first().isVisible(), "paid row links to the transaction");
+  }
+  if (seenIt && MODE !== "autopay") {
+    await page.getByTestId(want).first().click();
+    const r = await outcome();
+    check(r.ok, `${MODE}: ${want} confirmed: ${r.text.replace(/\s+/g, " ").slice(0, 160)}`);
+    if (MODE === "manual") {
+      await page.waitForTimeout(4000);
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForTimeout(6000);
+      check(await page.getByTestId("paid-row").first().isVisible().catch(() => false), "manual: the payout now shows as Paid at touch");
+    }
+  }
+  console.log("chains passed to wallet:", JSON.stringify(seen.signChains));
+  if (seen.errors.length) console.log("console:\n  " + seen.errors.slice(-6).join("\n  "));
+  await page.screenshot({ path: process.env.SHOT ?? `e2e-wallet-${MODE}.png` });
+  await browser.close();
+  process.exit(failures ? 1 : 0);
 }
 
 await page.goto(SITE + "/markets", { waitUntil: "networkidle" });

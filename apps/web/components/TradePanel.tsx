@@ -8,6 +8,8 @@ import { dateLabel } from "@/lib/marketText";
 import { messageOf, useAsync, useNow, useTx } from "@/lib/hooks";
 import { useApp } from "./Providers";
 import { RollingNumber } from "./brand/RollingNumber";
+import { AutoPayoutOption, PAYOUT_FOOTNOTE } from "./AutoPayout";
+import { INSTANT_PAYOUT } from "@/lib/instantPayout";
 import { TxButton } from "./TxButton";
 import { ErrorNote, KV, SlippageControl, Spinner, TxStatus, DevnetWalletNote } from "./ui";
 
@@ -18,6 +20,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
   const [amount, setAmount] = useState("50");
   const [quote, setQuote] = useState<CoverQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [autoPayout, setAutoPayout] = useState(true);
   const tx = useTx();
 
   const status = marketStatus(market, now);
@@ -57,7 +60,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
 
   async function submit() {
     if (!account.address) return account.connect();
-    if (side === "buy" && quote) await tx.run(() => data.buyCover(quote, slippageBps));
+    if (side === "buy" && quote) await tx.run(() => data.buyCover(quote, slippageBps, { autoPayout }));
     if (side === "sell") await tx.run(() => data.sellCover(market, n, slippageBps));
   }
 
@@ -77,7 +80,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
               Pay <b className="num font-normal text-bone"><RollingNumber value={quote.premiumUsd} format={usd} /></b> now.{" "}
               {status === "touched" ? (
                 <>
-                  Get <b className="num font-normal text-brass"><RollingNumber value={n} format={usd} /></b> at expiry, {dateLabel(market.endTs)}. {market.asset} already touched{" "}
+                  Get <b className="num font-normal text-brass"><RollingNumber value={n} format={usd} /></b> {INSTANT_PAYOUT ? "now" : `at expiry, ${dateLabel(market.endTs)}`}. {market.asset} already touched{" "}
                   <b className="num font-normal text-bone">{price(market.barrier)}</b>.
                 </>
               ) : (
@@ -161,7 +164,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
           <KV k="Premium (fee included)" v={quote ? usd(quote.premiumUsd) : valid && tradable ? <Spinner className="inline h-3 w-3" /> : "–"} testId="trade-premium" />
           <KV k="Average price" v={quote ? quote.avgPrice.toFixed(3) : "–"} />
           <KV k="Price impact" v={quote ? pct(quote.priceImpact) : "–"} />
-          <KV k={status === "touched" ? "Payout at expiry" : "Payout at expiry if touched"} v={<span className="text-brass">{valid ? usd(n) : "–"}</span>} />
+          <KV k={INSTANT_PAYOUT ? (status === "touched" ? "Payout" : "Payout if touched") : status === "touched" ? "Payout at expiry" : "Payout at expiry if touched"} v={<span className="text-brass">{valid ? usd(n) : "–"}</span>} />
         </div>
       ) : (
         <div>
@@ -190,6 +193,8 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       />
         </>
       )}
+      {side === "buy" && tradable && <AutoPayoutOption checked={autoPayout} onChange={setAutoPayout} />}
+      {tradable && <p className="t-fine">{PAYOUT_FOOTNOTE}</p>}
       <DevnetWalletNote className="mt-3" />
       <TxStatus state={tx.state} successLabel={side === "buy" ? "Cover purchased" : "Cover sold"} onDismiss={tx.reset} />
     </div>

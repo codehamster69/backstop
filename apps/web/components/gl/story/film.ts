@@ -6,6 +6,7 @@
  * reading area, 1 for chapter 2, ... 4 for chapter 5. It is continuous, so scrolling back plays the
  * film backward.
  */
+import { INSTANT_PAYOUT } from "../../../lib/instantPayout";
 import { CATCH, easeOutCubic } from "../../brand/catch";
 import { PATH, TOUCH, type Vec3 } from "../world";
 
@@ -80,12 +81,13 @@ export function weights(c: number): FilmWeights {
 
 export type ReadoutState = { label: string; figure: number; paid: boolean };
 
-/** The readout in the stage's top right. The payout completes at expiry, not at the touch. */
+/** The readout in the stage's top right. The payout completes at expiry, or within a minute of the touch when the program pays from its reserve. */
 export function readout(c: number): ReadoutState {
   const w = weights(c);
   if (c < C_TOUCH) return { label: "Watching Pyth", figure: 0, paid: false };
-  if (w.paid <= 0) return { label: "Touched. Pays at expiry", figure: 0, paid: false };
-  return { label: w.paid >= 1 ? "Paid at expiry" : "Expiry. Paying out", figure: CATCH.payout * w.paid, paid: true };
+  if (w.paid <= 0) return { label: INSTANT_PAYOUT ? "Touched. Paying out" : "Touched. Pays at expiry", figure: 0, paid: false };
+  const label = INSTANT_PAYOUT ? (w.paid >= 1 ? "Paid" : "Paying out") : w.paid >= 1 ? "Paid at expiry" : "Expiry. Paying out";
+  return { label, figure: CATCH.payout * w.paid, paid: true };
 }
 
 // ---------------------------------------------------------------- camera

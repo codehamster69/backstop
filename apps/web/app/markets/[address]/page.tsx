@@ -11,6 +11,9 @@ import { AssetIcon, BackLink, ErrorNote, Skeleton, StatusChip } from "@/componen
 import { countdown, distanceFrac, marketStatus, pct, price, shortAddr, usd } from "@/lib/format";
 import { dateLabel, marketSentence } from "@/lib/marketText";
 import { useAsync, useNow } from "@/lib/hooks";
+import { INSTANT_PAYOUT } from "@/lib/instantPayout";
+
+const PAID_AT_TOUCH = INSTANT_PAYOUT ? "Paid from the vault reserve within about a minute, or at expiry if the reserve is used up." : "Cover pays at expiry.";
 
 interface Step {
   title: string;
@@ -26,8 +29,8 @@ function steps(m: TouchMarketView, now: number): Step[] {
       title: "Touch recorded",
       detail: m.touched
         ? m.touchPrice !== undefined && m.touchTime
-          ? `Touched at ${price(m.touchPrice)} on ${dateLabel(m.touchTime)}. Cover pays at expiry.`
-          : `The price touched ${price(m.barrier)}. Cover pays at expiry.`
+          ? `Touched at ${price(m.touchPrice)} on ${dateLabel(m.touchTime)}. ${PAID_AT_TOUCH}`
+          : `The price touched ${price(m.barrier)}. ${PAID_AT_TOUCH}`
         : "Not touched yet",
       reached: m.touched,
     },
@@ -124,8 +127,9 @@ export default function MarketDetailPage() {
             <p className="mt-6 max-w-[62ch] text-[14.5px] leading-relaxed text-mist">
               Each cover pays 1 USDC if the Pyth {market.asset}/USD price is {op} {price(market.barrier)} at any publish time between{" "}
               {dateLabel(market.startTs)} and {dateLabel(market.endTs)}. Anyone can post the touching Pyth update on-chain, and the program then
-              resolves the market as paid at expiry. With no touch it lapses after a 10 minute grace period. Payment arrives at expiry, but after a
-              touch the cover trades near 1 USDC, so you can sell early.
+              resolves the market as paid at expiry. With no touch it lapses after a 10 minute grace period. {INSTANT_PAYOUT
+                ? "Backstop pays touched cover from the vault reserve within about a minute of the touch, and at expiry if the reserve is used up. You can also sell it any time."
+                : "Payment arrives at expiry, but after a touch the cover trades near 1 USDC, so you can sell early."}
             </p>
           </section>
 

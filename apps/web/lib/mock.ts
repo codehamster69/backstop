@@ -11,7 +11,7 @@ import {
   type TouchMarketView,
 } from "@backstop/core";
 import { DEMO_WALLET, EMPTY_WALLET, SWAP_FEE } from "./constants";
-import { NotConnectedError, type CoverHolding, type DataLayer, type ProofUsage, type SpotPrices, type VaultView } from "./data";
+import { NotConnectedError, type CoverHolding, type DataLayer, type PaidCover, type PayoutStatus, type ProofUsage, type SpotPrices, type VaultView } from "./data";
 
 const SPOT: SpotPrices = { SOL: 148.32, BTC: 97_450, ETH: 3_412 };
 const SIGMA: Record<Asset, number> = { SOL: 0.8, BTC: 0.5, ETH: 0.65 };
@@ -373,7 +373,7 @@ export class MockData implements DataLayer {
     return cap;
   }
 
-  async buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
+  async buyCover(quote: CoverQuote, maxSlippageBps: number, _opts?: { autoPayout?: boolean }): Promise<string> {
     const owner = this.requireOwner();
     this.seed(owner);
     await this.tx();
@@ -410,6 +410,35 @@ export class MockData implements DataLayer {
     s.usdc[owner] = (s.usdc[owner] ?? 0) + proceeds;
     saveState();
     return fakeSignature();
+  }
+
+  async fetchPayoutStatus(market: TouchMarketView): Promise<PayoutStatus> {
+    await sleep(this.delay / 2);
+    const key = this.owner ?? "";
+    if (key) this.seed(key);
+    const balance = loadState().holdings[key]?.[market.address] ?? 0;
+    return { balance, delegated: balance, payable: market.touched && !market.resolved, reserveUsd: 600, payableNow: market.touched && !market.resolved ? balance : 0 };
+  }
+
+  async payoutNow(market: TouchMarketView, tokens: number): Promise<string> {
+    const owner = this.requireOwner();
+    this.seed(owner);
+    await this.tx();
+    if (!market.touched || market.resolved) throw new Error("This cover is not payable at the touch right now.");
+    const s = loadState();
+    const h = (s.holdings[owner] ??= {});
+    const have = h[market.address] ?? 0;
+    if (tokens > have + 1e-9) throw new Error(`You hold ${have.toFixed(2)} cover tokens, not ${tokens.toFixed(2)}.`);
+    s.usdc[owner] = (s.usdc[owner] ?? 0) + tokens;
+    h[market.address] = have - tokens;
+    if (h[market.address]! <= 1e-9) delete h[market.address];
+    saveState();
+    return fakeSignature();
+  }
+
+  async fetchPaidCovers(_owner: PublicKey | string): Promise<PaidCover[]> {
+    await sleep(this.delay / 2);
+    return [];
   }
 
   async claim(market: TouchMarketView): Promise<string> {

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CatchScene } from "@/components/brand/CatchScene";
 import { CoverSlip } from "@/components/brand/CoverSlip";
+import { INSTANT_PAYOUT } from "@/lib/instantPayout";
 import { Reveal } from "@/components/motion";
 import { CATCH } from "@/components/brand/catch";
 import type { StoryStep } from "@/components/ScrollStory";
@@ -214,7 +215,7 @@ export function StoryFilm({ steps, onFallback }: Props) {
                   { label: "Insured", value: "SOL-PERP, long 5x" },
                   { label: "If", value: `SOL touches ${usd(CATCH.coverPrice)} on Pyth` },
                   { label: "Touched", value: PYTH_TAG.published },
-                  { label: "Paid at expiry", value: usd(CATCH.payout) },
+                  { label: INSTANT_PAYOUT ? "Paid at touch" : "Paid at expiry", value: usd(CATCH.payout) },
                 ]}
               />
             </div>

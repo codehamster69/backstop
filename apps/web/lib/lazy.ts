@@ -4,7 +4,7 @@
 import type { PublicKey } from "@solana/web3.js";
 import type { CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
 import type { ChainData, ChainWallet } from "./chain";
-import type { CoverHolding, DataLayer, ProofUsage, SpotPrices, VaultView } from "./data";
+import type { CoverHolding, DataLayer, PaidCover, PayoutStatus, ProofUsage, SpotPrices, VaultView } from "./data";
 
 export class LazyChainData implements DataLayer {
   private inner?: Promise<ChainData>;
@@ -41,8 +41,17 @@ export class LazyChainData implements DataLayer {
   maxCover(market: TouchMarketView, cap: number): Promise<number> {
     return this.chain().then((c) => c.maxCover(market, cap));
   }
-  buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string> {
-    return this.chain().then((c) => c.buyCover(quote, maxSlippageBps));
+  buyCover(quote: CoverQuote, maxSlippageBps: number, opts?: { autoPayout?: boolean }): Promise<string> {
+    return this.chain().then((c) => c.buyCover(quote, maxSlippageBps, opts));
+  }
+  fetchPayoutStatus(market: TouchMarketView): Promise<PayoutStatus> {
+    return this.chain().then((c) => c.fetchPayoutStatus(market));
+  }
+  payoutNow(market: TouchMarketView, tokens: number): Promise<string> {
+    return this.chain().then((c) => c.payoutNow(market, tokens));
+  }
+  fetchPaidCovers(owner: PublicKey | string): Promise<PaidCover[]> {
+    return this.chain().then((c) => c.fetchPaidCovers(owner));
   }
   sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string> {
     return this.chain().then((c) => c.sellCover(market, tokens, maxSlippageBps));

@@ -22,6 +22,7 @@ Architecture: see docs/ARCHITECTURE.md. The binding contract between packages is
 - Test one package: `pnpm --filter @backstop/core test` (web: `pnpm --filter web build`; harness: `pnpm --filter @backstop/tests test`)
 - Keeper: `pnpm keeper tick` (all jobs once) / `pnpm keeper run` (loop every 20s)
 - Wallet flow in a real browser (buy, sell, vault; MetaMask-like test wallet, throwaway devnet key you fund, never committed): `TEST_WALLET_KEYPAIR=<json> SITE=<url> node apps/web/scripts/e2e-wallet.mjs [market]`. Site RPC key is domain-restricted, so run it against the deployed site or a local build on the public devnet RPC
+- Payout scenarios in the browser: `MODE=autopay|manual|claim node apps/web/scripts/e2e-wallet.mjs <marketA>,<marketB>` (build the site with `NEXT_PUBLIC_DATA=live NEXT_PUBLIC_INSTANT_PAYOUT=1`, run a keeper loop alongside). Short test markets just beyond spot: `pnpm --filter @backstop/scripts exec tsx short-markets-devnet.ts [minutes] [pct] [usdc]`; timeline of paid covers: `payout-report-devnet.ts`
 - Seed devnet demo markets: `FIRST_WEEK=0 LIQ=200,150 pnpm --filter @backstop/scripts exec tsx seed-demo-devnet.ts` (keeper wallet needs mUSDC; use the public RPC)
 - Devnet demo upkeep (no always-on keeper): `keeper-maintain-devnet.ts` (resolve expired, settle, sweep; run after each expiry), `deepen-devnet.ts` (ASSET, DAY, BARRIERS, USDC), both in `scripts/`; run with the public devnet RPC because the Helius key is domain-restricted
 - Single test: `pnpm --filter @backstop/core exec vitest run -t "<name>"`
@@ -49,6 +50,7 @@ Architecture: see docs/ARCHITECTURE.md. The binding contract between packages is
 ## Gotchas
 - Never commit keypairs, seed phrases or `.env`. The devnet program keypair lives at `/mnt/project-files/backstop/keys/backstop-devnet.json`.
 - Keeper extra env: `ASSETS`, `PCT_STEPS`, `EXPIRY_SCHEDULE`, `LIQUIDITY_PER_MARKET_USDC`, `LIQUIDITY_SOURCE=wallet|vault`, `DRY_RUN` (WP07).
+- Payout at the touch: the buy approves `PayoutAuthority` on the wallet's YES (opt-out revokes it); the keeper's `payoutTouched` pays delegated holders from the vault's liquid USDC, `collectPayouts` claims after resolution. `create_touch_market` needs a posted Pyth price, which the keeper's `listMarkets` posts in the same batch. `NEXT_PUBLIC_INSTANT_PAYOUT=1` switches the web wording and shows the opt-out.
 - Env: `NEXT_PUBLIC_CLUSTER`, `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_MAINNET_RPC_URL`, `NEXT_PUBLIC_BACKSTOP_PROGRAM_ID`, `KEEPER_KEYPAIR` (keeper only), `HERMES_URL`.
 - Devnet only unless a work package says otherwise. Mainnet (WP13) needs Rohan's explicit approval.
 - pm-AMM `resolve_market` fails before `end_ts`: touches are latched in `TouchMarket` and applied at expiry.
