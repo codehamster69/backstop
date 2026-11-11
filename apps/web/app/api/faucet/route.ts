@@ -120,7 +120,7 @@ export async function POST(req: Request) {
     const d = decide(now, w, ip, claims, limits);
     if (!d.ok) return fail(429, `${REFUSAL_TEXT[d.reason!]} ${waitText(d.retryAt! - now)}.`, { reason: d.reason, retryAt: d.retryAt });
     if (bal.sol < SOL_AMOUNT + SOL_RESERVE || bal.usdc < USDC_AMOUNT)
-      return fail(503, "The trial faucet is out of test funds right now. Please try again later, or get free devnet SOL at faucet.solana.com and test USDC at pm-amm-devnet.vercel.app.", { reason: "low" });
+      return fail(503, "Trial funds are being refilled, try again shortly. In the meantime you can get free devnet SOL at faucet.solana.com and test USDC at pm-amm-devnet.vercel.app.", { reason: "low" });
 
     const mint = USDC_MINTS.devnet;
     const from = getAssociatedTokenAddressSync(mint, kp.publicKey, true);

@@ -181,7 +181,7 @@ export default function TryPage() {
               <button className="btn-primary" onClick={claimFunds} disabled={claim.status === "pending" || !!low || (mine != null && !mine.ok)} data-testid="try-claim">
                 {claim.status === "pending" ? "Sending" : "Get test funds"}
               </button>
-              {low && <ErrorNote message="The trial faucet is out of test funds right now. Try again later, or use the Get test USDC link at the top and faucet.solana.com for devnet SOL." />}
+              {low && <ErrorNote message="Trial funds are being refilled, try again shortly. In the meantime, the Get test USDC link at the top and faucet.solana.com (devnet SOL) also work." />}
               {mine && !mine.ok && mine.retryAt && <p className="text-mist">This wallet already claimed. You can claim again in {wait(mine.retryAt - now)}. Use the Get test USDC link at the top for more.</p>}
               {claim.status === "error" && <ErrorNote message={claim.message ?? "The faucet could not send."} />}
             </div>
