@@ -30,6 +30,7 @@ export function buildDeps(env: Record<string, string | undefined> = process.env)
   const programId = env.NEXT_PUBLIC_BACKSTOP_PROGRAM_ID ? new PublicKey(env.NEXT_PUBLIC_BACKSTOP_PROGRAM_ID) : undefined;
   const sdk = new BackstopClient(new Connection(rpc, "confirmed"), wallet, { cluster, programId });
   return {
+    walletAddress: wallet.publicKey.toBase58(),
     client: adaptClient(sdk),
     prices: new HermesPrices(env.HERMES_URL || "https://hermes.pyth.network", fetch, env.HERMES_API_KEY || undefined),
     history: new BenchmarksHistory(
