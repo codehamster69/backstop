@@ -135,6 +135,18 @@ pub fn handler(
     require!(age <= CREATE_PRICE_MAX_AGE_SECS, BackstopError::StalePrice);
     let check = check_barrier(msg.price, msg.exponent, barrier_e8, direction)?;
     require!(!check.touched, BackstopError::BarrierAlreadyCrossed);
+    // UP02: the barrier must also sit outside the confidence band (price -/+ conf), so a wide
+    // band in a fast move cannot hide a price that is already through the barrier.
+    let conf = i64::try_from(msg.conf).map_err(|_| error!(BackstopError::BarrierWithinConfidence))?;
+    let edge = if direction == DIRECTION_DOWN {
+        msg.price.checked_sub(conf)
+    } else {
+        msg.price.checked_add(conf)
+    }
+    .ok_or_else(|| error!(BackstopError::BarrierWithinConfidence))?;
+    require!(edge > 0, BackstopError::BarrierWithinConfidence);
+    let edge_check = check_barrier(edge, msg.exponent, barrier_e8, direction)?;
+    require!(!edge_check.touched, BackstopError::BarrierWithinConfidence);
 
     let rent = &ctx.accounts.rent;
     let authority_ai = ctx.accounts.market_authority.to_account_info();

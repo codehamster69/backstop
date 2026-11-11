@@ -1,13 +1,17 @@
 // End-to-end proof on devnet: create market -> LP deposit -> buy cover from a second wallet ->
 // wait for a real Pyth update that crosses (YES run) or never crosses (NO run) -> record touch ->
 // resolve -> claim. Prints every signature and balances. Exits non-zero on any mismatch.
+// YES run (UP02): the trader delegates its YES to PayoutAuthority after buying, the keeper pays
+// it out at the touch (`payout`, no trader signature), and after resolution anyone collects the
+// vault's YES (`collect_payout`).
 //
 //   pnpm --filter @backstop/scripts e2e:devnet -- --outcome yes
 //   pnpm --filter @backstop/scripts e2e:devnet -- --outcome no
 import { PYTH_FEED_HEX, BackstopClient, postAndRecordTouch } from "@backstop/sdk";
 import { seedPriceBps, touchProbability } from "@backstop/core";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { PublicKey } from "@solana/web3.js";
+import { createApproveInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { PublicKey, Transaction } from "@solana/web3.js";
+import { collectPayout, fetchRisk, payout, payoutAuthority, postPriceUpdate } from "./lib/payout.js";
 import { cleanupVault } from "./lib/cleanup.js";
 import {
   DEVNET_MUSDC, connection, faucetMusdc, latestUpdate, loadKeypair, providerFor, sleep, walletFor,
@@ -25,7 +29,7 @@ const COVER_TOKENS = Number(arg("tokens", "20"));
 // Pool prices near 0 or 1 are very thin in pm-AMM; the NO run seeds the pool at SEED_BPS (default 30%) so
 // the cover purchase is not dominated by curve extremes. The YES run seeds from touchProbability.
 const SEED_BPS = Number(arg("seed-bps", "3000"));
-const TOUCH_BPS = Number(arg("touch-bps", "3")); // YES barrier distance from spot (0.03%)
+const TOUCH_BPS = Number(arg("touch-bps", "3")); // YES barrier distance from spot (0.03%), at least 2x Pyth conf
 
 const keeper = loadKeypair("keeper-devnet");
 const trader = loadKeypair("trader-devnet");
@@ -64,7 +68,10 @@ async function main() {
   const first = await latestUpdate(feedHex);
   const spot = first.price;
   const direction = expectYes ? "up" : "down";
-  const barrier = Math.round(spot * (expectYes ? 1 + TOUCH_BPS / 1e4 : 0.9) * 100) / 100;
+  // The program rejects a barrier inside the price's confidence band (UP02), so keep 2x conf clear.
+  const barrier = expectYes
+    ? Math.ceil((spot + Math.max(spot * TOUCH_BPS / 1e4, 2 * first.conf)) * 100) / 100
+    : Math.round(spot * 0.9 * 100) / 100;
   const seed = expectYes ? seedPriceBps(touchProbability(spot, barrier, 0.9, WINDOW_SECS / 86400)) : SEED_BPS;
   console.log(`spot ${spot}, ${direction} barrier ${barrier}, window ${WINDOW_SECS}s, seed ${seed} bps, expect ${expectYes ? "YES" : "NO"}`);
 
@@ -90,14 +97,22 @@ async function main() {
 
   const endTs = now() + WINDOW_SECS;
   console.log("2. create market");
+  // Since UP01 creation needs a fresh (<= 120 s) posted Pyth price on the safe side of the barrier.
+  const fresh = await latestUpdate(feedHex);
+  const posted = await postPriceUpdate(keeperClient, fresh.base64, feedHex);
+  for (const s of posted.sigs) note("post_update (creation guard)", s);
   const { touchMarket, pmMarket } = await keeperClient.createTouchMarket({
-    asset: "SOL", direction, barrier, endTs, initialPriceBps: seed,
+    asset: "SOL", direction, barrier, endTs, initialPriceBps: seed, priceUpdate: posted.account,
   });
   console.log(`  touchMarket ${touchMarket.toBase58()} pmMarket ${pmMarket.toBase58()}`);
   const startTs = (await keeperClient.fetchTouchMarket(touchMarket)).startTs;
 
   console.log("3. allocate vault liquidity to the market");
-  note("allocate", await keeperClient.allocate(pmMarket, Math.min(LP_USDC, Math.floor(vault.tvlUsd * 0.99))));
+  // max_allocation_bps (20% on devnet) caps one allocation at a share of vault value.
+  const risk0 = await fetchRisk(keeperClient);
+  if (!risk0) throw new Error("RiskState missing: run set_risk_params after the upgrade");
+  const maxAlloc = Math.floor((vault.tvlUsd * risk0.maxAllocationBps) / 1e4 * 0.99);
+  note("allocate", await keeperClient.allocate(pmMarket, Math.min(LP_USDC, maxAlloc)));
   check((await keeperClient.fetchVault()).state === "live", "vault is live after start_epoch");
 
   console.log("4. buy cover (trader)");
@@ -110,6 +125,14 @@ async function main() {
   note("buy_cover", await traderClient.buyCover(quote, Number(arg("slippage-bps", "500"))));
   const afterBuy = await musdc(trader.publicKey);
   check(Math.abs(traderBefore - afterBuy - quote.premiumUsd) < 0.01, `trader paid the quoted premium (${(traderBefore - afterBuy).toFixed(4)})`);
+
+  const pmc = await keeperClient.pm();
+  const yesMint = pmc.yesMint(pmMarket);
+  const traderYes = getAssociatedTokenAddressSync(yesMint, trader.publicKey);
+  const yesRaw = BigInt((await connection.getTokenAccountBalance(traderYes)).value.amount);
+  // Delegate the YES to PayoutAuthority so the keeper can pay out at the touch with no click.
+  const approveTx = new Transaction().add(createApproveInstruction(traderYes, payoutAuthority(traderClient), trader.publicKey, yesRaw));
+  note("approve (trader delegates YES)", await (traderClient.program as any).provider.sendAndConfirm(approveTx, [], { commitment: "confirmed" }));
 
   console.log(`4. watch Pyth until end_ts (${new Date(endTs * 1000).toISOString()})`);
   let touched = false;
@@ -130,6 +153,20 @@ async function main() {
     } else await sleep(4000);
   }
   const t1 = await keeperClient.fetchTouchMarket(touchMarket);
+  const vaultPda = PublicKey.findProgramAddressSync([Buffer.from("vault")], keeperClient.programId)[0];
+  const vaultUsdc: PublicKey = (await (keeperClient.program.account as any).vault.fetch(vaultPda)).usdcAccount;
+  let paidOut = false;
+  if (t1.touched) {
+    console.log("5. payout at the touch (keeper calls, trader delegated, does not sign)");
+    const pre = await musdc(trader.publicKey);
+    note("payout (delegated, keeper)", await payout(keeperClient, {
+      holder: trader.publicKey, pmMarket, yesMint, usdcMint: DEVNET_MUSDC, vaultUsdc, rawAmount: yesRaw,
+    }));
+    const got = (await musdc(trader.publicKey)) - pre;
+    const left = BigInt((await connection.getTokenAccountBalance(traderYes)).value.amount);
+    check(Math.abs(got - Number(yesRaw) / 1e6) < 1e-6 && left === 0n, `trader paid ${got.toFixed(6)} USDC at the touch for ${Number(yesRaw) / 1e6} YES, YES left ${left}`);
+    paidOut = true;
+  }
   check(t1.touched === expectYes, `touched=${t1.touched}, expected ${expectYes}${t1.touched ? ` (price_e8 ${t1.touchedPriceE8}, publish_time ${t1.touchedPublishTime})` : ""}`);
 
   console.log("6. resolve");
@@ -153,7 +190,17 @@ async function main() {
 
   console.log("7. claim, settle, sweep, withdraw");
   const traderPreClaim = await musdc(trader.publicKey);
-  if (t1.touched) {
+  if (paidOut) {
+    const riskBefore = await fetchRisk(keeperClient);
+    const vb = Number((await connection.getTokenAccountBalance(vaultUsdc)).value.amount);
+    note("collect_payout (vault)", await collectPayout(keeperClient, {
+      pmMarket, yesMint, noMint: pmc.noMint(pmMarket), pmVault: pmc.marketVault(pmMarket), usdcMint: DEVNET_MUSDC, vaultUsdc,
+    }));
+    const va = Number((await connection.getTokenAccountBalance(vaultUsdc)).value.amount);
+    const riskAfter = await fetchRisk(keeperClient);
+    check(BigInt(va - vb) === yesRaw, `vault collected ${(va - vb) / 1e6} USDC for ${Number(yesRaw) / 1e6} payout YES`);
+    check(BigInt(riskBefore.payoutsOutstanding.toString()) - BigInt(riskAfter.payoutsOutstanding.toString()) === yesRaw, "payouts_outstanding back down");
+  } else if (t1.touched) {
     note("claim (trader)", await traderClient.claim({ ...view, resolved: true, touched: true }));
     const gained = (await musdc(trader.publicKey)) - traderPreClaim;
     check(Math.abs(gained - quote.tokens) < 0.01, `trader claimed ${gained.toFixed(4)} USDC for ${quote.tokens} tokens`);

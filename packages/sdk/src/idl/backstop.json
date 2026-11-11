@@ -3652,6 +3652,11 @@
       "code": 6054,
       "name": "EndTsTooFar",
       "msg": "end_ts is more than 30 days ahead"
+    },
+    {
+      "code": 6055,
+      "name": "BarrierWithinConfidence",
+      "msg": "Barrier is inside the price's confidence band"
     }
   ],
   "types": [

@@ -77,8 +77,9 @@ export async function hermes(path: string): Promise<any> {
 }
 
 /** Latest SOL/USD-style update: parsed price (USD float) and publish time, plus the base64 update blob. */
-export async function latestUpdate(feedHex: string): Promise<{ price: number; publishTime: number; base64: string }> {
+export async function latestUpdate(feedHex: string): Promise<{ price: number; conf: number; publishTime: number; base64: string }> {
   const j = await hermes(`/v2/updates/price/latest?ids%5B%5D=0x${feedHex}&encoding=base64&parsed=true`);
   const p = j.parsed[0].price;
-  return { price: Number(p.price) * 10 ** Number(p.expo), publishTime: Number(p.publish_time), base64: j.binary.data[0] };
+  const scale = 10 ** Number(p.expo);
+  return { price: Number(p.price) * scale, conf: Number(p.conf) * scale, publishTime: Number(p.publish_time), base64: j.binary.data[0] };
 }
