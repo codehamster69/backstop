@@ -117,4 +117,6 @@ pub enum BackstopError {
     BarrierAlreadyCrossed,
     #[msg("end_ts is more than 30 days ahead")]
     EndTsTooFar,
+    #[msg("Barrier is inside the price's confidence band")]
+    BarrierWithinConfidence,
 }

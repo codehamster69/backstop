@@ -8,6 +8,7 @@ import { useApp } from "@/components/Providers";
 import { ConnectPrompt, DevnetWalletNote, ErrorNote, ExplorerLink, PageTitle, Skeleton, Stamp, StatusChip, TxStatus } from "@/components/ui";
 import { TxButton } from "@/components/TxButton";
 import { EmptyMark } from "@/components/EmptyMark";
+import { TransactionHistory } from "@/components/TransactionHistory";
 import { countdown, marketStatus, num, usd, type MarketStatus } from "@/lib/format";
 import type { CoverHolding } from "@/lib/data";
 import { dateLabel, marketSentence } from "@/lib/marketText";
@@ -241,6 +242,7 @@ export default function PortfolioPage() {
         </div>
       )}
       </div>
+      <TransactionHistory />
     </div>
   );
 }

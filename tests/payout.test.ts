@@ -1,6 +1,6 @@
 // UP01: payout at the touch, vault risk limits, market creation guards.
 import { describe, expect, it } from "vitest";
-import { ComputeBudgetProgram, Keypair, PublicKey } from "@solana/web3.js";
+import { ComputeBudgetProgram, Keypair, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { createApproveInstruction, createTransferInstruction } from "@solana/spl-token";
 import { START_TS, fundedKeypair, pmMarketAccounts, send } from "./harness";
 import {
@@ -503,8 +503,97 @@ describe("create_touch_market guards", () => {
       sendFail(svm, [create({ priceUpdate: price(BARRIER + 1n), endTs: now + 30n * DAY + 1n })], env.keeper),
       "EndTsTooFar",
     );
-    // At the limits it works: 120 s old, end exactly 30 days out, Up below the barrier.
-    send(svm, [create({ priceUpdate: price(BARRIER + 1n, { publishTime: now - 120n }), endTs: now + 30n * DAY })], env.keeper);
-    send(svm, [create({ direction: UP, priceUpdate: price(BARRIER - 1n) })], env.keeper);
+    // UP02: the barrier must sit outside the confidence band too. A wide band in a fast move
+    // means the true price may already be through the barrier.
+    const CONF = 1_000_000n;
+    expectErr(sendFail(svm, [create({ priceUpdate: price(BARRIER + CONF, { conf: CONF }) })], env.keeper), "BarrierWithinConfidence");
+    expectErr(sendFail(svm, [create({ direction: UP, priceUpdate: price(BARRIER - CONF, { conf: CONF }) })], env.keeper), "BarrierWithinConfidence");
+    expectErr(sendFail(svm, [create({ priceUpdate: price(BARRIER + 1n, { conf: BARRIER * 2n }) })], env.keeper), "BarrierWithinConfidence");
+    // At the limits it works: 120 s old, end exactly 30 days out, Up below the barrier, band
+    // just clear of the barrier.
+    send(svm, [create({ priceUpdate: price(BARRIER + 1n, { publishTime: now - 120n, conf: 0n }), endTs: now + 30n * DAY })], env.keeper);
+    send(svm, [create({ direction: UP, priceUpdate: price(BARRIER - 1n, { conf: 0n }) })], env.keeper);
+    send(svm, [create({ priceUpdate: price(BARRIER + CONF + 1n, { conf: CONF }) })], env.keeper);
+  });
+
+  // ---- UP02 attacker review -------------------------------------------------
+  /** Copy of `ix` with every occurrence of `from` replaced by `to` (keeps signer/writable flags). */
+  const swapKey = (ix: TransactionInstruction, from: PublicKey, to: PublicKey): TransactionInstruction => ({
+    ...ix,
+    keys: ix.keys.map((k) => (k.pubkey.equals(from) ? { ...k, pubkey: to } : k)),
+  });
+  const anyErr = (logs: string, names: string[]) => expect(logs).toMatch(new RegExp(`Error Code: (${names.join("|")})\\b`));
+
+  it("UP02: refuses another market's YES, a mismatched TouchMarket, and fake payout or vault accounts", () => {
+    const env = setupVault();
+    const { svm } = env;
+    deposit(env, wallet(env, 1_000n * USDC), 1_000n * USDC);
+    const touched = createMarket(env, 1n);
+    const quiet = createMarket(env, 2n);
+    seedLiquidity(env, 1n, 200n * USDC);
+    seedLiquidity(env, 2n, 200n * USDC);
+    const t = buyYes(env, 2n, 10n * USDC); // holds YES of the untouched market
+    touch(env, touched.touchMarket);
+    const m1 = pmMarketAccounts(1n);
+    const m2 = pmMarketAccounts(2n);
+    const pa = payoutAuthorityPda();
+    const before = tokenBalance(svm, env.vaultUsdc);
+    const base = holderPayoutIx(env, t.kp.publicKey, t.kp.publicKey, t.yes, 1n, USDC);
+
+    // 1. Market 2's YES against touched market 1: the YES account's mint must be market 1's.
+    anyErr(sendFail(svm, [CU, base], t.kp), ["ConstraintTokenMint"]);
+    // 2. ...and also claiming market 2's mint for market 1: pm-AMM's market names its own YES mint.
+    let ix = swapKey(swapKey(base, m1.yesMint, m2.yesMint), ata(m1.yesMint, pa), ata(m2.yesMint, pa));
+    anyErr(sendFail(svm, [CU, ix], t.kp), ["InvalidPmAccount"]);
+    // 3. Market 1's TouchMarket (touched) with market 2's pm-AMM market: seeds and address differ.
+    ix = holderPayoutIx(env, t.kp.publicKey, t.kp.publicKey, t.yes, 2n, USDC);
+    ix = swapKey(ix, quiet.touchMarket, touched.touchMarket);
+    anyErr(sendFail(svm, [CU, ix], t.kp), ["ConstraintSeeds", "WrongPmMarket"]);
+    // 4. A copy of the touched TouchMarket at an address the attacker controls.
+    const fake = Keypair.generate().publicKey;
+    const real = svm.getAccount(touched.touchMarket)!;
+    svm.setAccount(fake, { ...real, owner: t.kp.publicKey });
+    ix = swapKey(holderPayoutIx(env, t.kp.publicKey, t.kp.publicKey, t.yes, 2n, USDC), quiet.touchMarket, fake);
+    anyErr(sendFail(svm, [CU, ix], t.kp), ["AccountOwnedByWrongProgram", "ConstraintSeeds"]);
+    // 5. The untouched market itself.
+    anyErr(sendFail(svm, payout(env, t.kp, t, 2n, USDC), t.kp), ["NotTouched"]);
+    // 6. The holder's own YES account posing as the vault's payout YES, and a fake vault USDC.
+    const own = buyYes(env, 1n, 5n * USDC);
+    const ownIx = holderPayoutIx(env, own.kp.publicKey, own.kp.publicKey, own.yes, 1n, USDC);
+    anyErr(sendFail(svm, [CU, swapKey(ownIx, ata(m1.yesMint, pa), own.yes)], own.kp), ["ConstraintAssociated", "ConstraintTokenOwner"]);
+    anyErr(sendFail(svm, [CU, swapKey(ownIx, env.vaultUsdc, own.usdc)], own.kp), ["ConstraintAddress", "ConstraintDuplicateMutableAccount"]);
+    // 7. The vault's own PDAs as the holder.
+    anyErr(sendFail(svm, [CU, holderPayoutIx(env, own.kp.publicKey, pa, ata(m1.yesMint, pa), 1n, 1n)], own.kp), ["InvalidHolder", "AccountNotInitialized"]);
+
+    expect(tokenBalance(svm, env.vaultUsdc)).toBe(before);
+    // The honest version still works.
+    send(svm, payout(env, own.kp, own, 1n, own.yesAmount), own.kp);
+    expect(tokenBalance(svm, env.vaultUsdc)).toBe(before - own.yesAmount);
+  });
+
+  it("UP02: buy-YES-after-touch and payout loops never lower vault value, and collect returns every unit", () => {
+    const env = setupVault();
+    const { svm } = env;
+    deposit(env, wallet(env, 1_000n * USDC), 1_000n * USDC);
+    const { pmMarket, touchMarket } = createMarket(env, 1n);
+    seedLiquidity(env, 1n, 200n * USDC);
+    touch(env, touchMarket);
+    const value0 = vaultValue(env);
+    const price0 = sharePrice(env);
+    let paid = 0n;
+    for (let i = 0; i < 4; i++) {
+      // The pool still trades after the touch; an arbitrageur buys YES and sells it to the vault.
+      const t = buyYes(env, 1n, 20n * USDC);
+      send(svm, payout(env, t.kp, t, 1n, t.yesAmount), t.kp);
+      paid += t.yesAmount;
+      expect(vaultValue(env)).toBe(value0);
+      expect(sharePrice(env)).toBe(price0);
+    }
+    expect(fetchRisk(svm).payoutsOutstanding).toBe(paid);
+    resolveAfterExpiry(env, pmMarket);
+    const anyone = fundedKeypair(svm);
+    send(svm, [CU, collectPayoutIx({ caller: anyone.publicKey, usdc: env.usdc, marketId: 1n })], anyone);
+    expect(fetchRisk(svm).payoutsOutstanding).toBe(0n);
+    expect(tokenBalance(svm, env.vaultUsdc)).toBe(value0);
   });
 });

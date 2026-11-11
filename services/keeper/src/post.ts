@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import type { PublicKey } from "@solana/web3.js";
-import type { BackstopClient } from "@backstop/sdk";
+import { runPostAndCreate, type BackstopClient, type CreateTouchMarketParams } from "@backstop/sdk";
 
 /**
  * Same as the SDK's `postAndRecordTouch`, but loads the Pyth receiver SDK with `require`.
@@ -23,4 +23,14 @@ export async function postAndRecordTouchNode(
   ]);
   const txs = await builder.buildVersionedTransactions({ computeUnitPriceMicroLamports: 50_000 });
   return receiver.provider.sendAll(txs, { skipPreflight: false });
+}
+
+/** `postAndCreateTouchMarket` from the SDK, with the receiver loaded through `require` (see above). */
+export async function postAndCreateTouchMarketNode(
+  client: BackstopClient,
+  params: Omit<CreateTouchMarketParams, "priceUpdate">,
+  updateBase64: string,
+): Promise<{ touchMarket: PublicKey; pmMarket: PublicKey; signatures: string[] }> {
+  const { PythSolanaReceiver } = createRequire(import.meta.url)("@pythnetwork/pyth-solana-receiver");
+  return runPostAndCreate(PythSolanaReceiver, client, params, updateBase64);
 }
