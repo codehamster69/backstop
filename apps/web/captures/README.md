@@ -26,3 +26,9 @@ cd apps/web && node scripts/capture.mjs captures                  # all four, fi
 node scripts/capture.mjs captures --only=hero-loop                # one clip
 node scripts/capture.mjs captures --realtime                      # Playwright recordVideo, on a machine with a GPU
 ```
+
+## Trial flow (UP07)
+
+`try-flow.webm` and `try-flow.png` come from `scripts/e2e-try.mjs`: a brand new wallet goes from the landing page to a bought cover on Solana devnet
+(Try link, test funds from the faucet, sample line, Buy cover, Portfolio) in about 25 seconds. Real browser, real devnet, real-time recording.
+Re-record: `SITE=<devnet site> node scripts/e2e-try.mjs` (the faucet allows 3 claims per network per day; set `FAUCET_PER_IP` on a local server to test more).

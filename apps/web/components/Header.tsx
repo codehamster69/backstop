@@ -14,6 +14,8 @@ const NAV = [
   { href: "/portfolio", label: "Portfolio" },
   { href: "/underwrite", label: "Underwrite" },
   { href: "/how-it-works", label: "How it works" },
+  // The test-money trial exists on devnet builds only.
+  ...(CLUSTER === "devnet" && DATA_MODE === "live" ? [{ href: "/try", label: "Try" }] : []),
 ];
 
 export function ClusterBanner() {

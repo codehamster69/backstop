@@ -4,6 +4,7 @@ import { fundMarket } from "../liquidity.js";
 import { listingTargets } from "../schedule.js";
 import { realizedVol } from "../vol.js";
 import { ASSET_TICK, guarded, newResult, pk, short } from "../util.js";
+import { isDemoLine } from "./demoLine.js";
 
 const DAY = 86_400;
 
@@ -104,6 +105,7 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
       !m.touched &&
       !m.resolved &&
       !createdNow.has(m.pmMarket) &&
+      !isDemoLine(config, m) &&
       m.liquidityUsd === 0 &&
       m.endTs - now > config.minFundLeadSecs,
   );
@@ -119,7 +121,7 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
   return res;
 }
 
-async function volFor(deps: KeeperDeps, asset: Asset, now: number): Promise<number> {
+export async function volFor(deps: KeeperDeps, asset: Asset, now: number): Promise<number> {
   try {
     const candles = await deps.history.candles(asset, 60, now - 7 * DAY, now);
     return realizedVol(candles.map((c) => c.close));

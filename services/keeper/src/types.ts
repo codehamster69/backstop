@@ -23,6 +23,12 @@ export interface KeeperConfig {
   /** Funds the weekly set. Kept apart from the vault so a daily epoch can close while weeklies are still open. */
   weeklyLiquiditySource: LiquiditySourceKind;
   dryRun: boolean;
+  /** Demo line: one short SOL "down" market kept rolling just beyond spot so a visitor can watch a real touch. 0 = off. */
+  demoLineMinutes: number;
+  /** Distance of the demo line from spot, as a fraction (0.003 = 0.3%). */
+  demoLinePct: number;
+  /** USDC seeded into each demo line from the keeper wallet. */
+  demoLineUsdc: number;
   /** Smallest time-to-expiry (seconds) a new ladder may have. */
   minLeadSecs: number;
   /** Do not top up markets that expire sooner than this. */
