@@ -2,7 +2,7 @@
 
 Hackathon: Solana "Perps and Prediction Markets", https://hackathons.solana.com/hackathons/perps-and-prediction-markets. Deadline Dec 5, 2026. The exact form fields were not available when this was drafted, so the answers are grouped by the usual fields. Copy what the form asks for and drop the rest. Items marked **TO FILL** need a value that does not exist yet.
 
-Every number is from `scripts/stats.ts` (saved in [stats-snapshot.txt](stats-snapshot.txt), run on Nov 11, 2026) or from the wick report. Refresh before submitting. **LATER PASS** marks a value that depends on UP04, UP07, UP08 or UP09 and must not be submitted as is. Rohan's own to-do list is at the bottom.
+Every number is from `scripts/stats.ts` (saved in [stats-snapshot.txt](stats-snapshot.txt), run on Nov 11, 2026) or from the wick report. Refresh before submitting. **LATER PASS** marks a value that depends on UP07 or UP09 (trial and traction run) and must not be submitted as is. Rohan's own to-do list is at the bottom.
 
 ## Basics
 
@@ -13,7 +13,7 @@ Every number is from `scripts/stats.ts` (saved in [stats-snapshot.txt](stats-sna
 - **Live app:** https://backstop.hokora.xyz (devnet, test funds only)
 - **Pitch video (3 min):** **TO FILL** (recording of [pitch-script.md](pitch-script.md))
 - **Code walkthrough video (5 min):** **TO FILL** (recording of [walkthrough-script.md](walkthrough-script.md))
-- **Network:** Solana devnet (test money). Mainnet: **LATER PASS** (UP08; not deployed, do not claim it).
+- **Network:** Solana devnet (test money), on purpose. Mainnet is the step after the hackathon, only if Backstop wins; do not claim it.
 - **Program id (devnet):** `DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa`
 - **Team:** **TO FILL**
 
@@ -40,7 +40,7 @@ A cover is a pm-AMM YES token on a market created and resolved by the Backstop p
 
 ## Bounty: Best use of pm-AMM
 
-See [why-pm-amm.md](why-pm-amm.md). In short: a time-decaying pm-AMM pool quotes a touch cover at any barrier and expiry without a market maker; Backstop adds trustless oracle resolution (a program-derived `market.authority` that only resolves from verified Pyth prices) and routes the creator half of swap fees to a vault of underwriters, and pays at the touch around pm-AMM's no-early-resolution rule. Devnet usage so far, all from our own wallets: 13 markets, 6 swaps, $26.17 of mock-USDC volume, $0.26 of creator fees. There is no outside and no mainnet usage. **LATER PASS:** replace with UP09's numbers.
+See [why-pm-amm.md](why-pm-amm.md). In short: a time-decaying pm-AMM pool quotes a touch cover at any barrier and expiry without a market maker; Backstop adds trustless oracle resolution (a program-derived `market.authority` that only resolves from verified Pyth prices) and routes the creator half of swap fees to a vault of underwriters, and pays at the touch around pm-AMM's no-early-resolution rule. Devnet usage so far, all from our own wallets: 13 markets, 6 swaps, $26.17 of mock-USDC volume, $0.26 of creator fees. There is no outside usage yet, and no mainnet (devnet is the deliberate scope). **LATER PASS:** replace with UP09's devnet numbers.
 
 ## What is built
 
@@ -62,20 +62,21 @@ Anchor 1.0.1, Solana 3.0.14, Rust, TypeScript, pnpm workspaces, Next.js, three.j
 
 - Devnet only so far. No real money has moved. There are no outside users yet.
 - Payout at the touch depends on the vault reserve; when it is empty cover pays at expiry.
-- The always-on keeper is not hosted yet (**LATER PASS**, UP04); until then expiries on devnet are resolved by hand.
+- Devnet is the deliberate scope; mainnet comes after the hackathon.
+- The keeper runs always-on on Railway with a public status page.
 - The 3D hero and scroll film rendered on a phone but are not confirmed on a laptop GPU.
 - A stolen keeper key is the largest open risk (now bounded by creation guards and allocation caps) and a hardware wallet or multisig should be settled before any mainnet launch.
 - pm-AMM is unaudited and upgradeable by one key we do not control.
 
 ## What is next
 
-The hosted keeper, a one-click test-money trial, and a small, capped mainnet launch if the owner approves it. These are plans (**LATER PASS**), not something that exists today.
+A one-click test-money trial and the first outside users (**LATER PASS**, UP07 and UP09), then, after the hackathon and only if Backstop wins, a small capped mainnet launch behind a hardware wallet or multisig admin key. The mainnet step is a plan, not something that exists today.
 
 ## What Rohan still has to do
 
 1. Record the two videos with [video-kit/](video-kit/shot-list.md) and paste the links above.
 2. Fill the team details.
-3. Approve the mainnet budget (UP08); until then remove every **LATER PASS** line.
+3. Before submitting, remove every **LATER PASS** line that is still not real.
 
 ## Credits
 

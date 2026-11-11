@@ -7,7 +7,7 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 | | |
 |---|---|
 | Live app | https://backstop.hokora.xyz (devnet, test funds only) |
-| Network | Solana **devnet** (test money). Not deployed on mainnet yet: see [What is not done yet](#what-is-not-done-yet). |
+| Network | Solana **devnet** (test money), on purpose: Backstop goes to mainnet after the hackathon, only if it wins. |
 | Backstop program (devnet) | [`DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa`](https://explorer.solana.com/address/DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa?cluster=devnet) |
 | pm-AMM (not ours) | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
 | Pyth receiver (not ours) | `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ` |
@@ -73,20 +73,19 @@ Everything below is on devnet with test money. Usage numbers come from [`scripts
 
 - Usage so far is our own testing (13 markets, 6 swaps and about $26 of mock-USDC volume at the Nov 11 snapshot, all from our own wallets). **There are no outside users and no mainnet figures.**
 
-## What is not done yet
+## Scope: devnet on purpose
 
-Each item is owned by a work package and will be filled in only when it is real.
+Backstop is built and judged on devnet with test money. Mainnet is the step after the hackathon, not part of it, so there are no mainnet figures and none are claimed. Still open on devnet:
 
-- **Always-on keeper (UP04):** the code is merged; hosting on Railway is in progress. Until it is live, expiries on devnet are resolved by hand with `keeper-maintain-devnet.ts`.
-- **One-click test-money trial (UP07), traction run (UP09):** not started. No outside wallet has used Backstop.
-- **Mainnet (UP08):** not deployed. It needs the owner's approval and funds.
+- **One-click test-money trial and outside users:** not started. No outside wallet has used Backstop yet.
+- **Keeper:** hosted always-on on Railway; its health is public at [/status](https://backstop.hokora.xyz/status).
 
 ## Honest limits
 
-- **Devnet only for now.** No real money has moved through Backstop.
+- **Devnet only, by choice.** No real money has moved through Backstop. Mainnet comes after the hackathon.
 - **Payout at the touch depends on the vault reserve.** The vault keeps 30% liquid and pays touched cover from it; if it runs out, cover pays at expiry, and the YES can always be sold on pm-AMM.
 - **The 3D hero and the scroll film have not been confirmed on a laptop GPU.** They rendered on a phone; a flat fallback exists.
-- **A stolen keeper key is the biggest open risk.** It can create mispriced markets (now bounded: creation needs a fresh Pyth price and a barrier outside its confidence band, allocation is capped at 20% of the vault) and trigger payouts. The admin can rotate the key; a hardware wallet or multisig should be settled before mainnet. See [docs/SECURITY.md](docs/SECURITY.md).
+- **A stolen keeper key is the biggest open risk.** It can create mispriced markets (now bounded: creation needs a fresh Pyth price and a barrier outside its confidence band, allocation is capped at 20% of the vault) and trigger payouts. The admin can rotate the key; a hardware wallet or multisig should be settled before any mainnet launch. See [docs/SECURITY.md](docs/SECURITY.md).
 - **pm-AMM is unaudited and upgradeable by one key we do not control.** Backstop cannot defend against that, so any mainnet amounts must stay small.
 - **Underwriters can lose money.** A touch settles a market to 0 or 1 quickly, and arbitrageurs buy cover from the pool until resolution. The vault stays small on purpose.
 - **A single Pyth wick can trigger a touch.** That matches how liquidations behave, so it is on purpose.

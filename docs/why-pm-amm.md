@@ -1,23 +1,23 @@
 # Why Backstop is built on pm-AMM (bounty write-up)
 
-Backstop sells a cover that pays 1 USDC if a Pyth price touches a barrier before expiry. That payoff is a binary touch option. It needs a market that can quote it, hold it and settle it without us picking the winner. pm-AMM is that market. This page follows the bounty's six criteria in their order. Items marked **LATER PASS** depend on work that is not live yet and will be filled with real numbers or left out.
+Backstop sells a cover that pays 1 USDC if a Pyth price touches a barrier before expiry. That payoff is a binary touch option. It needs a market that can quote it, hold it and settle it without us picking the winner. pm-AMM is that market. This page follows the bounty's six criteria in their order. Items marked **LATER PASS** depend on outside-user work (UP07, UP09) and will be filled with real numbers or left out.
 
 ## 1. Traction
 
 Facts as of Nov 11, 2026 (snapshot: [stats-snapshot.txt](stats-snapshot.txt), from `scripts/stats.ts`):
 
-| Metric | Devnet | Mainnet |
-|---|---|---|
-| Backstop markets created | 13 | **LATER PASS** (UP08; not deployed) |
-| Swaps / volume | 6 / $26.17 mock USDC | **LATER PASS** |
-| Swap fees (2%) / creator half | $0.52 / $0.26 | **LATER PASS** |
-| Unique swapping wallets | 1 | **LATER PASS** |
-| Wallets that are not ours | 0 | **LATER PASS** (UP09) |
-| Paid at the touch on chain | 1 run, 19.999986 USDC | **LATER PASS** |
+| Metric (devnet, test money) | Value |
+|---|---|
+| Backstop markets created | 13 |
+| Swaps / volume | 6 / $26.17 mock USDC |
+| Swap fees (2%) / creator half | $0.52 / $0.26 |
+| Unique swapping wallets | 1 |
+| Wallets that are not ours | 0 (**LATER PASS**: UP09 outside-user numbers, if any) |
+| Paid at the touch on chain | 1 run, 19.999986 USDC |
 
-Devnet is pm-AMM's mock USDC, which is test money, and every swap so far is ours. We claim no outside usage and no mainnet usage.
+Devnet is deliberate scope: it is pm-AMM's mock USDC, which is test money, and every swap so far is ours. We claim no outside usage and no mainnet usage. Mainnet is the step after the hackathon, only if Backstop wins.
 
-Context that makes small numbers matter: pm-AMM's mainnet program had 134 transactions in total and none since mid October 2026 (checked Nov 11 on chain). Backstop's share of all pm-AMM mainnet transactions is **LATER PASS**, measured from chain by `scripts/stats.ts` after the mainnet launch. Today it is zero.
+Context that makes small numbers matter: pm-AMM's mainnet program had 134 transactions in total and none since mid October 2026 (checked Nov 11 on chain). Backstop has no mainnet transactions, so its share of pm-AMM's mainnet activity is zero by design until the post-hackathon launch.
 
 ## 2. Why pm-AMM, for a short-dated touch market specifically
 
@@ -49,7 +49,7 @@ Backstop is not in the trade path: a buy is a plain pm-AMM `swap`, so Backstop m
 
 ## 5. Product today
 
-Live at https://backstop.hokora.xyz on devnet: paste a wallet or enter a position, get a quote, buy, sell, deposit to the vault, withdraw, a live price chart with cover lines, transaction history, a keeper status page, and risks, fees and terms pages. Buy, sell and vault flows pass in a real browser with a test wallet. Payout at the touch ran end to end on devnet (signatures in the README). The always-on keeper (UP04) and the one-click trial (UP07) are **LATER PASS**.
+Live at https://backstop.hokora.xyz on devnet: paste a wallet or enter a position, get a quote, buy, sell, deposit to the vault, withdraw, a live price chart with cover lines, transaction history, a keeper status page, and risks, fees and terms pages. Buy, sell and vault flows pass in a real browser with a test wallet. Payout at the touch ran end to end on devnet (signatures in the README). The keeper runs always-on on Railway with a public status page; the one-click trial (UP07) is **LATER PASS**.
 
 ## 6. Standalone potential
 
@@ -61,7 +61,7 @@ An early-resolution hook: let `market.authority` resolve before `end_ts` when th
 
 ## Risks that come with building on pm-AMM
 
-- pm-AMM is unaudited and upgradeable by a single key we do not control. Any mainnet launch must stay small.
+- pm-AMM is unaudited and upgradeable by a single key we do not control. Any later mainnet launch must stay small.
 - `withdraw_liquidity` returns YES and NO tokens, not USDC, and is rejected after resolution, so the vault leaves markets only through `settle`.
 - After a touch the pool keeps trading until resolution and arbitrageurs buy cover from it. This is a loss for liquidity providers by design, which is why the vault is kept small and why `payout` never lowers vault value.
 

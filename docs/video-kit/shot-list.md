@@ -1,6 +1,6 @@
 # Video kit: shot list
 
-Two videos, one take each: the 3 minute pitch ([pitch-script.md](../pitch-script.md)) and the 5 minute code walkthrough ([walkthrough-script.md](../walkthrough-script.md)). Read the script aloud while following this list. Scenes marked **LATER PASS** are filled in once UP04, UP07, UP08 or UP09 are live.
+Two videos, one take each: the 3 minute pitch ([pitch-script.md](../pitch-script.md)) and the 5 minute code walkthrough ([walkthrough-script.md](../walkthrough-script.md)). Read the script aloud while following this list. Anything that depends on outside users (UP07, UP09) is filled in only if it becomes real.
 
 ## Pitch video
 
@@ -12,7 +12,7 @@ Two videos, one take each: the 3 minute pitch ([pitch-script.md](../pitch-script
 | 4 | Touch and payout | https://backstop.hokora.xyz/portfolio | Before recording, buy cover on a short test market (see rehearsal). Film its status turning to Paid, then the wallet balance, then the transaction in the explorer. | none; record live |
 | 5 | The proof | landing page proof panel, then /status | Scroll to the proof panel; open `/status`. | none |
 | 6 | Underwriters | /underwrite | Show the vault, the deposit box and the share price. | `markets.webm` |
-| 7 | Mainnet numbers **LATER PASS** | terminal | `pnpm --filter @backstop/scripts stats` | skip until UP08/UP09 |
+| 7 | Where it runs today | terminal | `pnpm --filter @backstop/scripts stats` (devnet) | none |
 | 8 | Ask and close | end card | Hold three seconds. | n/a |
 
 ## Walkthrough video
