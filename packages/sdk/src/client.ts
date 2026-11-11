@@ -8,6 +8,7 @@ import {
   MintLayout,
   TOKEN_PROGRAM_ID,
   createApproveInstruction,
+  createRevokeInstruction,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
@@ -263,12 +264,16 @@ export class BackstopClient {
       creatorAuthority: this.marketAuthority,
     });
     const ixs = [CU_LIMIT(CU_PM_AMM), ...this.outcomeAtas(pm, market, owner), swap];
+    const yesAta = getAssociatedTokenAddressSync(pm.yesMint(market), owner, true);
+    const acct = await this.connection.getAccountInfo(yesAta, this.commitment);
+    const current = acct ? AccountLayout.decode(acct.data) : null;
     if (opts.autoPayout !== false) {
-      const yesAta = getAssociatedTokenAddressSync(pm.yesMint(market), owner, true);
-      const held = await this.tokenAmount(yesAta);
       // The swap can fill up to the quote (it only has to clear `minOutput`), so delegate that much.
-      const raw = held + BigInt(Math.round(quote.tokens * USDC_UNIT));
+      const raw = (current?.amount ?? 0n) + BigInt(Math.round(quote.tokens * USDC_UNIT));
       ixs.push(createApproveInstruction(yesAta, payoutAuthorityPda(this.programId), owner, raw));
+    } else if (current && current.delegateOption === 1 && new PublicKey(current.delegate).equals(payoutAuthorityPda(this.programId))) {
+      // Opting out also withdraws an earlier opt-in on the same market, or the keeper would still pay it.
+      ixs.push(createRevokeInstruction(yesAta, owner));
     }
     return this.sendTx(ixs);
   }
@@ -739,11 +744,6 @@ export class BackstopClient {
     const res = await this.connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, this.commitment);
     if (res.value.err) throw new Error(`transaction ${signature} failed: ${JSON.stringify(res.value.err)}`);
     return signature;
-  }
-
-  private async tokenAmount(ata: PublicKey): Promise<bigint> {
-    const info = await this.connection.getAccountInfo(ata, this.commitment);
-    return info ? AccountLayout.decode(info.data).amount : 0n;
   }
 
   private outcomeAtas(pm: PmAmmClient, market: PublicKey, owner: PublicKey): TransactionInstruction[] {

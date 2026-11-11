@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageTitle } from "@/components/ui";
 import { ScrollStory, type StoryStep } from "@/components/ScrollStory";
 import { Reveal } from "@/components/motion";
+import { INSTANT_PAYOUT } from "@/lib/instantPayout";
 
 const STEPS: StoryStep[] = [
   {
@@ -34,11 +35,13 @@ const STEPS: StoryStep[] = [
     ),
   },
   {
-    title: "Payout comes at expiry",
+    title: INSTANT_PAYOUT ? "Payout comes at the touch" : "Payout comes at expiry",
     t: 5600,
     body: (
       <p>
-        Cover pays 1 USDC each at expiry, not at the touch. After a touch the cover trades near 1 USDC, so you can sell it straight away.
+        {INSTANT_PAYOUT
+          ? "Cover pays 1 USDC each. Once the touch is posted, the vault buys your cover for 1 USDC and the money reaches your wallet within about a minute. If the vault reserve is used up, it pays at expiry instead."
+          : "Cover pays 1 USDC each at expiry, not at the touch. After a touch the cover trades near 1 USDC, so you can sell it straight away."}
       </p>
     ),
   },

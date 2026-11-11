@@ -10,6 +10,8 @@ import { CoverSlip } from "./brand/CoverSlip";
 import { RollingNumber } from "./brand/RollingNumber";
 import { Tick } from "./motion";
 import { useTickClass } from "./feedback";
+import { AutoPayoutOption, PAYOUT_FOOTNOTE } from "./AutoPayout";
+import { INSTANT_PAYOUT } from "@/lib/instantPayout";
 import { TxButton } from "./TxButton";
 import { useApp } from "./Providers";
 import { AssetIcon, ErrorNote, ExplorerLink, SlippageControl, Spinner, TxStatus, DevnetWalletNote } from "./ui";
@@ -136,6 +138,7 @@ export function PositionCard({
   const { account, data, slippageBps } = useApp();
   const now = useNow(1000);
   const [coveragePct, setCoveragePct] = useState(50);
+  const [autoPayout, setAutoPayout] = useState(true);
   const [quote, setQuote] = useState<CoverQuote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [snap, setSnap] = useState<Snap | null>(null);
@@ -209,7 +212,7 @@ export function PositionCard({
       asset: pos.asset,
       insured: `${pos.asset}-PERP, ${sideLabel.toLowerCase()}`,
     });
-    await tx.run(() => data.buyCover(quote, slippageBps));
+    await tx.run(() => data.buyCover(quote, slippageBps, { autoPayout }));
   }
 
   return (
@@ -338,7 +341,7 @@ export function PositionCard({
                 <b data-testid="premium-pct">{quote ? <RollingNumber value={quote.premiumUsd / pos.collateralUsd} format={(n) => pct(n)} /> : "–"}</b>
               </div>
               <div className="kv">
-                <span>Payout at expiry if touched</span>
+                <span>{INSTANT_PAYOUT ? "Payout if touched" : "Payout at expiry if touched"}</span>
                 <b className="pay" data-testid="payout">
                   <RollingNumber value={tokens} format={usd} />
                 </b>
@@ -418,8 +421,9 @@ export function PositionCard({
               )}
             </div>
 
+            <AutoPayoutOption checked={autoPayout} onChange={setAutoPayout} />
             <DevnetWalletNote className="mt-3" />
-            <p className="t-fine mt-3">Cover pays at expiry. After a touch the cover token trades near 1 USDC, so you can sell it sooner.</p>
+            <p className="t-fine mt-3">{PAYOUT_FOOTNOTE}</p>
           </div>
         )}
       </div>

@@ -24,12 +24,39 @@ export interface VaultView {
   vaultAddress?: string;
   /** USDC held back to pay touched covers (UP01). Absent until the program has one. */
   payoutReserveUsd?: number;
+  /** Touched cover the vault already bought and has not yet collected from pm-AMM. */
+  payoutsOutstandingUsd?: number;
+  /** Largest vault value deposits may reach in USDC; 0 or absent = no cap. */
+  depositCapUsd?: number;
   totalShares: number;
   activeAllocations: number;
   /** 0..1 progress of the live epoch, derived from its funded markets. Absent when unknown. */
   epochProgress?: number;
   /** Realised return of past epochs, newest last. Optional: the UI hides it when absent. */
   epochHistory?: { epoch: number; returnPct: number }[];
+}
+
+/** What the wallet's cover in a touched market can get paid right now (live layer; amounts in tokens = USDC). */
+export interface PayoutStatus {
+  balance: number;
+  /** Tokens Backstop may pay out on the wallet's behalf (0 = the wallet opted out). */
+  delegated: number;
+  payable: boolean;
+  reserveUsd: number;
+  /** Tokens payable right now given the balance and the reserve. */
+  payableNow: number;
+}
+
+/** A cover that was paid at the touch. */
+export interface PaidCover {
+  market: TouchMarketView;
+  usdc: number;
+  tokens: number;
+  signature: string;
+  /** Unix seconds. */
+  time: number;
+  /** True when the keeper paid it through the delegation, without a click. */
+  automatic: boolean;
 }
 
 export interface CoverHolding {
@@ -68,9 +95,15 @@ export interface DataLayer {
   quoteCover(market: TouchMarketView, tokens: number): Promise<CoverQuote>;
   /** Most cover (USDC paid on a touch) the market can fill right now, capped at `cap`. */
   maxCover(market: TouchMarketView, cap: number): Promise<number>;
-  buyCover(quote: CoverQuote, maxSlippageBps: number): Promise<string>;
+  /** `autoPayout` (default true) lets Backstop pay this cover to the wallet when the line is touched. */
+  buyCover(quote: CoverQuote, maxSlippageBps: number, opts?: { autoPayout?: boolean }): Promise<string>;
   sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string>;
   claim(market: TouchMarketView): Promise<string>;
+  fetchPayoutStatus(market: TouchMarketView): Promise<PayoutStatus>;
+  /** "Get paid now": sells `tokens` touched cover to the vault at 1 USDC each. */
+  payoutNow(market: TouchMarketView, tokens: number): Promise<string>;
+  /** Covers already paid at the touch, newest first. Scans transactions, so call it rarely. */
+  fetchPaidCovers(owner: PublicKey | string): Promise<PaidCover[]>;
   // underwriter
   vaultDeposit(usdc: number): Promise<string>;
   vaultWithdraw(shares: number): Promise<string>;
