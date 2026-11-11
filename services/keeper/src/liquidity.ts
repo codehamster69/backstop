@@ -114,7 +114,9 @@ export async function vaultTurn(deps: KeeperDeps, endTs: number, snapshot?: Touc
   const { client } = deps;
   const markets = snapshot ?? (await client.fetchTouchMarkets());
   const now = deps.now();
-  const earliest = Math.min(...markets.filter((x) => !x.resolved && deps.config.assets.includes(x.asset)).map((x) => x.endTs));
+  // Only the 08:00Z grid counts: a short test market from someone's script must not hold the day's funding back.
+  const onGrid = (x: TouchMarketView) => x.endTs % DAY === 8 * 3600;
+  const earliest = Math.min(...markets.filter((x) => !x.resolved && onGrid(x) && deps.config.assets.includes(x.asset)).map((x) => x.endTs));
   if (endTs > earliest) return false;
   if (client.fetchAllocation) {
     for (const r of markets.filter((x) => x.resolved && now - x.endTs < 2 * DAY)) {
