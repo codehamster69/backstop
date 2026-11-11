@@ -45,7 +45,7 @@ export function ProofPanel() {
   const usage = useAsync<ProofUsage>(() => data.getUsage(), [data], { poll: false });
   const depth = useAsync(
     async (): Promise<DepthRow[]> => {
-      const live = (await data.fetchTouchMarkets({ activeOnly: true })).filter((m) => m.asset === "SOL");
+      const live = (await data.fetchTouchMarkets({ activeOnly: true })).filter((m) => m.asset === "SOL" && m.endTs - Date.now() / 1000 > 3600);
       const soonest = live.length ? Math.min(...live.map((m) => m.endTs)) : 0;
       const lines = live.filter((m) => m.endTs === soonest).sort((a, b) => b.barrier - a.barrier).slice(0, 6);
       return Promise.all(
