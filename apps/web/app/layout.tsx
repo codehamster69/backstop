@@ -7,6 +7,7 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { ClusterBanner, Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 
 // PX05: preload the two faces the first screen sets (body Geist, display Fraunces) so they are in before the
 // first paint; without it the swap from the fallback face nudged the header (CLS about 0.001).
@@ -34,10 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <ClusterBanner />
           <Header />
           <main className="mx-auto max-w-[1200px] px-4 pb-12 pt-10 md:px-6">{children}</main>
-          <footer className="t-fine mx-auto max-w-[1200px] px-4 pb-12 pt-4 md:px-6">
-            Backstop is experimental software built on the unaudited pm-AMM program. Cover pays at expiry, not at the touch.
-            Not financial advice.
-          </footer>
+          <Footer />
         </Providers>
       </body>
     </html>
