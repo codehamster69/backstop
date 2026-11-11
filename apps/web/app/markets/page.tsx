@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import type { Asset, TouchMarketView } from "@backstop/core";
 import { BarrierLadder } from "@/components/BarrierLadder";
+import { PriceChart } from "@/components/PriceChart";
 import { ProbBar } from "@/components/MarketBits";
 import { useApp } from "@/components/Providers";
 import { StatsStrip } from "@/components/StatsStrip";
@@ -121,6 +122,14 @@ export default function MarketsPage() {
       {markets.error && <ErrorNote message={markets.error} />}
       {markets.error ? null : (
         <Arrive ready={!!markets.data} skeleton={<Skeleton className="h-[900px]" />}>
+        <>
+        <PriceChart
+          asset={ladderAsset}
+          markets={ladderMarkets}
+          highlighted={ladderHighlight}
+          onHover={(a) => setHighlighted(a ? lineKey(ladderMarkets.find((m) => m.address === a)!) : null)}
+          onSelect={(a) => router.push(`/markets/${a}`)}
+        />
         <div className="grid gap-6 xl:grid-cols-12">
           <section className="card-pad xl:col-span-4 xl:self-start" aria-labelledby="ladder-h">
             <h2 id="ladder-h" className="t-h3">
@@ -207,6 +216,7 @@ export default function MarketsPage() {
             </div>
           </div>
         </div>
+        </>
         </Arrive>
       )}
       </div>
