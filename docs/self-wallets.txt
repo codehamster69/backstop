@@ -10,3 +10,4 @@ AqaAzL8o98wvBsN6J5w7MePqCZqiZmZARjSLaP4T4vPN # UP07 trial test claim
 2o3FdcFvJjCVeamjbDur9BNkdMMQ4D9ZnUo3t1YXAQ1u # UP07 trial test claim
 AgqsD9iSzJCEPmsgSELKkGv1X3iDfAoUPyvQmHnKWokF # UP07 production end-to-end test claim (15:03 UTC Nov 11, per trial thread)
 6P1rVA23AXfKmx5kedPXifgP9EsT5zCWpamanocXLKga # Rohan's personal test wallet (confirmed by Rohan Nov 11)
+8S8e2RnFhK5rWMJH4KPn9cD3psUV5dTCbJHVVGDNgZVN # e2e test wallet (16 swaps, 8 buys/8 sells; Rohan says not his, so a build thread's e2e run; counted as ours to stay conservative)
