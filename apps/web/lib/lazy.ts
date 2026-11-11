@@ -4,7 +4,7 @@
 import type { PublicKey } from "@solana/web3.js";
 import type { CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
 import type { ChainData, ChainWallet } from "./chain";
-import type { CoverHolding, DataLayer, SpotPrices, VaultView } from "./data";
+import type { CoverHolding, DataLayer, ProofUsage, SpotPrices, VaultView } from "./data";
 
 export class LazyChainData implements DataLayer {
   private inner?: Promise<ChainData>;
@@ -20,6 +20,11 @@ export class LazyChainData implements DataLayer {
 
   fetchTouchMarkets(filter?: { activeOnly?: boolean }): Promise<TouchMarketView[]> {
     return this.chain().then((c) => c.fetchTouchMarkets(filter));
+  }
+  async getUsage(): Promise<ProofUsage> {
+    const res = await fetch("/api/proof");
+    if (!res.ok) throw new Error(`Usage unavailable (${res.status})`);
+    return (await res.json()) as ProofUsage;
   }
   fetchVault(): Promise<VaultView> {
     return this.chain().then((c) => c.fetchVault());

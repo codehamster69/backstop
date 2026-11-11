@@ -1,0 +1,177 @@
+// On-chain usage of Backstop, read from transaction history. Server or script only (it walks many transactions).
+// Shared by /api/proof (the landing proof panel) and scripts/stats.ts (submission numbers), so both agree.
+// Dependency-light on purpose: only @solana/web3.js, program ids come in as arguments.
+
+import { createHash } from "node:crypto";
+import { Connection, PublicKey } from "@solana/web3.js";
+
+const USDC = 1e6;
+const disc = (name: string) => createHash("sha256").update(`global:${name}`).digest().subarray(0, 8);
+const SWAP = disc("swap");
+const CLAIM = disc("claim_winnings");
+const RESOLVE = disc("resolve");
+
+export interface UsageMarket {
+  /** pm-AMM market account (swaps and claims touch it). */
+  pmMarket: string;
+  /** Backstop TouchMarket PDA (the resolve transaction touches it). */
+  touchMarket: string;
+  resolved: boolean;
+  touched: boolean;
+}
+
+export interface UsageInput {
+  conn: Connection;
+  backstopProgram: PublicKey;
+  pmAmmProgram: PublicKey;
+  collateralMint: string;
+  markets: UsageMarket[];
+  /** Wallets run by the project (admin, keeper, test traders). Everyone else counts as outside. */
+  ours: Set<string>;
+}
+
+export interface Usage {
+  /** pm-AMM swaps: buys are USDC to YES/NO, sells are YES/NO to USDC. */
+  swaps: number;
+  buys: number;
+  sells: number;
+  /** USDC leg of every swap, fee included. */
+  volumeUsd: number;
+  feesUsd: number;
+  creatorFeesUsd: number;
+  wallets: number;
+  outsideWallets: number;
+  outsideSwaps: number;
+  /** Claims on markets that resolved YES: count and USDC received by the claimants. */
+  claims: number;
+  paidUsd: number;
+  /** Resolve transaction per TouchMarket address, where one was found. */
+  resolveSigs: Record<string, string>;
+  asOf: string;
+}
+
+interface TxFacts {
+  signer: string;
+  swaps: { usdcLeg: number; buy: boolean }[];
+  claimUsd: number | null; // null: not a claim
+  resolve: boolean;
+}
+
+const factsCache = new Map<string, TxFacts | null>();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function retry<T>(f: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      if (i >= 4) throw e;
+      await sleep(1200 * (i + 1));
+    }
+  }
+}
+
+async function allSignatures(conn: Connection, address: string): Promise<string[]> {
+  const out: string[] = [];
+  let before: string | undefined;
+  for (;;) {
+    const page = await retry(() => conn.getSignaturesForAddress(new PublicKey(address), { before, limit: 100 }));
+    if (!page.length) break;
+    for (const s of page) if (!s.err) out.push(s.signature);
+    before = page[page.length - 1]!.signature;
+    if (page.length < 100) break;
+  }
+  return out;
+}
+
+async function factsOf(i: UsageInput, sig: string): Promise<TxFacts | null> {
+  if (factsCache.has(sig)) return factsCache.get(sig)!;
+  const tx = await retry(() => i.conn.getTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }));
+  if (!tx?.meta || tx.meta.err) {
+    factsCache.set(sig, null);
+    return null;
+  }
+  const msg = tx.transaction.message;
+  const keys = msg.getAccountKeys({ accountKeysFromLookups: tx.meta.loadedAddresses }).keySegments().flat();
+  const signer = keys[0]!.toBase58();
+  const facts: TxFacts = { signer, swaps: [], claimUsd: null, resolve: false };
+  const bal = (arr: typeof tx.meta.postTokenBalances, idx: number) => Number(arr?.find((b) => b.accountIndex === idx)?.uiTokenAmount.amount ?? 0);
+  for (const ix of msg.compiledInstructions) {
+    const program = keys[ix.programIdIndex]!;
+    const data = Buffer.from(ix.data);
+    if (program.equals(i.backstopProgram) && data.subarray(0, 8).equals(RESOLVE)) facts.resolve = true;
+    if (!program.equals(i.pmAmmProgram) || data.length < 8) continue;
+    if (data.subarray(0, 8).equals(SWAP) && data.length >= 17) {
+      const dir = data[8]!; // 0 UsdcToYes, 1 UsdcToNo, 2 YesToUsdc, 3 NoToUsdc, 4 YesToNo, 5 NoToYes
+      if (dir > 3) continue; // YES<->NO swaps have no USDC leg
+      let usdcLeg = 0;
+      if (dir <= 1) usdcLeg = Number(data.readBigUInt64LE(9));
+      else {
+        // The DAO takes 1% of the USDC leg; its balance change recovers the size of the sale.
+        const daoIdx = ix.accountKeyIndexes[8]!;
+        usdcLeg = (bal(tx.meta.postTokenBalances, daoIdx) - bal(tx.meta.preTokenBalances, daoIdx)) * 100;
+      }
+      facts.swaps.push({ usdcLeg, buy: dir <= 1 });
+    } else if (data.subarray(0, 8).equals(CLAIM)) {
+      let got = 0;
+      for (const post of tx.meta.postTokenBalances ?? []) {
+        if (post.mint !== i.collateralMint || post.owner !== signer) continue;
+        const pre = tx.meta.preTokenBalances?.find((b) => b.accountIndex === post.accountIndex);
+        got += Number(post.uiTokenAmount.amount) - Number(pre?.uiTokenAmount.amount ?? 0);
+      }
+      facts.claimUsd = Math.max(0, got) / USDC;
+    }
+  }
+  factsCache.set(sig, facts);
+  return facts;
+}
+
+export async function scanUsage(i: UsageInput): Promise<Usage> {
+  const wallets = new Set<string>();
+  const outside = new Set<string>();
+  const seen = new Set<string>();
+  const u: Usage = {
+    swaps: 0, buys: 0, sells: 0, volumeUsd: 0, feesUsd: 0, creatorFeesUsd: 0,
+    wallets: 0, outsideWallets: 0, outsideSwaps: 0, claims: 0, paidUsd: 0, resolveSigs: {}, asOf: new Date().toISOString(),
+  };
+  let volume = 0;
+  for (const m of i.markets) {
+    for (const sig of await allSignatures(i.conn, m.pmMarket)) {
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      const f = await factsOf(i, sig);
+      if (!f) continue;
+      for (const s of f.swaps) {
+        u.swaps++;
+        s.buy ? u.buys++ : u.sells++;
+        volume += s.usdcLeg;
+        wallets.add(f.signer);
+        if (!i.ours.has(f.signer)) {
+          outside.add(f.signer);
+          u.outsideSwaps++;
+        }
+      }
+      if (f.claimUsd !== null && m.touched) {
+        u.claims++;
+        u.paidUsd += f.claimUsd;
+      }
+    }
+    if (m.resolved) {
+      for (const sig of (await allSignatures(i.conn, m.touchMarket)).slice(0, 25)) {
+        const f = await factsOf(i, sig);
+        if (f?.resolve) {
+          u.resolveSigs[m.touchMarket] = sig;
+          break;
+        }
+      }
+    }
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  u.volumeUsd = r2(volume / USDC);
+  u.feesUsd = r2((volume * 0.02) / USDC);
+  u.creatorFeesUsd = r2((volume * 0.01) / USDC);
+  u.paidUsd = r2(u.paidUsd);
+  u.wallets = wallets.size;
+  u.outsideWallets = outside.size;
+  return u;
+}

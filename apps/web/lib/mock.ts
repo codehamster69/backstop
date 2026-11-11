@@ -11,7 +11,7 @@ import {
   type TouchMarketView,
 } from "@backstop/core";
 import { DEMO_WALLET, EMPTY_WALLET, SWAP_FEE } from "./constants";
-import { NotConnectedError, type CoverHolding, type DataLayer, type SpotPrices, type VaultView } from "./data";
+import { NotConnectedError, type CoverHolding, type DataLayer, type ProofUsage, type SpotPrices, type VaultView } from "./data";
 
 const SPOT: SpotPrices = { SOL: 148.32, BTC: 97_450, ETH: 3_412 };
 const SIGMA: Record<Asset, number> = { SOL: 0.8, BTC: 0.5, ETH: 0.65 };
@@ -300,6 +300,14 @@ export class MockData implements DataLayer {
     const now = nowSec();
     const ms = this.all();
     return filter?.activeOnly ? ms.filter((m) => !m.resolved && !m.touched && m.endTs > now) : ms;
+  }
+
+  async getUsage(): Promise<ProofUsage> {
+    await sleep(this.delay / 2);
+    return {
+      buys: 41, sells: 9, volumeUsd: 3120.5, wallets: 17, outsideWallets: 12, outsideSwaps: 33,
+      claims: 3, paidUsd: 842.19, resolveSigs: {}, asOf: new Date().toISOString(),
+    };
   }
 
   async fetchVault(): Promise<VaultView> {

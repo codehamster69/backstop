@@ -6,14 +6,13 @@
 import { BackstopClient, BACKSTOP_PROGRAM_ID, PM_AMM_PROGRAM_ID } from "@backstop/sdk";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import fs from "node:fs";
-import { createHash } from "node:crypto";
+import { scanUsage } from "../apps/web/lib/usage.js";
 
 const DEVNET_URL = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const MAINNET_URL = process.env.MAINNET_RPC_URL ?? "https://api.mainnet-beta.solana.com";
 const DEPLOY_JSON = `${process.env.DEPLOY_DIR ?? "/mnt/project-files/backstop/deploy"}/devnet.json`;
 const AS_JSON = process.argv.includes("--json");
 const USDC = 1e6;
-const SWAP_DISC = createHash("sha256").update("global:swap").digest().subarray(0, 8);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function retry<T>(f: () => Promise<T>): Promise<T> {
@@ -45,6 +44,8 @@ interface Stats {
   uniqueWallets?: number;
   uniqueWalletsExcludingOurs?: number;
   swapsExcludingOurs?: number;
+  claims?: number;
+  claimedUsd?: number;
   vault?: { state: string; epoch: number; tvlUsd: number; sharePrice: number };
   asOf: string;
   notes: string[];
@@ -83,61 +84,21 @@ async function devnetStats(): Promise<Stats> {
     out.notes.push(`vault not read: ${(e as Error).message.slice(0, 80)}`);
   }
 
-  // Swaps: walk every transaction that touched a market's pm-AMM account and decode pm-AMM `swap` instructions.
-  const all = new Set<string>();
-  const outside = new Set<string>();
-  let swaps = 0, buys = 0, sells = 0, swapsOutside = 0, volume = 0, fees = 0, creatorFees = 0;
-  const seen = new Set<string>();
-  for (const m of markets) {
-    let before: string | undefined;
-    for (;;) {
-      const sigs = await retry(() => conn.getSignaturesForAddress(new PublicKey(m.pmMarket), { before, limit: 100 }));
-      if (!sigs.length) break;
-      before = sigs[sigs.length - 1]!.signature;
-      for (const s of sigs) {
-        if (s.err || seen.has(s.signature)) continue;
-        seen.add(s.signature);
-        const tx = await retry(() => conn.getTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }));
-        if (!tx?.meta || tx.meta.err) continue;
-        const msg = tx.transaction.message;
-        const keys = msg.getAccountKeys({ accountKeysFromLookups: tx.meta.loadedAddresses }).keySegments().flat();
-        const sigr = keys[0]!.toBase58();
-        const ixs = [...msg.compiledInstructions];
-        for (const ix of ixs) {
-          if (!keys[ix.programIdIndex]!.equals(PM_AMM_PROGRAM_ID)) continue;
-          const data = Buffer.from(ix.data);
-          if (data.length < 17 || !data.subarray(0, 8).equals(SWAP_DISC)) continue;
-          const dir = data[8]!; // 0 UsdcToYes, 1 UsdcToNo, 2 YesToUsdc, 3 NoToUsdc, 4 YesToNo, 5 NoToYes
-          const amountIn = Number(data.readBigUInt64LE(9));
-          const idxOf = (slot: number) => ix.accountKeyIndexes[slot]!;
-          // Creator half of the fee = balance change of the creator ATA (account slot 9) in this transaction.
-          const bal = (arr: typeof tx.meta.postTokenBalances, idx: number) =>
-            Number(arr?.find((b) => b.accountIndex === idx)?.uiTokenAmount.amount ?? 0);
-          const daoIdx = idxOf(8);
-          const daoDelta = bal(tx.meta.postTokenBalances, daoIdx) - bal(tx.meta.preTokenBalances, daoIdx);
-          let usdcLeg = 0;
-          if (dir <= 1) usdcLeg = amountIn;
-          else if (dir <= 3) usdcLeg = daoDelta * 100; // DAO gets 1% of the USDC leg
-          else continue; // YES<->NO swaps have no USDC leg
-          swaps++;
-          dir <= 1 ? buys++ : sells++;
-          volume += usdcLeg;
-          fees += usdcLeg * 0.02;
-          creatorFees += usdcLeg * 0.01;
-          all.add(sigr);
-          if (!ours.has(sigr)) {
-            outside.add(sigr);
-            swapsOutside++;
-          }
-        }
-      }
-      if (sigs.length < 100) break;
-    }
-  }
+  // Swaps and claims: walk every transaction that touched a market (shared with the site's proof panel).
+  const cfg = await retry(() => client.fetchConfig());
+  const u = await scanUsage({
+    conn,
+    backstopProgram: BACKSTOP_PROGRAM_ID,
+    pmAmmProgram: PM_AMM_PROGRAM_ID,
+    collateralMint: cfg.collateralMint.toBase58(),
+    markets: markets.map((m) => ({ pmMarket: m.pmMarket, touchMarket: m.address, resolved: m.resolved, touched: m.touched })),
+    ours,
+  });
   Object.assign(out, {
-    swaps, buys, sells, swapsExcludingOurs: swapsOutside,
-    volumeUsd: round(volume / USDC), feesUsd: round(fees / USDC), creatorFeesUsd: round(creatorFees / USDC),
-    uniqueWallets: all.size, uniqueWalletsExcludingOurs: outside.size,
+    swaps: u.swaps, buys: u.buys, sells: u.sells, swapsExcludingOurs: u.outsideSwaps,
+    volumeUsd: u.volumeUsd, feesUsd: u.feesUsd, creatorFeesUsd: u.creatorFeesUsd,
+    uniqueWallets: u.wallets, uniqueWalletsExcludingOurs: u.outsideWallets,
+    claims: u.claims, claimedUsd: u.paidUsd,
   });
   out.notes.push(
     "Devnet collateral is pm-AMM's mock USDC, so all USD figures are test money.",
