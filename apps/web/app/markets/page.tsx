@@ -126,7 +126,7 @@ export default function MarketsPage() {
             <h2 id="ladder-h" className="t-h3">
               {ladderAsset} cover lines
             </h2>
-            <p className="t-fine mb-5 mt-1">Each line sits where its price sits, soonest expiry shown. Heavier lines have more liquidity.</p>
+            <p className="t-fine mb-5 mt-1">One row per strike, soonest expiry shown, ordered by price around the mark. Heavier lines have more liquidity.</p>
             {ladderSpot === undefined ? (
               <Skeleton className="h-72" />
             ) : ladderMarkets.length === 0 ? (
