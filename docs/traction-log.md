@@ -9,7 +9,9 @@ Targets by Dec 2 (goals, not promises): 25 outside wallets that bought cover, 10
 | Date (UTC) | Markets | Swaps | Volume | Fees | Wallets (ours / unattributed / outside) | Touches paid (claims) | Vault TVL | Keeper SOL |
 |---|---|---|---|---|---|---|---|---|
 | Nov 11 | 93 (15 touched, 30 resolved) | 56 | $438.19 | $8.76 | 8 / 0 / 0 confirmed | 2 ($23) | $743.25 | 5.91 |
+| Nov 12 | 125 (34 touched, 67 resolved) | 59 | $468.29 | $9.37 | 8 / 1 / 0 confirmed | 2 ($23) | $743.25 | 4.73 |
 
 ## Notes
 - Nov 11: baseline. No unattributed wallets left: `8S8e2RnFhK5rWMJH4KPn9cD3psUV5dTCbJHVVGDNgZVN` (16 swaps, $49) is not Rohan's, matches the buy-and-sell pattern of our e2e runs, and is counted as ours. `6P1rVA23…` is Rohan's own test wallet (confirmed Nov 11), so it is ours. The 15:03 UTC trial claim (`AgqsD9iS…`) was the UP07 production end-to-end test, so it is ours.
 - Keeper health ok (47 ticks, no failed ticks); `/api/keeper` matches. Trial treasury holds 12.4 SOL.
+- Nov 12: new wallet `5AR4ciVyQWWQ8duQRENS4EvhUpQ8Qxfi6Je7AzYkcVRh` claimed from /try at 15:14 UTC Nov 11 (unique IP hash, 3 swaps, $30, last tx 16:04 UTC). Unattributed: could be Rohan or a test run; not counted as outside until confirmed. Keeper ok (2848 ticks, 0 failed, one Hermes 429 on catch-up, retried). Keeper SOL fell from 5.91 to 4.73 (about 0.036 SOL per market, 32 new markets): needs a top-up from the deployer (12.4 SOL on the trial treasury is separate) within about 4 days.
