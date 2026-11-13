@@ -25,6 +25,8 @@ export interface KeeperConfig {
   dryRun: boolean;
   /** Demo line: one short SOL "down" market kept rolling just beyond spot so a visitor can watch a real touch. 0 = off. */
   demoLineMinutes: number;
+  /** Minimum minutes between the start of one demo line and the next (each market costs ~0.036 SOL rent). 0 = no limit. */
+  demoLineCooldownMinutes: number;
   /** Distance of the demo line from spot, as a fraction (0.003 = 0.3%). */
   demoLinePct: number;
   /** USDC seeded into each demo line from the keeper wallet. */

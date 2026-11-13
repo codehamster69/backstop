@@ -33,6 +33,17 @@ describe("demoLine", () => {
     expect(m2.client.createTouchMarket).toHaveBeenCalledTimes(1);
   });
 
+  it("waits out the cooldown after a demo line was opened, even if it already touched", async () => {
+    const touched = market({ endTs: NOW + 3000, barrier: 99.7, touched: true, startTs: NOW - 3600 });
+    const m = mockDeps({ spot: 100, config: { ...on, demoLineCooldownMinutes: 240 }, markets: [touched] });
+    await demoLine(m.deps);
+    expect(m.client.createTouchMarket).not.toHaveBeenCalled();
+    const old = market({ endTs: NOW - 100, barrier: 99.7, touched: true, resolved: true, startTs: NOW - 5 * 3600 });
+    const m2 = mockDeps({ spot: 100, config: { ...on, demoLineCooldownMinutes: 240 }, markets: [old] });
+    await demoLine(m2.deps);
+    expect(m2.client.createTouchMarket).toHaveBeenCalledTimes(1);
+  });
+
   it("is not mistaken for a scheduled line, and the repair loop leaves it alone", async () => {
     expect(isDemoLine(on, { asset: "SOL", endTs: NOW + 3000 })).toBe(true);
     expect(isDemoLine(on, { asset: "SOL", endTs: Math.floor(NOW / 86400) * 86400 + 8 * 3600 })).toBe(false);

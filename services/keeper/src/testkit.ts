@@ -18,6 +18,7 @@ export const baseConfig: KeeperConfig = {
   weeklyLiquiditySource: "wallet",
   dryRun: false,
   demoLineMinutes: 0,
+  demoLineCooldownMinutes: 0,
   demoLinePct: 0.003,
   demoLineUsdc: 20,
   musdcFaucetUrl: "",
