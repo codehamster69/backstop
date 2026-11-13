@@ -54,10 +54,13 @@ export function loadConfig(env: Record<string, string | undefined>): KeeperConfi
   if (!(demoLineMinutes === 0 || (demoLineMinutes >= 15 && demoLineMinutes <= 360))) throw new Error("DEMO_LINE_MINUTES must be 0 (off) or 15 to 360");
   const demoLinePct = Number(env.DEMO_LINE_PCT || "0.003");
   if (!(demoLinePct > 0 && demoLinePct < 0.05)) throw new Error("DEMO_LINE_PCT must be in (0, 0.05)");
+  const demoLineCooldownMinutes = Number(env.DEMO_LINE_COOLDOWN_MINUTES || "0");
+  if (!(demoLineCooldownMinutes >= 0 && demoLineCooldownMinutes <= 1440)) throw new Error("DEMO_LINE_COOLDOWN_MINUTES must be 0 to 1440");
   const demoLineUsdc = Number(env.DEMO_LINE_USDC || "20");
   if (!(demoLineUsdc > 0)) throw new Error("DEMO_LINE_USDC must be positive");
   return {
     demoLineMinutes,
+    demoLineCooldownMinutes,
     demoLinePct,
     demoLineUsdc,
     musdcFaucetUrl: env.MUSDC_FAUCET_URL || "",

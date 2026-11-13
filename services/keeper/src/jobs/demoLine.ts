@@ -42,8 +42,14 @@ export async function demoLine(deps: KeeperDeps): Promise<JobResult> {
   if (config.demoLineMinutes <= 0) return res;
   const now = deps.now();
   await guarded(deps, res, "demo line", undefined, async () => {
-    const live = (await client.fetchTouchMarkets()).filter((m) => isDemoLine(config, m) && !m.touched && !m.resolved && m.endTs - now >= MIN_LEFT_SECS);
+    const all = (await client.fetchTouchMarkets()).filter((m) => isDemoLine(config, m));
+    const live = all.filter((m) => !m.touched && !m.resolved && m.endTs - now >= MIN_LEFT_SECS);
     if (live.length > 0) {
+      res.skipped++;
+      return;
+    }
+    // Rent is not recoverable, and a 0.3% line touches within minutes: cap how often a new one is opened.
+    if (config.demoLineCooldownMinutes > 0 && all.some((m) => now - m.startTs < config.demoLineCooldownMinutes * 60)) {
       res.skipped++;
       return;
     }
