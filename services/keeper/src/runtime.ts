@@ -4,6 +4,7 @@ import { adaptClient } from "./adapter.js";
 import { loadConfig } from "./config.js";
 import { BenchmarksHistory, HermesPrices } from "./hermes.js";
 import { postAndRecordTouchNode } from "./post.js";
+import { feedFromEnv } from "./feed.js";
 import { consoleLogger } from "./log.js";
 import type { KeeperDeps } from "./types.js";
 
@@ -41,6 +42,7 @@ export function buildDeps(env: Record<string, string | undefined> = process.env)
     ),
     config,
     log: consoleLogger,
+    feed: feedFromEnv(env, consoleLogger),
     postTouch: (touchMarket, updates) => postAndRecordTouchNode(sdk, touchMarket, updates),
     now: () => Math.floor(Date.now() / 1000),
     state: { scanned: new Map() },

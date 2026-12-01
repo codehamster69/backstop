@@ -127,6 +127,8 @@ export interface KeeperState {
   lastFaucetAt?: number;
   /** Filled by `tick`; read by the health endpoint. */
   health?: import("./health.js").HealthTracker;
+  /** Markets already announced by `publishFeed`. */
+  feed?: { touched: Set<string>; resolved: Set<string>; primed: boolean };
 }
 
 export interface KeeperDeps {
@@ -139,6 +141,8 @@ export interface KeeperDeps {
   postTouch(touchMarket: PublicKey, updatesBase64: string[]): Promise<string[]>;
   now(): number;
   state: KeeperState;
+  /** Optional public feed (Telegram channel); absent when TELEGRAM_* env is not set. */
+  feed?: import("./feed.js").FeedSink | null;
   /** Keeper wallet address, shown by /health. */
   walletAddress?: string;
 }
