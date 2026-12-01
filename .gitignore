@@ -17,3 +17,4 @@ keys/
 # Playwright output
 test-results/
 playwright-report/
+scripts/.stats-cache.json

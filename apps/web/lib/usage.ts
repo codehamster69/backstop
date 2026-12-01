@@ -3,6 +3,7 @@
 // Dependency-light on purpose: only @solana/web3.js, program ids come in as arguments.
 
 import { createHash } from "node:crypto";
+import fs from "node:fs";
 import { Connection, PublicKey } from "@solana/web3.js";
 
 const USDC = 1e6;
@@ -28,6 +29,8 @@ export interface UsageInput {
   markets: UsageMarket[];
   /** Wallets run by the project (admin, keeper, test traders). Everyone else counts as outside. */
   ours: Set<string>;
+  /** Unix seconds. When set, only transactions at or after it are read (incremental "during" scan); resolve lookups are skipped. */
+  sinceTs?: number;
 }
 
 export interface Usage {
@@ -130,26 +133,41 @@ interface TxFacts {
 const factsCache = new Map<string, TxFacts | null>();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Exponential backoff (1.2s, 2.4s ... capped at 20s) so a rate-limited public RPC slows the scan instead of killing it.
 async function retry<T>(f: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await f();
     } catch (e) {
-      if (i >= 4) throw e;
-      await sleep(1200 * (i + 1));
+      if (i >= 8) throw e;
+      await sleep(Math.min(20_000, 1200 * 2 ** i));
     }
   }
 }
 
-async function allSignatures(conn: Connection, address: string): Promise<string[]> {
+/** Transactions never change once confirmed, so facts can be kept on disk and a daily run only fetches new ones. */
+export function loadFactsCache(file: string): number {
+  if (!fs.existsSync(file)) return 0;
+  const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, TxFacts | null>;
+  for (const [k, v] of Object.entries(raw)) factsCache.set(k, v);
+  return factsCache.size;
+}
+export function saveFactsCache(file: string): void {
+  fs.writeFileSync(file, JSON.stringify(Object.fromEntries(factsCache)));
+}
+
+async function allSignatures(conn: Connection, address: string, sinceTs?: number): Promise<string[]> {
   const out: string[] = [];
   let before: string | undefined;
   for (;;) {
     const page = await retry(() => conn.getSignaturesForAddress(new PublicKey(address), { before, limit: 100 }));
     if (!page.length) break;
-    for (const s of page) if (!s.err) out.push(s.signature);
+    for (const s of page) if (!s.err && (sinceTs === undefined || s.blockTime == null || s.blockTime >= sinceTs)) out.push(s.signature);
     before = page[page.length - 1]!.signature;
     if (page.length < 100) break;
+    // Newest first: once the oldest signature on the page is before the cut-off, nothing older is needed.
+    const oldest = page[page.length - 1]!.blockTime;
+    if (sinceTs !== undefined && oldest != null && oldest < sinceTs) break;
   }
   return out;
 }
@@ -208,7 +226,7 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
   const events: UsageEvent[] = [];
   const byWallet: NonNullable<Usage["byWallet"]> = {};
   for (const m of i.markets) {
-    for (const sig of await allSignatures(i.conn, m.pmMarket)) {
+    for (const sig of await allSignatures(i.conn, m.pmMarket, i.sinceTs)) {
       if (seen.has(sig)) continue;
       seen.add(sig);
       const f = await factsOf(i, sig);
@@ -234,7 +252,7 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
         events.push({ sig, at: f.at, signer: f.signer, kind: "claim", usdcLeg: 0, buy: false, claimUsd: f.claimUsd });
       }
     }
-    if (m.resolved) {
+    if (m.resolved && i.sinceTs === undefined) {
       for (const sig of (await allSignatures(i.conn, m.touchMarket)).slice(0, 25)) {
         const f = await factsOf(i, sig);
         if (f?.resolve) {
