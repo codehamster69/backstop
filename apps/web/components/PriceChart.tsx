@@ -33,7 +33,7 @@ export function PriceChart({
 }) {
   const [open, setOpen] = useState(true);
   const [tf, setTf] = useState<Timeframe>("1H");
-  const { points, mark, change24, loading, error } = usePythLiveChart(asset, tf, open);
+  const { points, mark, change24, loading, error, source } = usePythLiveChart(asset, tf, open);
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [cursor, setCursor] = useState<number | null>(null);
@@ -239,7 +239,7 @@ export function PriceChart({
               <circle cx={geo.x(points[points.length - 1]![0])} cy={geo.y(points[points.length - 1]![1])} r={3.5} fill="#e8b04a" pointerEvents="none" />
             </svg>
           )}
-          <p className="t-fine mt-2">Pyth oracle price, the same feed that settles these markets. Dashed gold lines are the cover lines; heavier lines have more liquidity.{hidden > 0 && ` ${hidden} more line${hidden > 1 ? "s sit" : " sits"} outside this price range, see the list below.`}</p>
+          <p className="t-fine mt-2">{source === "pyth" ? "Pyth oracle price, the same feed that settles these markets." : "Coinbase price for display (the Pyth history feed is unavailable right now); markets still settle on the Pyth oracle."} Dashed gold lines are the cover lines; heavier lines have more liquidity.{hidden > 0 && ` ${hidden} more line${hidden > 1 ? "s sit" : " sits"} outside this price range, see the list below.`}</p>
         </div>
       )}
     </section>
