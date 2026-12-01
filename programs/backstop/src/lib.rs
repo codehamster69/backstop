@@ -13,6 +13,7 @@ pub mod constants;
 pub mod errors;
 pub mod events;
 pub mod oracle;
+pub mod plan;
 pub mod state;
 pub mod vault;
 
@@ -23,6 +24,8 @@ pub use errors::*;
 pub use events::*;
 #[allow(ambiguous_glob_reexports)]
 pub use oracle::*;
+#[allow(ambiguous_glob_reexports)]
+pub use plan::*;
 pub use state::*;
 #[allow(ambiguous_glob_reexports)]
 pub use vault::*;
@@ -170,5 +173,43 @@ pub mod backstop {
     /// Admin only. Writes off payout YES of a market that cannot resolve YES.
     pub fn abandon_payout(ctx: Context<AbandonPayout>) -> Result<()> {
         vault::abandon_payout::handler(ctx)
+    }
+
+    // ---- keep me covered: cover plans (HW04, SPEC 4.2b) ----
+
+    /// Owner signs. Opens a cover plan (or reopens an inactive one) for one asset and side.
+    pub fn open_plan(
+        ctx: Context<OpenPlan>,
+        feed_id: [u8; 32],
+        direction: u8,
+        terms: PlanTerms,
+    ) -> Result<()> {
+        plan::manage::open_handler(ctx, feed_id, direction, terms)
+    }
+
+    /// Owner signs. Replaces the plan's limits and reactivates it.
+    pub fn update_plan(ctx: Context<UpdatePlan>, terms: PlanTerms) -> Result<()> {
+        plan::manage::update_handler(ctx, terms)
+    }
+
+    /// Owner signs. Stops renewals; the app revokes the USDC delegation.
+    pub fn close_plan(ctx: Context<ClosePlan>) -> Result<()> {
+        plan::manage::close_handler(ctx)
+    }
+
+    /// Permissionless. Buys the plan's cover on the next daily market within its limits,
+    /// spending USDC the owner delegated to `PlanAuthority`.
+    pub fn renew_cover(ctx: Context<RenewCover>, amount_in: u64) -> Result<()> {
+        plan::renew_cover::handler(ctx, amount_in)
+    }
+
+    /// Permissionless. Pays a plan's touched YES at the touch, to the plan owner.
+    pub fn payout_plan(ctx: Context<PayoutPlan>, amount: u64) -> Result<()> {
+        plan::payout_plan::handler(ctx, amount)
+    }
+
+    /// Owner signs. Moves the plan's YES of one market to the owner's wallet.
+    pub fn release_cover(ctx: Context<ReleaseCover>) -> Result<()> {
+        plan::release_cover::handler(ctx)
     }
 }

@@ -170,3 +170,72 @@ pub struct EpochValueSnapshot {
     pub epoch: u64,
     pub value: u64,
 }
+
+// ---- cover plans (HW04) ----
+
+/// `open_plan`, for a new or a reopened plan.
+#[event]
+pub struct PlanOpened {
+    pub plan: Pubkey,
+    pub owner: Pubkey,
+    pub feed_id: [u8; 32],
+    pub direction: u8,
+    pub distance_bps: u16,
+    pub distance_tol_bps: u16,
+    pub cover_usdc: u64,
+    pub max_premium_usdc: u64,
+    pub max_price_bps: u16,
+    pub end_ts: i64,
+}
+
+#[event]
+pub struct PlanUpdated {
+    pub plan: Pubkey,
+    pub distance_bps: u16,
+    pub distance_tol_bps: u16,
+    pub cover_usdc: u64,
+    pub max_premium_usdc: u64,
+    pub max_price_bps: u16,
+    pub end_ts: i64,
+}
+
+#[event]
+pub struct PlanClosed {
+    pub plan: Pubkey,
+    pub owner: Pubkey,
+    pub renewals: u32,
+}
+
+#[event]
+pub struct CoverRenewed {
+    pub plan: Pubkey,
+    pub owner: Pubkey,
+    pub pm_market: Pubkey,
+    pub caller: Pubkey,
+    pub end_ts: i64,
+    pub barrier_e8: i64,
+    pub price_e8: i64,
+    pub premium: u64,
+    pub yes_bought: u64,
+    pub renewals: u32,
+}
+
+#[event]
+pub struct PlanPaidOut {
+    pub plan: Pubkey,
+    pub owner: Pubkey,
+    pub pm_market: Pubkey,
+    pub caller: Pubkey,
+    pub amount: u64,
+    pub fee: u64,
+    pub usdc_paid: u64,
+    pub payouts_outstanding: u64,
+}
+
+#[event]
+pub struct CoverReleased {
+    pub plan: Pubkey,
+    pub owner: Pubkey,
+    pub yes_mint: Pubkey,
+    pub amount: u64,
+}

@@ -415,6 +415,13 @@ export function PositionCard({
                   <Link href="/portfolio" className="underline underline-offset-[3px]">
                     Open portfolio
                   </Link>
+                  <Link
+                    href={`/plan?asset=${pos.asset}&side=${pos.side}&cover=${Math.round(snap.tokens * 100) / 100}`}
+                    className="underline underline-offset-[3px]"
+                    data-testid="plan-entry"
+                  >
+                    Keep me covered every day
+                  </Link>
                 </CoverSlip>
               ) : (
                 <TxStatus state={tx.state} successLabel="Position protected" onDismiss={tx.reset} />

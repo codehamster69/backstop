@@ -254,3 +254,36 @@ answer, and UP08 should add one of the mainnet items below.
 5. Run `tests/upgrade.test.ts` against dumped mainnet accounts before any in-place upgrade.
 6. Redeploy the site from the same commit as the program (IDL must match).
 7. Re-check pm-AMM's upgrade authority and program hash on mainnet the day of launch.
+
+# HW04 review: Keep me covered (cover plans)
+
+Scope: `programs/backstop/src/plan/`, the `execute_payout` refactor in `vault/payout.rs`, the
+swap CPI in `oracle/pm_amm_cpi.rs`. Done as a separate pass after the tests passed, against
+the threat list above plus the four HW04 threats. Tests: `tests/plan.test.ts`.
+
+## Findings and fixes
+
+| # | Threat | Finding | Fix / status |
+|---|---|---|---|
+| H1 | Delegation abuse | `PlanAuthority` is one delegate shared by every owner, so the program is the only thing that separates them. `renew_cover` requires `owner_usdc.owner == plan.owner` and moves the USDC only into that plan's own ATA; the plan PDA's seeds bind it to the owner, so an attacker's plan cannot draw on a victim's approval. | Checked in code; test "rejects every wrong market, price and funding" (Mallory's account under Carol's plan: `NotPlanOwner`). |
+| H2 | Delegation abuse | Spend per renewal is capped by `max_premium_usdc`, at most one renewal per expiry (`last_end_ts`, kept across close and reopen), and only while the plan is active and before `plan.end_ts`. Total exposure is bounded by the approved amount, which the app sets to the plan budget. Revoking stops everything. | By design; replay and revoke tested. |
+| H3 | Wrong market | A market must have a Backstop `TouchMarket` (only `create_touch_market` makes one, and it creates the pm-AMM market itself), match the plan's feed and side, be untouched and unresolved, sit on the 08:00 UTC daily grid and be the next expiry. Mints and vault are checked against the pm-AMM market data; `dao_usdc` must be owned by pm-AMM's protocol DAO and `creator_usdc` must be `MarketAuthority`'s ATA, so a caller cannot redirect the swap fee. | Checked in code; each rejection tested. |
+| H4 | Griefing by a caller: wrong size | A permissionless caller picks `amount_in`. Without a check it could renew with 1 unit and use up the day's renewal. Now the YES received must be within 2% of `cover_usdc` unless exactly `max_premium_usdc` was spent; over-buying is refused too. | Fixed in design (`CoverTooSmall`, `CoverTooLarge`), tested. |
+| H5 | Griefing by a caller: blocking accounts | The plan's NO ATA address is predictable. Closing it unconditionally after the swap would let anyone block renewals by sending it 1 NO. | Closed only when empty; otherwise left open. |
+| H6 | Integer edges | `cover_usdc * 1.02` could exceed `u64` for an absurd cover and wrap. | `bps_of` saturates. `min_output` uses checked conversion. Distance math is `i128`. |
+| H7 | Keeper key theft | `renew_cover`, `payout_plan` take no keeper signature; the keeper has no power over plans. A stolen keeper key can do what any caller can (H8) and nothing more. | By design. |
+| H8 | Sandwich by a caller | A caller can buy YES first, renew at the worse price, and sell back. The owner overpays up to `max_price_bps`; the attacker pays pm-AMM's 2% fee each way. | Accepted (A14). The app sets `max_price_bps` to the quoted price plus 25% headroom, not a flat cap, which bounds the loss to about a fifth of one day's premium per renewal. |
+| H9 | Payout redirection | `payout_plan` takes the plan's YES ATA (seeded by the plan) as the holder and pays only `plan.owner`'s USDC ATA; the caller gets nothing. Books go through the same `execute_payout` as `payout`. | Tested ("pays only the plan owner"). The `payout` refactor keeps all 13 UP01 tests green. |
+| H10 | Stuck funds | Plan YES of a market resolved YES without a payout (empty reserve) would sit in a PDA account. | `release_cover` (owner) moves it to the owner, who claims from pm-AMM. The plan's USDC transit account is empty after each renewal (exact-in swap; tested). |
+
+## Accepted risks (new)
+
+- **A14 Sandwich within the owner's caps** (H8). Moving renewals to a keeper-only signer would
+  remove it but make the keeper key matter again (H7); the plan's price cap is the bound.
+- **A15 Caller choice inside the band.** Anyone can renew before the keeper with another market
+  that also fits the owner's distance band and caps; the owner still gets cover they agreed to.
+- **A16 Rent.** `renew_cover` costs the caller about 0.002 SOL for the plan's YES ATA, which is
+  not closed (it may still hold YES to pay out or release).
+- **A17 One delegate per token account.** An SPL account has a single delegate, so another app's
+  `approve` on the same USDC account replaces ours and renewals stop (`PlanNotFunded`); the
+  Portfolio shows the plan as unfunded.
