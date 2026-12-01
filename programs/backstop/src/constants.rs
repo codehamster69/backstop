@@ -77,3 +77,24 @@ pub const CREATE_PRICE_MAX_AGE_SECS: i64 = 120;
 pub const MAX_MARKET_DURATION_SECS: i64 = 30 * 24 * 60 * 60;
 /// `abandon_payout` waits this long after the pm-AMM market's `end_ts` (7 days).
 pub const PAYOUT_ABANDON_DELAY_SECS: i64 = 7 * 24 * 60 * 60;
+
+// ---- keep me covered: cover plans (HW04) -----------------------------------
+pub const PLAN_SEED: &[u8] = b"plan";
+pub const PLAN_AUTHORITY_SEED: &[u8] = b"plan_authority";
+
+/// Daily markets expire on a grid at 08:00 UTC: `end_ts % DAY_SECS == DAILY_GRID_OFFSET_SECS`.
+pub const DAY_SECS: i64 = 86_400;
+pub const DAILY_GRID_OFFSET_SECS: i64 = 8 * 60 * 60;
+/// `renew_cover` needs a Pyth price no older than this.
+pub const RENEW_PRICE_MAX_AGE_SECS: i64 = 120;
+/// Plan limits checked by `open_plan` / `update_plan`.
+pub const MAX_PLAN_DISTANCE_BPS: u16 = 5_000;
+pub const MIN_PLAN_COVER: u64 = 1_000_000;
+pub const MIN_PLAN_PRICE_BPS: u16 = 100;
+pub const MAX_PLAN_PRICE_BPS: u16 = 9_900;
+pub const MAX_PLAN_DURATION_SECS: i64 = 30 * 24 * 60 * 60;
+/// A renewal's YES must be within this share of `cover_usdc` (2%), unless the whole
+/// `max_premium_usdc` was spent and still bought less.
+pub const PLAN_COVER_SLACK_BPS: u64 = 200;
+/// pm-AMM protocol DAO; its USDC ATA receives half the swap fee (`@pm-amm/sdk` PROTOCOL_DAO).
+pub const PM_PROTOCOL_DAO: Pubkey = pubkey!("4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph");

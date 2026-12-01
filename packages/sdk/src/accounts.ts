@@ -141,7 +141,7 @@ export function decodePayoutLedger(data: Buffer | Uint8Array): PayoutLedgerAccou
 }
 
 /** Discriminator bytes of an account type, for getProgramAccounts memcmp filters. */
-export function accountDiscriminator(name: "Config" | "TouchMarket" | "Vault" | "Allocation" | "RiskState" | "PayoutLedger"): Buffer {
+export function accountDiscriminator(name: "Config" | "TouchMarket" | "Vault" | "Allocation" | "RiskState" | "PayoutLedger" | "CoverPlan"): Buffer {
   const item = BACKSTOP_IDL.accounts.find((x) => x.name === name);
   if (!item) throw new Error(`${name} missing from the backstop IDL`);
   return Buffer.from(item.discriminator);

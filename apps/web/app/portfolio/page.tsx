@@ -10,6 +10,7 @@ import { CopyLink } from "@/components/ShareCoverLink";
 import { TxButton } from "@/components/TxButton";
 import { EmptyMark } from "@/components/EmptyMark";
 import { TransactionHistory } from "@/components/TransactionHistory";
+import { PlanSection } from "@/components/PlanSection";
 import { countdown, marketStatus, num, usd, type MarketStatus } from "@/lib/format";
 import type { CoverHolding, PaidCover, PayoutStatus } from "@/lib/data";
 import { INSTANT_PAYOUT } from "@/lib/instantPayout";
@@ -315,6 +316,7 @@ export default function PortfolioPage() {
         </div>
       )}
       </div>
+      <PlanSection />
       <TransactionHistory />
     </div>
   );

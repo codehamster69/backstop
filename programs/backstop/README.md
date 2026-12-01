@@ -298,3 +298,76 @@ Rules decided here:
     that, donations go pro rata to share holders, mostly to the locked shares when the
     supply is small (test 7).
   - Lamports from closed YES/NO accounts accumulate in `VaultAuthority` and are not swept.
+
+## Keep me covered: cover plans (HW04, `src/plan/`)
+
+A trader opens a `CoverPlan` once and approves a USDC budget to `PlanAuthority`. Anyone (the
+keeper, right after listing the daily markets) then calls `renew_cover` to buy that day's cover
+inside the plan's limits, and `payout_plan` pays it at the touch to the owner. Full rules in
+SPEC 4.2b. New PDAs and instructions only; existing layouts are unchanged.
+
+### Accounts
+
+| Account | Seeds / address | Fields |
+|---|---|---|
+| `CoverPlan` | `["plan", owner, feed_id, [direction]]` | `owner`, `feed_id`, `direction`, `distance_bps: u16`, `distance_tol_bps: u16`, `cover_usdc: u64`, `max_premium_usdc: u64`, `max_price_bps: u16`, `end_ts: i64`, `active`, `last_market`, `last_end_ts: i64`, `renewals: u32`, `total_premium: u64`, `total_cover: u64`, `created_ts`, `bump`, `reserved: [u8; 64]`. Never closed: a closed plan keeps its history and replay protection. |
+| `PlanAuthority` | `["plan_authority"]` | none. System owned. The SPL delegate on owners' USDC accounts; signs only the owner -> plan USDC transfer in `renew_cover`. |
+| Plan USDC | ATA of (plan, collateral) | transit for renewals; created by `open_plan` (owner pays); empty between instructions |
+| Plan YES | ATA of (plan, YES mint) | the cover; created by `renew_cover` (caller pays) |
+| Plan NO | ATA of (plan, NO mint) | pm-AMM's swap needs it; created and closed inside `renew_cover` |
+
+### Instructions
+
+| Instruction | Who | What it does |
+|---|---|---|
+| `open_plan(feed_id, direction, terms)` | owner signs, pays | Creates the plan (or reopens an inactive one, keeping `last_end_ts` and totals) and its USDC ATA. `terms = { distance_bps, distance_tol_bps, cover_usdc, max_premium_usdc, max_price_bps, end_ts }`, limits in SPEC 4.2b. The app adds `approve(owner USDC, PlanAuthority, budget)` to the same transaction. |
+| `update_plan(terms)` | owner | Replaces the terms; sets `active`. |
+| `close_plan()` | owner | `active = false`. The app revokes the delegation when no other plan is active. |
+| `renew_cover(amount_in)` | anyone | Checks plan, market (Backstop `TouchMarket`, same feed and side, untouched, 08:00 UTC grid, the next expiry, after `last_end_ts`, before `plan.end_ts`), Pyth (Full, <=120 s, same feed, not crossed, barrier distance in the band), budget (`amount_in <= max_premium_usdc`, delegation and balance). Moves `amount_in` to the plan USDC ATA, swaps UsdcToYes with `min_output = ceil(amount_in * 10000 / max_price_bps)` signed by the plan, then requires the YES received within 2% of `cover_usdc` (or the full `max_premium_usdc` spent when it buys less). ~291k CU when it creates the YES ATA; send a 1.4M CU budget. |
+| `payout_plan(amount)` | anyone | `payout` for the plan's YES: same checks and books, the plan signs, USDC to the owner's ATA (created if missing, caller pays). |
+| `release_cover()` | owner | Moves all the plan's YES of one market to the owner's YES ATA. |
+
+### Errors (HW04)
+
+| Code | Name | When |
+|---|---|---|
+| 6056 | `PlanAlreadyActive` | Plan is already active; use update_plan |
+| 6057 | `PlanInactive` | Plan is not active |
+| 6058 | `InvalidPlanDistance` | Plan distance must be 1..=5000 bps and the tolerance at most the distance |
+| 6059 | `InvalidPlanAmounts` | Plan cover must be at least 1 USDC and the max premium above 0 and below the cover |
+| 6060 | `InvalidPlanPrice` | Plan max price must be 100..=9900 bps |
+| 6061 | `InvalidPlanEnd` | Plan end must be in the future and at most 30 days ahead |
+| 6062 | `NotPlanOwner` | Only the plan owner may do this |
+| 6063 | `PlanMarketMismatch` | Market asset or side does not match the plan |
+| 6064 | `MarketNotOpen` | Market is already touched or resolved |
+| 6065 | `NotDailyMarket` | Market does not expire on the 08:00 UTC daily grid |
+| 6066 | `NotNextExpiry` | Market is not the next daily expiry |
+| 6067 | `AlreadyRenewed` | Plan is already renewed for this expiry |
+| 6068 | `PlanEnded` | Market expires after the plan's end |
+| 6069 | `BarrierOutOfRange` | Barrier distance from spot is outside the plan's band |
+| 6070 | `PremiumCapExceeded` | Renewal would spend more than the plan's max premium |
+| 6071 | `PlanNotFunded` | Owner's USDC is not delegated to PlanAuthority for this amount |
+| 6072 | `PlanInsufficientFunds` | Owner's USDC balance is below the renewal amount |
+| 6073 | `PriceCapExceeded` | Average price per YES is above the plan's max price |
+| 6074 | `CoverTooLarge` | Renewal buys more YES than the plan's cover |
+| 6075 | `CoverTooSmall` | Renewal buys less YES than the plan's cover without spending the full premium |
+
+`renew_cover` also uses `InvalidDirection`, `ZeroAmount`, `WrongPmMarket`, `InvalidPmAccount`,
+`InvalidPriceOwner`, `InvalidPriceAccount`, `PriceNotFullyVerified`, `FeedMismatch`, `StalePrice`,
+`BarrierAlreadyCrossed`, `NonPositivePrice`, `MathOverflow`; pm-AMM's `SlippageExceeded` fires
+first when the price cap is hit. `payout_plan` uses the `payout` errors; `release_cover` uses
+`ZeroAmount`.
+
+### Events (HW04)
+
+| Event | Emitted by | Fields |
+|---|---|---|
+| `PlanOpened` | `open_plan` | `plan`, `owner`, `feed_id`, `direction`, the terms |
+| `PlanUpdated` | `update_plan` | `plan`, the terms |
+| `PlanClosed` | `close_plan` | `plan`, `owner`, `renewals` |
+| `CoverRenewed` | `renew_cover` | `plan`, `owner`, `pm_market`, `caller`, `end_ts`, `barrier_e8`, `price_e8`, `premium`, `yes_bought`, `renewals` |
+| `PlanPaidOut` | `payout_plan` | `plan`, `owner`, `pm_market`, `caller`, `amount`, `fee`, `usdc_paid`, `payouts_outstanding` |
+| `CoverReleased` | `release_cover` | `plan`, `owner`, `yes_mint`, `amount` |
+
+Devnet upgrade: no new admin step; the new instructions work as soon as the program is upgraded.
+The `.so` grew to about 1.01 MB, so extend the program data account first.

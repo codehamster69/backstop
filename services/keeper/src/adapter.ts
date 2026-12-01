@@ -1,6 +1,20 @@
 import { ComputeBudgetProgram, PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { allocationPda, authorityUsdcAta, decodeAllocation, decodeVault, vaultPda, type BackstopClient } from "@backstop/sdk";
+import { createRequire } from "node:module";
+import {
+  allocationPda,
+  authorityUsdcAta,
+  decodeAllocation,
+  decodeVault,
+  fetchPlanHoldings,
+  fetchPlans,
+  payoutPlan,
+  postAndRenewCover,
+  renewCover,
+  sizeRenewal,
+  vaultPda,
+  type BackstopClient,
+} from "@backstop/sdk";
 import { postAndCreateTouchMarketNode } from "./post.js";
 import type { KeeperClient } from "./types.js";
 
@@ -71,6 +85,22 @@ export function adaptClient(client: BackstopClient): KeeperClient {
     allocate: (m, usdc) => client.allocate(m, usdc),
     settle: (m) => client.settle(m),
     endEpoch: () => client.endEpoch(),
+    fetchPlans: () => fetchPlans(client),
+    renewPlan: async (plan, market, priceUpdateBase64, priceAccount) => {
+      const size = await sizeRenewal(client, plan, market);
+      if (!size) return null;
+      const pm = new PublicKey(market.pmMarket);
+      // HW02's on-chain fallback: the sponsored PriceUpdateV2 is already posted, nothing to post.
+      if (priceAccount) {
+        const sig = await renewCover(client, plan, pm, size.amountIn, new PublicKey(priceAccount));
+        return { premiumUsd: Number(size.amountIn) / USDC_UNIT, signatures: [sig] };
+      }
+      const { PythSolanaReceiver } = createRequire(import.meta.url)("@pythnetwork/pyth-solana-receiver");
+      const signatures = await postAndRenewCover(PythSolanaReceiver, client, plan, pm, size.amountIn, priceUpdateBase64);
+      return { premiumUsd: Number(size.amountIn) / USDC_UNIT, signatures };
+    },
+    fetchPlanHoldings: (plan, markets) => fetchPlanHoldings(client, new PublicKey(plan.address), markets),
+    payoutPlan: (plan, pm, tokens) => payoutPlan(client, plan, pm, BigInt(Math.round(tokens * USDC_UNIT))),
     // The SDK has no allocation read, so decode the `["alloc", pm_market]` PDA here.
     fetchAllocation: async (pmMarket) => {
       const info = await client.connection.getAccountInfo(allocationPda(pmMarket, client.programId), "confirmed");
