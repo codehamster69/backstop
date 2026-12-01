@@ -6,6 +6,7 @@ import { BackstopClient, BACKSTOP_PROGRAM_ID, PM_AMM_PROGRAM_ID, readOnlyWallet 
 import { CLUSTER } from "@/lib/config";
 import { ourWallets } from "@/lib/ours";
 import { scanUsage, type Usage } from "@/lib/usage";
+import { devnetRpcUrls, withRpcFailover } from "@/lib/priceFallback";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,7 +17,11 @@ let cached: { at: number; usage: Usage } | null = null;
 let inflight: Promise<Usage> | null = null;
 
 async function load(): Promise<Usage> {
-  const conn = new Connection(process.env.PROOF_RPC_URL || DEFAULT_RPC[CLUSTER], "confirmed");
+  // HW02: PROOF_RPC_URL may be a comma-separated list; the public RPC is always last.
+  return withRpcFailover(CLUSTER === "devnet" ? devnetRpcUrls() : [process.env.PROOF_RPC_URL || DEFAULT_RPC[CLUSTER]], (conn) => loadWith(conn));
+}
+
+async function loadWith(conn: Connection): Promise<Usage> {
   const client = new BackstopClient(conn, readOnlyWallet(BACKSTOP_PROGRAM_ID) as never, { cluster: CLUSTER });
   const [markets, config] = await Promise.all([client.fetchTouchMarkets(), client.fetchConfig()]);
   return scanUsage({

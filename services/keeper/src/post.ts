@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import type { PublicKey } from "@solana/web3.js";
+import { PublicKey } from "@solana/web3.js";
 import { runPostAndCreate, type BackstopClient, type CreateTouchMarketParams } from "@backstop/sdk";
 
 /**
@@ -12,7 +12,13 @@ export async function postAndRecordTouchNode(
   client: BackstopClient,
   touchMarket: PublicKey,
   updatesBase64: string[],
+  account?: string,
 ): Promise<string[]> {
+  // On-chain fallback: the sponsored feed account is already posted, so record against it directly.
+  if (account) {
+    const ix = await client.recordTouchInstruction(touchMarket, new PublicKey(account));
+    return [await client.sendTx([ix])];
+  }
   const { PythSolanaReceiver } = createRequire(import.meta.url)("@pythnetwork/pyth-solana-receiver");
   const feedId = `0x${Buffer.from((await client.fetchTouchMarket(touchMarket)).feedId).toString("hex")}`;
   const receiver = new PythSolanaReceiver({ connection: client.connection, wallet: client.wallet as never });

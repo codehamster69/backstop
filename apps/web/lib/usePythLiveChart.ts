@@ -9,12 +9,15 @@ export type ChartPoint = readonly [t: number, price: number];
 
 const TICK_MS = 3000;
 
-async function history(asset: Asset, tf: Timeframe, signal: AbortSignal): Promise<ChartPoint[]> {
+/** "coinbase" when the Pyth history API refused and the route drew the chart from Coinbase candles. */
+export type ChartSource = "pyth" | "coinbase";
+
+async function history(asset: Asset, tf: Timeframe, signal: AbortSignal): Promise<{ points: ChartPoint[]; source: ChartSource }> {
   const r = await fetch(`/api/chart?asset=${asset}&tf=${tf}`, { signal });
   if (!r.ok) throw new Error("history");
-  const j = (await r.json()) as { points?: ChartPoint[] };
+  const j = (await r.json()) as { points?: ChartPoint[]; source?: ChartSource };
   if (!j.points?.length) throw new Error("history");
-  return j.points;
+  return { points: j.points, source: j.source ?? "pyth" };
 }
 
 /**
@@ -27,6 +30,7 @@ export function usePythLiveChart(asset: Asset, tf: Timeframe, enabled = true) {
   const [open24, setOpen24] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [source, setSource] = useState<ChartSource>("pyth");
   const pointsRef = useRef(points);
   pointsRef.current = points;
 
@@ -38,8 +42,9 @@ export function usePythLiveChart(asset: Asset, tf: Timeframe, enabled = true) {
     setError(false);
     setPoints([]);
     history(asset, tf, ac.signal)
-      .then((p) => {
-        setPoints(p);
+      .then((h) => {
+        setPoints(h.points);
+        setSource(h.source);
         setLoading(false);
       })
       .catch((e) => {
@@ -57,7 +62,7 @@ export function usePythLiveChart(asset: Asset, tf: Timeframe, enabled = true) {
     const ac = new AbortController();
     setOpen24(null);
     history(asset, "24H", ac.signal)
-      .then((p) => setOpen24(p[0]![1]))
+      .then((h) => setOpen24(h.points[0]![1]))
       .catch(() => {});
     return () => ac.abort();
   }, [asset, enabled]);
@@ -91,5 +96,5 @@ export function usePythLiveChart(asset: Asset, tf: Timeframe, enabled = true) {
 
   const mark = live ?? (points.length ? points[points.length - 1]![1] : null);
   const change24 = mark != null && open24 ? mark / open24 - 1 : null;
-  return { points, mark, change24, loading, error };
+  return { points, mark, change24, loading, error, source };
 }

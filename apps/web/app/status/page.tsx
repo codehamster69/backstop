@@ -20,7 +20,33 @@ interface Health {
   lastResolution: { market: string; at: number; signature?: string; detail?: string } | null;
   wallet: { address: string; sol: number | null; usdc: number | null };
   dryRun: boolean;
+  uptime?: {
+    since: number;
+    ticks: number;
+    failedTicks: number;
+    firstTickAt: number | null;
+    lastTickAt: number | null;
+    longestGap: { secs: number; from: number; to: number } | null;
+    persisted: boolean;
+  };
+  runway?: { sol: number; burnPerDay: number | null; runwayDays: number | null; emptyAt: number | null; measuredOverSecs: number } | null;
+  sources?: {
+    rpc: { current: string; order: string[]; failovers: number; lastSwitch: { at: number; from: string; to: string; reason: string } | null };
+    prices: Record<string, string | null>;
+  };
 }
+
+/** "3 h 12 min", "45 min", "20 s". */
+function span(sec: number): string {
+  if (sec < 90) return `${Math.round(sec)} s`;
+  const h = Math.floor(sec / 3600);
+  const m = Math.round((sec % 3600) / 60);
+  if (h >= 48) return `${Math.round(sec / 86400)} days`;
+  return h ? `${h} h ${m} min` : `${m} min`;
+}
+
+const utc = (t: number) => new Date(t * 1000).toUTCString().slice(5, 22) + " UTC";
+const SOURCE_LABEL: Record<string, string> = { hermes: "Pyth Hermes", "pyth-onchain": "Pyth on-chain feed" };
 
 const addrUrl = (a: string) => `https://explorer.solana.com/address/${a}${CLUSTER === "devnet" ? "?cluster=devnet" : ""}`;
 
@@ -100,6 +126,41 @@ export default function StatusPage() {
               {k.wallet.sol !== null ? `${k.wallet.sol.toFixed(2)} SOL` : "–"} · {k.wallet.usdc !== null ? usd(k.wallet.usdc, 0) : "–"} {CLUSTER === "devnet" ? "mUSDC" : "USDC"}{" "}
               <a className="t-fine underline" href={addrUrl(k.wallet.address)} target="_blank" rel="noreferrer">{shortAddr(k.wallet.address)}</a>
             </Row>
+            {k.uptime && (
+              <>
+                <Row label={`Since ${utc(k.uptime.since)}`}>
+                  {k.uptime.ticks} ticks · {k.uptime.failedTicks} failed
+                  {k.uptime.ticks > 0 && ` (${(100 * (1 - k.uptime.failedTicks / k.uptime.ticks)).toFixed(1)}% clean)`}
+                </Row>
+                <Row label="Longest gap">
+                  {k.uptime.longestGap ? `${span(k.uptime.longestGap.secs)} · ${utc(k.uptime.longestGap.from)} to ${utc(k.uptime.longestGap.to)}` : "none"}
+                  {!k.uptime.persisted && <span className="t-fine"> (counted since the last restart)</span>}
+                </Row>
+              </>
+            )}
+            {k.runway !== undefined && (
+              <Row label="SOL runway">
+                {!k.runway || k.runway.burnPerDay === null
+                  ? "measuring (needs an hour of readings)"
+                  : k.runway.runwayDays === null
+                    ? "no SOL spent in the last day"
+                    : `${k.runway.burnPerDay.toFixed(3)} SOL a day · lasts ${k.runway.runwayDays.toFixed(1)} days, to ${utc(k.runway.emptyAt!).slice(0, 11)}`}
+              </Row>
+            )}
+            {k.sources && (
+              <>
+                <Row label="RPC">
+                  {k.sources.rpc.current}
+                  {k.sources.rpc.order.length > 1 && <span className="t-fine"> · fallback {k.sources.rpc.order.filter((u) => u !== k.sources!.rpc.current).join(", ")}</span>}
+                  {k.sources.rpc.failovers > 0 && <span className="t-fine"> · {k.sources.rpc.failovers} switches</span>}
+                </Row>
+                <Row label="Price source">
+                  {Object.entries(k.sources.prices).length
+                    ? Object.entries(k.sources.prices).map(([a, s]) => `${a}: ${s ? (SOURCE_LABEL[s] ?? s) : "paused, no fresh feed"}`).join(" · ")
+                    : "starting"}
+                </Row>
+              </>
+            )}
             <Row label="Build">{k.version}{k.dryRun ? " (dry run)" : ""}</Row>
             {k.lastError && now - k.lastError.at < 3600 && (
               <Row label="Last problem">

@@ -1,8 +1,12 @@
 import http from "node:http";
-import type { JobResult, KeeperClient, Logger } from "./types.js";
+import type { JobResult, KeeperClient, KeeperDeps, Logger } from "./types.js";
+import { rpcLabel } from "./rpc.js";
+import type { SolRunway, UptimeData, UptimeLog } from "./uptime.js";
 
 export const LOW_SOL = 0.3;
 export const MAX_FAILED_TICKS = 3;
+/** Alert when the measured SOL burn empties the wallet sooner than this. */
+export const RUNWAY_ALERT_DAYS = 3;
 /** A loop that has not finished a tick for this long counts as stuck. */
 export const STALE_TICK_SECS = 300;
 
@@ -29,6 +33,14 @@ export interface HealthSnapshot {
   lastResolution: Event | null;
   wallet: { address: string; sol: number | null; usdc: number | null };
   dryRun: boolean;
+  /** HW02: counted from the hackathon start, survives restarts when a volume is mounted. */
+  uptime?: Omit<UptimeData, "sol"> & { persisted: boolean };
+  runway?: SolRunway | null;
+  sources?: {
+    rpc: { current: string; order: string[]; failovers: number; lastSwitch: { at: number; from: string; to: string; reason: string } | null };
+    prices: Record<string, string | null>;
+    priceErrors: Record<string, string>;
+  };
 }
 
 /** In-memory record of what the loop has done. Read by `/health`; losing it on restart is harmless. */
@@ -43,7 +55,11 @@ export class HealthTracker {
   lastTouch: Event | null = null;
   lastResolution: Event | null = null;
 
-  constructor(startedAt: number) {
+  constructor(
+    startedAt: number,
+    readonly uptime?: UptimeLog,
+    readonly persisted = false,
+  ) {
     this.startedAt = startedAt;
   }
 
@@ -64,6 +80,7 @@ export class HealthTracker {
     this.lastTickMs = ms;
     for (const r of results) this.jobs[r.job] = { ...r, lastRunAt: at };
     const failed = results.some((r) => r.failed > 0);
+    this.uptime?.recordTick(at, failed);
     this.failedTicksInARow = failed ? this.failedTicksInARow + 1 : 0;
   }
 
@@ -84,6 +101,7 @@ export interface HealthEnv {
   dryRun: boolean;
   now(): number;
   log: Logger;
+  sources?: KeeperDeps["sources"];
 }
 
 export async function snapshot(env: HealthEnv): Promise<HealthSnapshot> {
@@ -94,6 +112,8 @@ export async function snapshot(env: HealthEnv): Promise<HealthSnapshot> {
   ]);
   const now = env.now();
   const alerts = t.alerts(now, sol);
+  const runway = t.uptime?.runway(now) ?? null;
+  if (runway?.runwayDays != null && runway.runwayDays < RUNWAY_ALERT_DAYS) alerts.push(`keeper SOL lasts ${runway.runwayDays.toFixed(1)} more days at the current burn`);
   return {
     status: alerts.length ? "degraded" : "ok",
     alerts,
@@ -110,6 +130,18 @@ export async function snapshot(env: HealthEnv): Promise<HealthSnapshot> {
     lastResolution: t.lastResolution,
     wallet: { address: env.walletAddress, sol, usdc },
     dryRun: env.dryRun,
+    uptime: t.uptime && (({ sol: _s, ...u }) => ({ ...u, longestGap: t.uptime!.longestGapNow(now), persisted: t.persisted }))(t.uptime.data),
+    runway,
+    sources: env.sources && {
+      rpc: {
+        current: rpcLabel(env.sources.rpc.urls[env.sources.rpc.current]!),
+        order: env.sources.rpc.urls.map(rpcLabel),
+        failovers: env.sources.rpc.failovers,
+        lastSwitch: env.sources.rpc.lastSwitch,
+      },
+      prices: env.sources.prices.servedBy as Record<string, string | null>,
+      priceErrors: env.sources.prices.lastError as Record<string, string>,
+    },
   };
 }
 

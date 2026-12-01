@@ -1,4 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
+import { isUnavailable } from "./hermes.js";
 import type { JobResult, KeeperDeps, TouchMarketView } from "./types.js";
 
 export const pk = (s: string) => new PublicKey(s);
@@ -21,6 +22,12 @@ export async function guarded<T>(
   try {
     return await fn();
   } catch (e) {
+    if (isUnavailable(e)) {
+      // A source that cannot serve (refused key, stale on-chain feed) is a known gap, not a failed tick.
+      res.skipped++;
+      deps.log.warn(`${res.job}: ${what} skipped`, { market, reason: msg(e) });
+      return undefined;
+    }
     res.failed++;
     deps.state.health?.noteError(deps.now(), `${res.job}: ${what}: ${msg(e)}`);
     deps.log.error(`${res.job}: ${what} failed`, { market, error: msg(e) });

@@ -83,6 +83,7 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
               endTs,
               initialPriceBps,
               priceUpdateBase64: fresh2.base64,
+              priceAccount: fresh2.account,
             });
             res.done++;
             createdNow.add(pmMarket.toBase58());
