@@ -84,6 +84,21 @@ const CU_PAYOUT = 400_000;
 const CU_COLLECT = 600_000; // collect_payout CPIs into pm-AMM claim_winnings
 const MAX_MARKET_ID_TRIES = 8;
 
+/** RPC providers cap getMultipleAccounts at 100 keys; split larger lookups and keep order. */
+export async function getMultipleChunked(
+  connection: Pick<import("@solana/web3.js").Connection, "getMultipleAccountsInfo">,
+  keys: import("@solana/web3.js").PublicKey[],
+  commitment?: import("@solana/web3.js").Commitment,
+  size = 100,
+) {
+  if (keys.length <= size) return connection.getMultipleAccountsInfo(keys, commitment);
+  const parts: Awaited<ReturnType<typeof connection.getMultipleAccountsInfo>>[] = [];
+  for (let i = 0; i < keys.length; i += size) {
+    parts.push(await connection.getMultipleAccountsInfo(keys.slice(i, i + size), commitment));
+  }
+  return parts.flat();
+}
+
 export class BackstopClient {
   readonly connection: Connection;
   readonly wallet: AnchorWallet;
@@ -139,7 +154,8 @@ export class BackstopClient {
     const touches = rows.map((r) => ({ address: r.pubkey, account: decodeTouchMarket(r.account.data) }));
     if (touches.length === 0) return [];
     const pm = await this.pm();
-    const pmInfos = await this.connection.getMultipleAccountsInfo(
+    const pmInfos = await getMultipleChunked(
+      this.connection,
       touches.map((t) => t.account.pmMarket),
       this.commitment,
     );
@@ -185,7 +201,8 @@ export class BackstopClient {
     if (!vaultInfo) throw new Error("Vault is not initialized (init_vault has not run)");
     const vault = decodeVault(vaultInfo.data);
     const userSharesAta = getAssociatedTokenAddressSync(vault.shareMint, this.wallet.publicKey, true);
-    const [usdcInfo, mintInfo, userInfo, riskInfo] = await this.connection.getMultipleAccountsInfo(
+    const [usdcInfo, mintInfo, userInfo, riskInfo] = await getMultipleChunked(
+      this.connection,
       [vault.usdcAccount, vault.shareMint, userSharesAta, riskPda(this.programId)],
       this.commitment,
     );
@@ -310,7 +327,7 @@ export class BackstopClient {
     if (markets.length === 0) return [];
     const pm = await this.pm();
     const atas = markets.map((m) => getAssociatedTokenAddressSync(pm.yesMint(new PublicKey(m.pmMarket)), owner, true));
-    const infos = await this.connection.getMultipleAccountsInfo(atas, this.commitment);
+    const infos = await getMultipleChunked(this.connection, atas, this.commitment);
     const covers: CoverPosition[] = [];
     markets.forEach((market, i) => {
       const info = infos[i];
@@ -328,7 +345,8 @@ export class BackstopClient {
     const pm = await this.pm();
     const config = await this.fetchConfig();
     const yesAta = getAssociatedTokenAddressSync(pm.yesMint(new PublicKey(market.pmMarket)), owner, true);
-    const [yesInfo, vaultUsdcInfo, riskInfo] = await this.connection.getMultipleAccountsInfo(
+    const [yesInfo, vaultUsdcInfo, riskInfo] = await getMultipleChunked(
+      this.connection,
       [yesAta, vaultUsdcAta(config.collateralMint, this.programId), riskPda(this.programId)],
       this.commitment,
     );
@@ -466,7 +484,7 @@ export class BackstopClient {
     if (touched.length === 0) return [];
     const pm = await this.pm();
     const atas = touched.map((m) => getAssociatedTokenAddressSync(pm.yesMint(new PublicKey(m.pmMarket)), owner, true));
-    const infos = await this.connection.getMultipleAccountsInfo(atas, this.commitment);
+    const infos = await getMultipleChunked(this.connection, atas, this.commitment);
     const parser = new EventParser(this.programId, this.program.coder);
     const out: PaidCover[] = [];
     for (let i = 0; i < touched.length; i++) {
