@@ -79,6 +79,8 @@ export {
   sizeRenewal,
   renewCoverInstruction,
   postAndRenewCover,
+  renewCover,
+  pushFeedAccount,
   fetchPlanHoldings,
   payoutPlan,
   fetchPlanActivity,

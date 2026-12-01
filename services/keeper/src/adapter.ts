@@ -10,6 +10,7 @@ import {
   fetchPlans,
   payoutPlan,
   postAndRenewCover,
+  renewCover,
   sizeRenewal,
   vaultPda,
   type BackstopClient,
@@ -86,8 +87,14 @@ export function adaptClient(client: BackstopClient): KeeperClient {
     renewPlan: async (plan, market, priceUpdateBase64) => {
       const size = await sizeRenewal(client, plan, market);
       if (!size) return null;
+      const pm = new PublicKey(market.pmMarket);
+      // "push:<account>" (HW02's sponsored push-feed fallback): the price is already on chain.
+      if (priceUpdateBase64.startsWith("push:")) {
+        const sig = await renewCover(client, plan, pm, size.amountIn, new PublicKey(priceUpdateBase64.slice(5)));
+        return { premiumUsd: Number(size.amountIn) / USDC_UNIT, signatures: [sig] };
+      }
       const { PythSolanaReceiver } = createRequire(import.meta.url)("@pythnetwork/pyth-solana-receiver");
-      const signatures = await postAndRenewCover(PythSolanaReceiver, client, plan, new PublicKey(market.pmMarket), size.amountIn, priceUpdateBase64);
+      const signatures = await postAndRenewCover(PythSolanaReceiver, client, plan, pm, size.amountIn, priceUpdateBase64);
       return { premiumUsd: Number(size.amountIn) / USDC_UNIT, signatures };
     },
     fetchPlanHoldings: (plan, markets) => fetchPlanHoldings(client, new PublicKey(plan.address), markets),

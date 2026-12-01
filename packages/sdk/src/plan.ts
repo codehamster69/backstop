@@ -326,6 +326,19 @@ export async function renewCoverInstruction(
     .instruction();
 }
 
+/** Renews against an already posted `PriceUpdateV2` (for example Pyth's sponsored push-feed account). */
+export async function renewCover(client: BackstopClient, plan: PlanView, pmMarket: PublicKey, amountIn: bigint, priceUpdate: PublicKey): Promise<string> {
+  const ix = await renewCoverInstruction(client, plan, pmMarket, amountIn, priceUpdate);
+  return client.sendTx([ComputeBudgetProgram.setComputeUnitLimit({ units: CU_RENEW }), ix]);
+}
+
+/** Pyth's sponsored push-feed account (shard 0) for an asset: a Full `PriceUpdateV2` the receiver keeps fresh. */
+export const pushFeedAccount = (asset: Asset, shard = 0) => {
+  const seed = Buffer.alloc(2);
+  seed.writeUInt16LE(shard);
+  return PublicKey.findProgramAddressSync([seed, feedIdFor(asset)], new PublicKey("pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT"))[0];
+};
+
 /**
  * Posts a Hermes update (base64, fresh) and renews against it in one batch signed by the client's
  * wallet. Pass the Pyth receiver class (Node callers load it with `require`, see the keeper).
