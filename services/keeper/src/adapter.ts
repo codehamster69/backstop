@@ -86,13 +86,13 @@ export function adaptClient(client: BackstopClient): KeeperClient {
     settle: (m) => client.settle(m),
     endEpoch: () => client.endEpoch(),
     fetchPlans: () => fetchPlans(client),
-    renewPlan: async (plan, market, priceUpdateBase64) => {
+    renewPlan: async (plan, market, priceUpdateBase64, priceAccount) => {
       const size = await sizeRenewal(client, plan, market);
       if (!size) return null;
       const pm = new PublicKey(market.pmMarket);
-      // "push:<account>" (HW02's sponsored push-feed fallback): the price is already on chain.
-      if (priceUpdateBase64.startsWith("push:")) {
-        const sig = await renewCover(client, plan, pm, size.amountIn, new PublicKey(priceUpdateBase64.slice(5)));
+      // HW02's on-chain fallback: the sponsored PriceUpdateV2 is already posted, nothing to post.
+      if (priceAccount) {
+        const sig = await renewCover(client, plan, pm, size.amountIn, new PublicKey(priceAccount));
         return { premiumUsd: Number(size.amountIn) / USDC_UNIT, signatures: [sig] };
       }
       const { PythSolanaReceiver } = createRequire(import.meta.url)("@pythnetwork/pyth-solana-receiver");

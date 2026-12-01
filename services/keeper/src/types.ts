@@ -90,7 +90,8 @@ export interface KeeperClient {
   /** Every cover plan (active or not). */
   fetchPlans?(): Promise<import("@backstop/sdk").PlanView[]>;
   /** Sizes, posts `priceUpdateBase64` and renews; null when no premium fits the plan's caps. */
-  renewPlan?(plan: import("@backstop/sdk").PlanView, market: TouchMarketView, priceUpdateBase64: string): Promise<{ premiumUsd: number; signatures: string[] } | null>;
+  /** `priceAccount` (an already-posted PriceUpdateV2) wins over posting `priceUpdateBase64`. */
+  renewPlan?(plan: import("@backstop/sdk").PlanView, market: TouchMarketView, priceUpdateBase64: string, priceAccount?: string): Promise<{ premiumUsd: number; signatures: string[] } | null>;
   /** YES the plan holds in `markets`. */
   fetchPlanHoldings?(plan: import("@backstop/sdk").PlanView, markets: TouchMarketView[]): Promise<{ market: TouchMarketView; tokens: number }[]>;
   /** Pays `tokens` of the plan's touched YES to the plan owner. */

@@ -51,6 +51,13 @@ describe("renewPlans", () => {
     expect(res.skipped).toBe(1); // the one already renewed
   });
 
+  it("passes HW02's already-posted on-chain price account through", async () => {
+    const m = withPlans([plan()]);
+    m.deps.prices.latest.mockResolvedValue({ base64: "", account: "PushAcct111", price: 150, publishTime: NOW, source: "pyth-onchain" });
+    await renewPlans(m.deps);
+    expect(m.client.renewPlan.mock.calls[0]![3]).toBe("PushAcct111");
+  });
+
   it("skips when no market fits, on dry runs, and when sizing fails; never throws", async () => {
     const none = withPlans([plan({ distancePct: 0.3 })]);
     expect((await renewPlans(none.deps)).skipped).toBe(1);

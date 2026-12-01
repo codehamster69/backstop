@@ -141,7 +141,7 @@ export function fetchPlan(svm: LiteSVM, addr: PublicKey): PlanData {
   const pk = () => { const v = new PublicKey(d.subarray(o, o + 32)); o += 32; return v; };
   const owner = pk();
   const feedId = Buffer.from(d.subarray(o, o + 32)); o += 32;
-  const direction = d[o]; o += 1;
+  const direction = d[o]!; o += 1;
   const distanceBps = d.readUInt16LE(o); o += 2;
   const distanceTolBps = d.readUInt16LE(o); o += 2;
   const coverUsdc = d.readBigUInt64LE(o); o += 8;

@@ -47,7 +47,7 @@ export async function renewPlans(deps: KeeperDeps): Promise<JobResult> {
         }
         // A fresh update per renewal: the program wants it <= 120 s old.
         const upd = await deps.prices.latest(asset as never);
-        const r = await client.renewPlan!(p, m, upd.base64);
+        const r = await client.renewPlan!(p, m, upd.base64, upd.account);
         if (!r) {
           log.warn("renew: cannot size within the plan's caps", { plan: short(p.address), market: short(m.pmMarket) });
           res.skipped++;

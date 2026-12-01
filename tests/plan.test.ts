@@ -70,7 +70,7 @@ function wallet(env: Env, usdc: bigint) {
 type Wallet = ReturnType<typeof wallet>;
 
 const now = (env: Env) => env.svm.getClock().unixTimestamp;
-const price = (env: Env, p = SPOT, feedId = SOL_FEED, publishTime = now(env)) => writePriceUpdate(env.svm, { feedId, price: p, publishTime });
+const price = (env: Env, p = SPOT, feedId: Buffer = SOL_FEED, publishTime = now(env)) => writePriceUpdate(env.svm, { feedId, price: p, publishTime });
 
 /** A Backstop market with 200 USDC of outside liquidity. */
 function market(env: PEnv, o: { endTs: bigint; feedId?: Buffer; direction?: number; barrier?: bigint; spot?: bigint }) {
@@ -252,11 +252,11 @@ describe("keep me covered: plans", () => {
     expectErr(r(good, 5n * USDC, price(env, 14_400_000_000n)), "BarrierOutOfRange"); // 104 bps
     // A pm-AMM market that is not Backstop's has no TouchMarket.
     const wrongTm = renewIx(env, carol, plan, good, 5n * USDC);
-    wrongTm[1].keys.find((k) => k.pubkey.equals(good.touchMarket))!.pubkey = Keypair.generate().publicKey;
+    wrongTm[1]!.keys.find((k) => k.pubkey.equals(good.touchMarket))!.pubkey = Keypair.generate().publicKey;
     anyErr(sendFail(svm, wrongTm, env.keeper), ["AccountNotInitialized", "ConstraintSeeds"]);
     // A swapped-in pm market under a valid TouchMarket.
     const mixed = renewIx(env, carol, plan, good, 5n * USDC);
-    mixed[1].keys.find((k) => k.pubkey.equals(good.touchMarket))!.pubkey = btc.touchMarket;
+    mixed[1]!.keys.find((k) => k.pubkey.equals(good.touchMarket))!.pubkey = btc.touchMarket;
     anyErr(sendFail(svm, mixed, env.keeper), ["ConstraintSeeds", "WrongPmMarket"]);
     // Funding: delegation too small, revoked, someone else's account.
     send(svm, [createApproveInstruction(carol.usdc, planAuthorityPda(), carol.kp.publicKey, 2n * USDC)], carol.kp);
