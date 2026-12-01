@@ -74,6 +74,7 @@ export async function demoLine(deps: KeeperDeps): Promise<JobResult> {
       endTs,
       initialPriceBps,
       priceUpdateBase64: fresh.base64,
+      priceAccount: fresh.account,
     });
     res.done++;
     log.info("created demo line", { name, touchMarket: touchMarket.toBase58(), pmMarket: pmMarket.toBase58(), initialPriceBps });

@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { CLUSTER } from "@/lib/config";
 import { DEFAULT_LIMITS, FAUCET_WINDOW_SECS, REFUSAL_TEXT, claimMemo, decide, parseClaim, waitText, type Claim } from "@/lib/faucet";
+import { devnetRpcUrls } from "@/lib/priceFallback";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -40,7 +41,8 @@ function treasury(): Keypair | null {
   }
 }
 
-const connection = () => new Connection(process.env.PROOF_RPC_URL || "https://api.devnet.solana.com", "confirmed");
+// HW02: first entry of PROOF_RPC_URL (comma-separated list allowed); see lib/priceFallback.ts.
+const connection = () => new Connection(devnetRpcUrls()[0]!, "confirmed");
 
 function ipHashOf(req: Request): string {
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";

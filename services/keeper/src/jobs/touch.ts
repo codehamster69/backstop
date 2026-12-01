@@ -23,7 +23,7 @@ export async function recordIfNeeded(
     res.skipped++;
     return false;
   }
-  const sigs = await deps.postTouch(addr, [update.base64]);
+  const sigs = await deps.postTouch(addr, update.account ? [] : [update.base64], update.account);
   m.touched = true;
   deps.state.health?.noteTouch({ market: m.address, at: deps.now(), signature: sigs[sigs.length - 1], detail: `${m.direction} ${m.barrier} @ ${update.price}` });
   res.done++;
@@ -32,6 +32,7 @@ export async function recordIfNeeded(
     price: update.price,
     barrier: m.barrier,
     publishTime: update.publishTime,
+    source: update.source,
     signatures: sigs,
   });
   return true;

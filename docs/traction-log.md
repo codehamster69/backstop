@@ -4,6 +4,8 @@ Source: `pnpm --filter @backstop/scripts stats` (reads chain only). Devnet money
 
 Counting rule: a wallet is **outside** only if it is not in `docs/self-wallets.txt` and we have no reason to think it is ours. Wallets we cannot attribute yet are listed as **unattributed** and are not claimed as users in the submission until Rohan or the wallet owner confirms. Trial-faucet claimants from our own test runs are ours.
 
+**Hackathon split (from Dec 1):** the hackathon opened Dec 1 2026, 13:30 UTC and only activity after that counts as built during it. From Dec 1 on, log two numbers per row: before and during (`pnpm --filter @backstop/scripts stats` prints both blocks, split at `--since`, default 2026-12-01T13:30:00Z). Rows up to Nov 13 are all "before". Never sum the two into one headline.
+
 Targets by Dec 2 (goals, not promises): 25 outside wallets that bought cover, 100 swaps, 1 outside underwriter deposit.
 
 | Date (UTC) | Markets | Swaps | Volume | Fees | Wallets (ours / unattributed / outside) | Touches paid (claims) | Vault TVL | Keeper SOL |

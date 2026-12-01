@@ -15,6 +15,14 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 | Vault / share mint | `FqQ6tWA3m2tJFpnoogNGC6zDFGk7TrkuXajHnviudFcb` / `DiU7HsgdQLdrpKbSyTrocQfojws8489L2mtUvEA3KNcS` |
 | Devnet collateral | pm-AMM's mock USDC `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` (test money) |
 
+## Built during the hackathon
+
+Backstop existed before the hackathon: the program, SDK, keeper, web app, trial faucet and payout at the touch were built in November 2026 (everything up to git tag [`pre-hackathon`](https://github.com/codehamster69/backstop/tree/pre-hackathon), commit `94e1179`). Only work added from Dec 1 2026, 13:30 UTC is claimed here; see it with `git diff pre-hackathon..main`.
+
+- Full dated list with PRs and on-chain links: [docs/hackathon-week.md](docs/hackathon-week.md)
+- Traction is reported in two blocks, before and during the hackathon, by `pnpm --filter @backstop/scripts stats` (never summed).
+- <!-- HW07 fills this list on Dec 7 with what was actually built and merged. Do not list unbuilt work. -->
+
 ## The pitch
 
 A 20x SOL long was liquidated by a wick on 28 of the last 180 days, and on 13 of those the price was back above the line within an hour. (Wick report from Pyth 1-minute history, method and caveats in [apps/web/lib/wick-report.json](apps/web/lib/wick-report.json); venues add fees and use their own mark price.) Nothing sells protection against that. Backstop does.
@@ -71,7 +79,7 @@ Everything below is on devnet with test money. Usage numbers come from [`scripts
   | Touched (earlier run) | `claim_winnings` | [`7BQLbEaH...PN1Y`](https://explorer.solana.com/tx/7BQLbEaHn3MY2XKYvWb1mRdMSevrHM9zPiNsK1AQjwUn2HKGfkxxYgwWMSEZKuE7iwNu9nRYxhR9wuSx6gPPN1Y?cluster=devnet) |
   | Lapsed (earlier run) | `resolve` | [`3q2x4z7T...eaNC`](https://explorer.solana.com/tx/3q2x4z7TdCo3jtjgRRWanZbQPbPKf3qZNSJYLQPRwTzwTyZ6Ee8GK4NhqfXzKwQzn8vqqanEmKLSvu6P3dPreaNC?cluster=devnet) |
 
-- Usage so far is our own testing (13 markets, 6 swaps and about $26 of mock-USDC volume at the Nov 11 snapshot, all from our own wallets). **There are no outside users and no mainnet figures.**
+- Usage before the hackathon window (Dec 1 13:30 UTC): 59 swaps and about $468 of mock-USDC volume, with no confirmed outside wallets (Dec 1 figures, `scripts/stats.ts`). Numbers for the window are reported separately in the submission. **No mainnet figures exist.**
 
 ## Scope: devnet on purpose
 

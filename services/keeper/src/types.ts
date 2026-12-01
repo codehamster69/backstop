@@ -55,6 +55,8 @@ export interface KeeperClient {
     initialPriceBps: number;
     /** Base64 Hermes update that the program verifies; must be fresh (<= 120 s). */
     priceUpdateBase64: string;
+    /** An already-posted `PriceUpdateV2` account (on-chain fallback); used instead of posting `priceUpdateBase64`. */
+    priceAccount?: string;
   }): Promise<{ touchMarket: PublicKey; pmMarket: PublicKey }>;
   resolve(touchMarket: PublicKey): Promise<string>;
   sweepFees(): Promise<string>;
@@ -93,6 +95,10 @@ export interface PriceUpdate {
   base64: string;
   price: number;
   publishTime: number;
+  /** Set when the price is an already-posted `PriceUpdateV2` account (nothing to post; `base64` is empty). */
+  account?: string;
+  /** Which source served it ("hermes", "pyth-onchain"). */
+  source?: string;
 }
 
 export interface PriceSource {
@@ -123,6 +129,8 @@ export interface Logger {
 export interface KeeperState {
   /** TouchMarket address -> last scanned unix second, for `catchUp`. */
   scanned: Map<string, number>;
+  /** Resolved markets whose vault allocation is settled or absent (memory only). */
+  settled?: Set<string>;
   /** Unix seconds of the last faucet request (memory only). */
   lastFaucetAt?: number;
   /** Filled by `tick`; read by the health endpoint. */
@@ -137,14 +145,19 @@ export interface KeeperDeps {
   history: HistorySource;
   config: KeeperConfig;
   log: Logger;
-  /** Posts Hermes updates and calls `record_touch`; returns signatures. */
-  postTouch(touchMarket: PublicKey, updatesBase64: string[]): Promise<string[]>;
+  /** Posts Hermes updates and calls `record_touch` (or reads the posted `account` directly); returns signatures. */
+  postTouch(touchMarket: PublicKey, updatesBase64: string[], account?: string): Promise<string[]>;
   now(): number;
   state: KeeperState;
   /** Optional public feed (Telegram channel); absent when TELEGRAM_* env is not set. */
   feed?: import("./feed.js").FeedSink | null;
   /** Keeper wallet address, shown by /health. */
   walletAddress?: string;
+  /** Live RPC and price-source state, shown by /health (HW02). */
+  sources?: {
+    rpc: import("./rpc.js").RpcState;
+    prices: import("./prices.js").PriceSourceStatus;
+  };
 }
 
 export interface JobResult {
