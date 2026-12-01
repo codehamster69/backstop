@@ -79,7 +79,7 @@ Everything below is on devnet with test money. Usage numbers come from [`scripts
   | Touched (earlier run) | `claim_winnings` | [`7BQLbEaH...PN1Y`](https://explorer.solana.com/tx/7BQLbEaHn3MY2XKYvWb1mRdMSevrHM9zPiNsK1AQjwUn2HKGfkxxYgwWMSEZKuE7iwNu9nRYxhR9wuSx6gPPN1Y?cluster=devnet) |
   | Lapsed (earlier run) | `resolve` | [`3q2x4z7T...eaNC`](https://explorer.solana.com/tx/3q2x4z7TdCo3jtjgRRWanZbQPbPKf3qZNSJYLQPRwTzwTyZ6Ee8GK4NhqfXzKwQzn8vqqanEmKLSvu6P3dPreaNC?cluster=devnet) |
 
-- Usage so far is our own testing (13 markets, 6 swaps and about $26 of mock-USDC volume at the Nov 11 snapshot, all from our own wallets). **There are no outside users and no mainnet figures.**
+- Usage before the hackathon window (Dec 1 13:30 UTC): 59 swaps and about $468 of mock-USDC volume, with no confirmed outside wallets (Dec 1 figures, `scripts/stats.ts`). Numbers for the window are reported separately in the submission. **No mainnet figures exist.**
 
 ## Scope: devnet on purpose
 

@@ -44,6 +44,12 @@ Show: `services/keeper/src/tick.ts`, then https://backstop.hokora.xyz/status.
 
 > The keeper is a stateless loop: list markets, record touches, pay touched holders, resolve, settle, sweep. It cannot resolve any way except by the price. It runs always-on on Railway, and this page is its public health.
 
+## 7b. This week's additions and the honest diff (**NOT YET BUILT**: show only merged items; if time is short, shorten sections 2 and 5)
+
+Show: `git diff --stat pre-hackathon..main`, then `programs/backstop/src/plan/` (HW04), `apps/web/app/api/actions/` (HW03), the keeper failover config (HW02).
+
+> The base was built in November; the tag pre-hackathon marks it. This week's diff is these files. Keep me covered adds a plan account and a permissionless renew instruction, with a premium cap and a price cap, and our review of it is in the security doc. The Action endpoint turns a link into a transaction to sign. The keeper now fails over from OrbitFlare to a public RPC, and from the keyed Hermes to the public one.
+
 ## 8. Close (4:40 to 5:00)
 
 > Everything shown is on devnet unless the video says otherwise. The docs list what is unproven, and the pull requests show every decision.
