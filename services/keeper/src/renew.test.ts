@@ -51,6 +51,15 @@ describe("renewPlans", () => {
     expect(res.skipped).toBe(1); // the one already renewed
   });
 
+  it("falls through to the next closest line when the closest is too shallow for the price cap", async () => {
+    const m = withPlans([plan()], [market({ barrier: 135, endTs: NOW + DAY }), market({ barrier: 136, endTs: NOW + DAY })]);
+    m.client.renewPlan.mockResolvedValueOnce(null);
+    const res = await renewPlans(m.deps);
+    expect(m.client.renewPlan).toHaveBeenCalledTimes(2);
+    expect(m.client.renewPlan.mock.calls[1]![1].barrier).toBe(136);
+    expect(res.done).toBe(1);
+  });
+
   it("passes HW02's already-posted on-chain price account through", async () => {
     const m = withPlans([plan()]);
     m.deps.prices.latest.mockResolvedValue({ base64: "", account: "PushAcct111", price: 150, publishTime: NOW, source: "pyth-onchain" });

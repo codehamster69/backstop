@@ -242,10 +242,14 @@ export const barrierDistance = (m: Pick<TouchMarketView, "direction" | "barrier"
  * closest to the plan's distance. Null when there is none (or the plan is done for today).
  */
 export function pickRenewalMarket(plan: PlanView, markets: TouchMarketView[], spot: number, now: number): TouchMarketView | null {
-  if (!plan.active) return null;
+  return renewalCandidates(plan, markets, spot, now)[0] ?? null;
+}
+
+/** Every market the plan may renew on now, closest to its distance first (the keeper falls back to the next when one is too shallow). */
+export function renewalCandidates(plan: PlanView, markets: TouchMarketView[], spot: number, now: number): TouchMarketView[] {
+  if (!plan.active) return [];
   const next = nextDailyExpiry(now);
-  let best: TouchMarketView | null = null;
-  let bestOff = Infinity;
+  const fits: { m: TouchMarketView; off: number }[] = [];
   for (const m of markets) {
     if (m.asset !== plan.asset || m.direction !== plan.direction || m.touched || m.resolved) continue;
     if (m.endTs !== next || m.endTs <= plan.lastEndTs || m.endTs > plan.endTs) continue;
@@ -254,12 +258,9 @@ export function pickRenewalMarket(plan: PlanView, markets: TouchMarketView[], sp
     // Leave a hair of room for the on-chain integer rounding.
     const off = Math.abs(d - plan.distancePct);
     if (off > plan.tolerancePct - 0.0002) continue;
-    if (off < bestOff) {
-      best = m;
-      bestOff = off;
-    }
+    fits.push({ m, off });
   }
-  return best;
+  return fits.sort((x, y) => x.off - y.off).map((x) => x.m);
 }
 
 /**

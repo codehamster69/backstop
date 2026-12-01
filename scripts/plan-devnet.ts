@@ -1,7 +1,9 @@
 // HW04 devnet check: open a "Keep me covered" plan for a wallet, then renew it as the keeper would.
-//   OWNER=trader-devnet ASSET=SOL SIDE=up COVER=20 DAYS=3 pnpm --filter @backstop/scripts exec tsx plan-devnet.ts [open|renew|show]
+//   OWNER=trader-devnet ASSET=SOL SIDE=up COVER=20 DAYS=3 pnpm --filter @backstop/scripts exec tsx plan-devnet.ts [open|renew|show|line]
+// `line` lists a next-day line at the plan's distance with LIQ USDC (default 40) from the keeper wallet,
+// for when the hosted keeper cannot list (no Hermes key). PRICE_BPS sets its opening price (default 200).
 // Uses the public devnet RPC; never mainnet.
-import { PublicKey } from "@solana/web3.js";
+import { ComputeBudgetProgram, PublicKey } from "@solana/web3.js";
 import {
   BackstopClient,
   PYTH_FEED_HEX,
@@ -68,6 +70,18 @@ if (cmd === "open") {
   const approveUsd = planBudgetUsd(terms, now);
   console.log("opening", { plan: plan.toBase58(), spot, barrier: m.barrier, quote: q.premiumUsd, ...terms, approveUsd });
   console.log("signature", await openPlan(ownerClient, { ...terms, approveUsd }));
+} else if (cmd === "line") {
+  const p = await fetchPlan(keeperClient, plan);
+  if (!p) throw new Error("no plan");
+  const upd = await latestUpdate(PYTH_FEED_HEX[asset]);
+  const barrier = Math.round(upd.price * (p.direction === "down" ? 1 - p.distancePct : 1 + p.distancePct) * 100) / 100;
+  const endTs = nextDailyExpiry(now);
+  const r = await keeperClient.createTouchMarket({ asset, direction: p.direction, barrier, endTs, initialPriceBps: Number(process.env.PRICE_BPS ?? 200), priceUpdate: upd.account });
+  const pm = await keeperClient.pm();
+  const { collateralMint } = await keeperClient.fetchConfig();
+  const dep = await pm.ix.depositLiquidity({ signer: keeperClient.wallet.publicKey, market: r.pmMarket, amount: Math.floor(Number(process.env.LIQ ?? 40) * 1e6), collateralMint });
+  const seed = await keeperClient.sendTx([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), dep]);
+  console.log(JSON.stringify({ barrier, endTs, spot: upd.price, pmMarket: r.pmMarket.toBase58(), touchMarket: r.touchMarket.toBase58(), seedSig: seed }));
 } else if (cmd === "renew") {
   const p = await fetchPlan(keeperClient, plan);
   if (!p) throw new Error("no plan");

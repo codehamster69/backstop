@@ -76,6 +76,7 @@ export {
   releaseCover,
   barrierDistance,
   pickRenewalMarket,
+  renewalCandidates,
   sizeRenewal,
   renewCoverInstruction,
   postAndRenewCover,

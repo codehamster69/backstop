@@ -1,7 +1,10 @@
-import { pickRenewalMarket, type PlanView } from "@backstop/sdk";
+import { renewalCandidates, type PlanView } from "@backstop/sdk";
 import type { JobResult, KeeperDeps, TouchMarketView } from "../types.js";
 import { guarded, newResult, pk, short } from "../util.js";
 import { MIN_PAYOUT_USDC } from "./payout.js";
+
+/** Lines tried per plan per tick, closest first. */
+const MAX_TRIES = 3;
 
 /**
  * renewPlans (HW04): right after the daily markets are listed, buy each active "Keep me covered"
@@ -34,27 +37,31 @@ export async function renewPlans(deps: KeeperDeps): Promise<JobResult> {
       continue;
     }
     for (const p of due) {
-      const m = pickRenewalMarket(p, markets, price.price, now);
-      if (!m) {
+      // Closest line first; a line too shallow for the plan's price cap falls through to the next one.
+      const cands = renewalCandidates(p, markets, price.price, now).slice(0, MAX_TRIES);
+      if (!cands.length) {
         res.skipped++;
         continue;
       }
-      await guarded(deps, res, "renew", m.pmMarket, async () => {
+      await guarded(deps, res, "renew", cands[0]!.pmMarket, async () => {
         if (config.dryRun) {
-          log.info("dry run: would renew plan", { plan: short(p.address), market: short(m.pmMarket) });
+          log.info("dry run: would renew plan", { plan: short(p.address), market: short(cands[0]!.pmMarket) });
           res.skipped++;
           return;
         }
-        // A fresh update per renewal: the program wants it <= 120 s old.
-        const upd = await deps.prices.latest(asset as never);
-        const r = await client.renewPlan!(p, m, upd.base64, upd.account);
-        if (!r) {
-          log.warn("renew: cannot size within the plan's caps", { plan: short(p.address), market: short(m.pmMarket) });
-          res.skipped++;
+        for (const m of cands) {
+          // A fresh update per renewal: the program wants it <= 120 s old.
+          const upd = await deps.prices.latest(asset as never);
+          const r = await client.renewPlan!(p, m, upd.base64, upd.account);
+          if (!r) {
+            log.warn("renew: cannot size within the plan's caps", { plan: short(p.address), market: short(m.pmMarket) });
+            continue;
+          }
+          res.done++;
+          log.info("renewed cover plan", { plan: short(p.address), owner: short(p.owner), market: short(m.pmMarket), premium: r.premiumUsd, signatures: r.signatures });
           return;
         }
-        res.done++;
-        log.info("renewed cover plan", { plan: short(p.address), owner: short(p.owner), market: short(m.pmMarket), premium: r.premiumUsd, signatures: r.signatures });
+        res.skipped++;
       });
     }
   }
