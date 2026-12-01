@@ -15,7 +15,7 @@ Legend: **NOT YET BUILT** = this week's item whose PR has not merged. Never subm
 | Pitch video (3 min) | **TO FILL by Rohan**: recording of [pitch-script.md](pitch-script.md) |
 | Technical video (5 min) | **TO FILL by Rohan**: recording of [walkthrough-script.md](walkthrough-script.md) |
 | Teammates | **TO FILL by Rohan** (usernames) |
-| Sponsor tracks | see below; proposed: pm-AMM bounty (confirm with Rohan) |
+| Sponsor tracks | main track is automatic; proposed sponsor pick: pm-AMM bounty (**not yet confirmed by Rohan**) |
 
 ## Sponsor tracks (live page, Dec 1)
 
@@ -25,7 +25,9 @@ Legend: **NOT YET BUILT** = this week's item whose PR has not merged. Never subm
 | Best use of the pm-AMM (Spark / $PREDICT) | $1,000 investment (not a grant) + help raising up to $25K on Backable | Strong on integration (every cover is a pm-AMM market, our PDA is its resolver). Weak on traction, the biggest weight: little outside use, all on devnet. Needs public repo plus short demo. | **Yes** |
 | Free RPC (OrbitFlare) | not judged, a perk | We used it (keeper and server RPC). The page asks to be mentioned. | Mention in description; not a judged pick |
 
-Only the pm-AMM bounty is a real sponsor pick, so the proposal is one track. Selecting "up to 3" does not require using all three.
+**Yes, we are in the main track.** The live page says the main track is "judged across every submission", so submitting at all enters it; nothing to tick. The form's "up to 3 sponsor tracks" picker is for sponsor bounties on top (pm-AMM, OrbitFlare). The submit page needs sign-in, so the exact picker could not be read on Dec 1: **Rohan, when you open the form, tell me if the main track is listed as its own option and tick it if so.**
+
+Proposal: pick the pm-AMM bounty as the one sponsor track. Not confirmed by Rohan yet, so treat it as a proposal until he says so. Picking "up to 3" does not require using all three.
 
 ## Basics
 
