@@ -2,6 +2,7 @@
 import { buildDeps } from "./runtime.js";
 import { tick } from "./tick.js";
 import { HealthTracker, LOW_SOL, startHealthServer } from "./health.js";
+import { DEFAULT_UPTIME_SINCE, UptimeLog } from "./uptime.js";
 
 const LOOP_MS = 20_000;
 /** Forget the incremental scan points every 10 minutes so the Pyth history is re-read from each market's start. */
@@ -29,7 +30,9 @@ async function main() {
     const results = await tick(deps);
     process.exit(results.some((r) => r.failed > 0) ? 1 : 0);
   }
-  const tracker = new HealthTracker(deps.now());
+  const uptimeFile = process.env.UPTIME_FILE || undefined;
+  const uptime = new UptimeLog(Number(process.env.UPTIME_SINCE || DEFAULT_UPTIME_SINCE), uptimeFile);
+  const tracker = new HealthTracker(deps.now(), uptime, !!uptimeFile);
   deps.state.health = tracker;
   const port = Number(process.env.PORT || process.env.HEALTH_PORT || 0);
   if (port) {
@@ -41,6 +44,7 @@ async function main() {
       dryRun: deps.config.dryRun,
       now: deps.now,
       log: deps.log,
+      sources: deps.sources,
     });
     deps.log.info("health endpoint listening", { port });
   }
@@ -53,6 +57,7 @@ async function main() {
     await tick(deps);
     if (n % BALANCE_EVERY_TICKS === 0) {
       const sol = await deps.client.walletSolBalance().catch(() => null);
+      if (sol !== null) uptime.recordSol(deps.now(), sol);
       if (sol !== null && sol < LOW_SOL) deps.log.error("ALERT", { alerts: [`keeper wallet low on SOL (${sol.toFixed(3)} < ${LOW_SOL})`] });
     }
     n++;

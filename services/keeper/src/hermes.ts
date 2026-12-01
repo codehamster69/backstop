@@ -1,5 +1,15 @@
 import type { Asset, Candle, HistorySource, PriceSource, PriceUpdate } from "./types.js";
 
+/**
+ * A price or history source that cannot serve right now and should not count as a failed job:
+ * a refused key (401/403), or an on-chain feed that is stale. Callers fall through to the next
+ * source, and jobs skip the asset with a warning instead of failing the tick.
+ */
+export class SourceUnavailable extends Error {
+  readonly unavailable = true;
+}
+export const isUnavailable = (e: unknown): e is SourceUnavailable => !!e && typeof e === "object" && (e as { unavailable?: boolean }).unavailable === true;
+
 // Feed ids (SPEC section 2). The keeper needs them as plain hex; the SDK keeps the same table.
 export const FEED_HEX: Record<Asset, string> = {
   SOL: "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
@@ -15,9 +25,12 @@ async function getJson(f: Fetch, url: string, apiKey?: string): Promise<any> {
     try {
       const r = await f(url, { headers: { accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) } });
       if (r.status === 404) return null;
+      // A refused key will not start working on retry.
+      if (r.status === 401 || r.status === 403) throw new SourceUnavailable(`${url.split("?")[0]} refused the key (${r.status})`);
       if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
       return await r.json();
     } catch (e) {
+      if (isUnavailable(e)) throw e;
       last = e;
       await new Promise((res) => setTimeout(res, 300 * (attempt + 1)));
     }
@@ -30,7 +43,7 @@ function parseUpdate(asset: Asset, json: any): PriceUpdate | null {
   const data: string[] | undefined = json?.binary?.data;
   if (!parsed || !data?.length) return null;
   const price = Number(parsed.price.price) * 10 ** Number(parsed.price.expo);
-  return { base64: data[0]!, price, publishTime: Number(parsed.price.publish_time) };
+  return { base64: data[0]!, price, publishTime: Number(parsed.price.publish_time), source: "hermes" };
 }
 
 export class HermesPrices implements PriceSource {

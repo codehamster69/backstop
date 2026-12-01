@@ -22,6 +22,12 @@ Picture: live app, a real Jupiter Perps wallet, the position appears, drag the s
 
 > Paste a wallet. Backstop reads its Jupiter Perps positions, finds the market whose cover line sits at the liquidation price, and quotes it in one sentence. I pick how much to cover, press Protect, approve in my wallet, and the slip prints.
 
+## 3b. This week's work (1:05 to 1:35, **NOT YET BUILT**: record only what has merged)
+
+Picture: a cover link from a post opened in a wallet (HW03), the Keep me covered page (HW04), a Telegram alert arriving (HW05).
+
+> This week we added three things. A cover link: tap a shared post and the cover is in your wallet. Keep me covered: approve once and the program renews your cover every day within a budget you set. And an alert in Telegram when the price nears your line, touches, and pays.
+
 ## 4. The touch, and the money lands (1:05 to 1:45)
 
 Picture: the Portfolio page, a short test market just beyond spot touching, the status turning to Paid, then the wallet balance, then the explorer transaction.
@@ -40,11 +46,11 @@ Picture: Underwrite page.
 
 > Someone takes the other side. Underwriters deposit USDC into a vault. A third stays liquid to pay touches, no market gets more than a fifth, and the creator half of every swap fee comes back to the vault. Underwriters can lose money, so the vault is small on purpose.
 
-## 7. Where it runs today (2:25 to 2:40)
+## 7. Where it runs today, and what came first (2:25 to 2:40)
 
 Picture: `pnpm --filter @backstop/scripts stats` output.
 
-> Today this runs on devnet with test money, on purpose. Mainnet is the step after the hackathon. There are no outside users yet, and we say so. **LATER PASS** (UP09): if there are outside devnet wallets by recording day, replace the last sentence with their count.
+> The base protocol came first, in November. What you saw this week is what we added during the hackathon. It all runs on devnet with test money, on purpose. We report outside users separately and only count confirmed ones. **FINAL PASS** (HW06, Dec 7): add the window's confirmed outside-wallet count if there is one. Total spoken length must stay under 3:00; cut section 6 first if needed.
 
 ## 8. The ask and close (2:40 to 3:00)
 
