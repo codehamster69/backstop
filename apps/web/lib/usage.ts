@@ -50,9 +50,77 @@ export interface Usage {
   /** Resolve transaction per TouchMarket address, where one was found. */
   resolveSigs: Record<string, string>;
   asOf: string;
+  /** Every swap and claim with its block time, for time-split reports. */
+  events?: UsageEvent[];
+}
+
+/** One swap or claim with its block time (unix seconds, null if the node has none). Lets stats split by time. */
+export interface UsageEvent {
+  sig: string;
+  at: number | null;
+  signer: string;
+  kind: "swap" | "claim";
+  usdcLeg: number; // raw 6-decimal units, swaps only
+  buy: boolean;
+  claimUsd: number; // claims only
+}
+
+/** Figures for one time window, counted the same way as the whole-history `Usage`. */
+export interface WindowUsage {
+  swaps: number;
+  buys: number;
+  sells: number;
+  volumeUsd: number;
+  feesUsd: number;
+  wallets: number;
+  ourWallets: number;
+  outsideWallets: number;
+  swapsExcludingOurs: number;
+  claims: number;
+  claimedUsd: number;
+}
+
+/**
+ * Pure: summarize events with `from <= at < to` (unix seconds). Events with no block time never match a bounded window,
+ * so they are never silently counted as "during".
+ */
+export function summarizeEvents(events: UsageEvent[], ours: Set<string>, from: number | null, to: number | null): WindowUsage {
+  const all = new Set<string>();
+  const outside = new Set<string>();
+  const mine = new Set<string>();
+  const w: WindowUsage = { swaps: 0, buys: 0, sells: 0, volumeUsd: 0, feesUsd: 0, wallets: 0, ourWallets: 0, outsideWallets: 0, swapsExcludingOurs: 0, claims: 0, claimedUsd: 0 };
+  let volume = 0;
+  for (const e of events) {
+    if ((from !== null || to !== null) && e.at === null) continue;
+    if (from !== null && e.at! < from) continue;
+    if (to !== null && e.at! >= to) continue;
+    if (e.kind === "claim") {
+      w.claims++;
+      w.claimedUsd += e.claimUsd;
+      continue;
+    }
+    w.swaps++;
+    e.buy ? w.buys++ : w.sells++;
+    volume += e.usdcLeg;
+    all.add(e.signer);
+    if (ours.has(e.signer)) mine.add(e.signer);
+    else {
+      outside.add(e.signer);
+      w.swapsExcludingOurs++;
+    }
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  w.volumeUsd = r2(volume / USDC);
+  w.feesUsd = r2((volume * 0.02) / USDC);
+  w.claimedUsd = r2(w.claimedUsd);
+  w.wallets = all.size;
+  w.ourWallets = mine.size;
+  w.outsideWallets = outside.size;
+  return w;
 }
 
 interface TxFacts {
+  at: number | null;
   signer: string;
   swaps: { usdcLeg: number; buy: boolean }[];
   claimUsd: number | null; // null: not a claim
@@ -96,7 +164,7 @@ async function factsOf(i: UsageInput, sig: string): Promise<TxFacts | null> {
   const msg = tx.transaction.message;
   const keys = msg.getAccountKeys({ accountKeysFromLookups: tx.meta.loadedAddresses }).keySegments().flat();
   const signer = keys[0]!.toBase58();
-  const facts: TxFacts = { signer, swaps: [], claimUsd: null, resolve: false };
+  const facts: TxFacts = { at: tx.blockTime ?? null, signer, swaps: [], claimUsd: null, resolve: false };
   const bal = (arr: typeof tx.meta.postTokenBalances, idx: number) => Number(arr?.find((b) => b.accountIndex === idx)?.uiTokenAmount.amount ?? 0);
   for (const ix of msg.compiledInstructions) {
     const program = keys[ix.programIdIndex]!;
@@ -137,6 +205,7 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
     wallets: 0, outsideWallets: 0, outsideSwaps: 0, claims: 0, paidUsd: 0, resolveSigs: {}, asOf: new Date().toISOString(),
   };
   let volume = 0;
+  const events: UsageEvent[] = [];
   const byWallet: NonNullable<Usage["byWallet"]> = {};
   for (const m of i.markets) {
     for (const sig of await allSignatures(i.conn, m.pmMarket)) {
@@ -147,6 +216,7 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
       for (const s of f.swaps) {
         u.swaps++;
         s.buy ? u.buys++ : u.sells++;
+        events.push({ sig, at: f.at, signer: f.signer, kind: "swap", usdcLeg: s.usdcLeg, buy: s.buy, claimUsd: 0 });
         volume += s.usdcLeg;
         wallets.add(f.signer);
         const w = (byWallet[f.signer] ??= { swaps: 0, buys: 0, volumeUsd: 0, ours: i.ours.has(f.signer) });
@@ -161,6 +231,7 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
       if (f.claimUsd !== null && m.touched) {
         u.claims++;
         u.paidUsd += f.claimUsd;
+        events.push({ sig, at: f.at, signer: f.signer, kind: "claim", usdcLeg: 0, buy: false, claimUsd: f.claimUsd });
       }
     }
     if (m.resolved) {
@@ -182,5 +253,6 @@ export async function scanUsage(i: UsageInput): Promise<Usage> {
   u.outsideWallets = outside.size;
   for (const w of Object.values(byWallet)) w.volumeUsd = r2(w.volumeUsd);
   u.byWallet = byWallet;
+  u.events = events;
   return u;
 }
