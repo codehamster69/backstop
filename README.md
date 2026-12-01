@@ -15,6 +15,14 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 | Vault / share mint | `FqQ6tWA3m2tJFpnoogNGC6zDFGk7TrkuXajHnviudFcb` / `DiU7HsgdQLdrpKbSyTrocQfojws8489L2mtUvEA3KNcS` |
 | Devnet collateral | pm-AMM's mock USDC `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` (test money) |
 
+## Built during the hackathon
+
+Backstop existed before the hackathon: the program, SDK, keeper, web app, trial faucet and payout at the touch were built in November 2026 (everything up to git tag [`pre-hackathon`](https://github.com/codehamster69/backstop/tree/pre-hackathon), commit `94e1179`). Only work added from Dec 1 2026, 13:30 UTC is claimed here; see it with `git diff pre-hackathon..main`.
+
+- Full dated list with PRs and on-chain links: [docs/hackathon-week.md](docs/hackathon-week.md)
+- Traction is reported in two blocks, before and during the hackathon, by `pnpm --filter @backstop/scripts stats` (never summed).
+- <!-- HW07 fills this list on Dec 7 with what was actually built and merged. Do not list unbuilt work. -->
+
 ## The pitch
 
 A 20x SOL long was liquidated by a wick on 28 of the last 180 days, and on 13 of those the price was back above the line within an hour. (Wick report from Pyth 1-minute history, method and caveats in [apps/web/lib/wick-report.json](apps/web/lib/wick-report.json); venues add fees and use their own mark price.) Nothing sells protection against that. Backstop does.
