@@ -3,6 +3,7 @@ import { BackstopClient, KeypairWallet } from "@backstop/sdk";
 import { adaptClient } from "./adapter.js";
 import { loadConfig } from "./config.js";
 import { BenchmarksHistory, HermesPrices } from "./hermes.js";
+import { FallbackPrices, PushPrices } from "./push.js";
 import { postAndRecordTouchNode } from "./post.js";
 import { consoleLogger } from "./log.js";
 import type { KeeperDeps } from "./types.js";
@@ -28,11 +29,19 @@ export function buildDeps(env: Record<string, string | undefined> = process.env)
   const rpc = env.NEXT_PUBLIC_RPC_URL || "https://api.devnet.solana.com";
   const wallet = new KeypairWallet(loadKeypair(env.KEEPER_KEYPAIR));
   const programId = env.NEXT_PUBLIC_BACKSTOP_PROGRAM_ID ? new PublicKey(env.NEXT_PUBLIC_BACKSTOP_PROGRAM_ID) : undefined;
-  const sdk = new BackstopClient(new Connection(rpc, "confirmed"), wallet, { cluster, programId });
+  const connection = new Connection(rpc, "confirmed");
+  const sdk = new BackstopClient(connection, wallet, { cluster, programId });
+  const hermes = new HermesPrices(env.HERMES_URL || "https://hermes.pyth.network", fetch, env.HERMES_API_KEY || undefined);
+  // PRICE_FALLBACK=push: when Hermes fails, use the sponsored devnet push account (SOL only, no key).
+  const prices =
+    env.PRICE_FALLBACK === "push" && cluster === "devnet"
+      ? new FallbackPrices(hermes, new PushPrices(connection), (asset, e) =>
+          consoleLogger.warn(`Hermes failed for ${asset}, trying push feed`, { error: e instanceof Error ? e.message : String(e) }))
+      : hermes;
   return {
     walletAddress: wallet.publicKey.toBase58(),
     client: adaptClient(sdk),
-    prices: new HermesPrices(env.HERMES_URL || "https://hermes.pyth.network", fetch, env.HERMES_API_KEY || undefined),
+    prices,
     history: new BenchmarksHistory(
       env.PYTH_HISTORY_URL || "https://pyth.dourolabs.app/v1",
       fetch,

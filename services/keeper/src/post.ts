@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import type { PublicKey } from "@solana/web3.js";
+import { createTouchMarketPush, isPush, recordTouchPush } from "./push.js";
 import { runPostAndCreate, type BackstopClient, type CreateTouchMarketParams } from "@backstop/sdk";
 
 /**
@@ -13,6 +14,7 @@ export async function postAndRecordTouchNode(
   touchMarket: PublicKey,
   updatesBase64: string[],
 ): Promise<string[]> {
+  if (isPush(updatesBase64[0]!)) return recordTouchPush(client, touchMarket, updatesBase64[0]!);
   const { PythSolanaReceiver } = createRequire(import.meta.url)("@pythnetwork/pyth-solana-receiver");
   const feedId = `0x${Buffer.from((await client.fetchTouchMarket(touchMarket)).feedId).toString("hex")}`;
   const receiver = new PythSolanaReceiver({ connection: client.connection, wallet: client.wallet as never });
@@ -31,6 +33,7 @@ export async function postAndCreateTouchMarketNode(
   params: Omit<CreateTouchMarketParams, "priceUpdate">,
   updateBase64: string,
 ): Promise<{ touchMarket: PublicKey; pmMarket: PublicKey; signatures: string[] }> {
+  if (isPush(updateBase64)) return createTouchMarketPush(client, params, updateBase64);
   const { PythSolanaReceiver } = createRequire(import.meta.url)("@pythnetwork/pyth-solana-receiver");
   return runPostAndCreate(PythSolanaReceiver, client, params, updateBase64);
 }
