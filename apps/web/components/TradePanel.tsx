@@ -11,6 +11,7 @@ import { RollingNumber } from "./brand/RollingNumber";
 import { AutoPayoutOption, PAYOUT_FOOTNOTE } from "./AutoPayout";
 import { INSTANT_PAYOUT } from "@/lib/instantPayout";
 import { TxButton } from "./TxButton";
+import { CopyLink } from "./ShareCoverLink";
 import { ErrorNote, KV, SlippageControl, Spinner, TxStatus, DevnetWalletNote } from "./ui";
 
 export function TradePanel({ market }: { market: TouchMarketView }) {
@@ -196,6 +197,7 @@ export function TradePanel({ market }: { market: TouchMarketView }) {
       {side === "buy" && tradable && <AutoPayoutOption checked={autoPayout} onChange={setAutoPayout} />}
       {tradable && <p className="t-fine">{PAYOUT_FOOTNOTE}</p>}
       <DevnetWalletNote className="mt-3" />
+      {tradable && <CopyLink path={`/c/${market.address}`} />}
       <TxStatus state={tx.state} successLabel={side === "buy" ? "Cover purchased" : "Cover sold"} onDismiss={tx.reset} />
     </div>
   );

@@ -6,6 +6,7 @@ import { reducedMotion } from "@/components/EpochRing";
 import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
 import { ConnectPrompt, DevnetWalletNote, ErrorNote, ExplorerLink, PageTitle, Skeleton, Stamp, StatusChip, TxStatus } from "@/components/ui";
+import { CopyLink } from "@/components/ShareCoverLink";
 import { TxButton } from "@/components/TxButton";
 import { EmptyMark } from "@/components/EmptyMark";
 import { TransactionHistory } from "@/components/TransactionHistory";
@@ -142,6 +143,7 @@ function Row({
             Sell cover
           </Link>
         ) : null}
+        {(st === "active" || st === "touched") && <CopyLink path={`/c/${market.address}`} />}
       </div>
       {/* Second line on small screens: amount and status, since the columns are hidden. */}
       <span className="md:hidden" />
