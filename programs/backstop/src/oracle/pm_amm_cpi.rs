@@ -113,3 +113,77 @@ pub fn resolve_market<'info>(
     )?;
     Ok(())
 }
+
+pub const IX_SWAP: [u8; 8] = [248, 198, 158, 145, 225, 117, 135, 200];
+/// pm-AMM `SwapDirection::UsdcToYes`, Borsh encoded as one byte.
+pub const SWAP_USDC_TO_YES: u8 = 0;
+
+/// Accounts of pm-AMM `swap`, in IDL order. `creator_usdc` is always passed (the signer is
+/// never the market creator here).
+pub struct SwapAccounts<'a, 'info> {
+    pub signer: &'a AccountInfo<'info>,
+    pub market: &'a AccountInfo<'info>,
+    pub collateral_mint: &'a AccountInfo<'info>,
+    pub yes_mint: &'a AccountInfo<'info>,
+    pub no_mint: &'a AccountInfo<'info>,
+    pub vault: &'a AccountInfo<'info>,
+    pub user_collateral: &'a AccountInfo<'info>,
+    pub user_yes: &'a AccountInfo<'info>,
+    pub user_no: &'a AccountInfo<'info>,
+    pub dao_usdc: &'a AccountInfo<'info>,
+    pub creator_usdc: &'a AccountInfo<'info>,
+    pub token_program: &'a AccountInfo<'info>,
+    pub pm_amm_program: &'a AccountInfo<'info>,
+}
+
+pub fn swap(
+    a: SwapAccounts<'_, '_>,
+    direction: u8,
+    amount_in: u64,
+    min_output: u64,
+    signer_seeds: &[&[&[u8]]],
+) -> Result<()> {
+    let mut data = Vec::with_capacity(8 + 1 + 8 + 8);
+    data.extend_from_slice(&IX_SWAP);
+    data.push(direction);
+    data.extend_from_slice(&amount_in.to_le_bytes());
+    data.extend_from_slice(&min_output.to_le_bytes());
+    let ix = Instruction {
+        program_id: PM_AMM_ID,
+        accounts: vec![
+            AccountMeta::new(a.signer.key(), true),
+            AccountMeta::new(a.market.key(), false),
+            AccountMeta::new_readonly(a.collateral_mint.key(), false),
+            AccountMeta::new(a.yes_mint.key(), false),
+            AccountMeta::new(a.no_mint.key(), false),
+            AccountMeta::new(a.vault.key(), false),
+            AccountMeta::new(a.user_collateral.key(), false),
+            AccountMeta::new(a.user_yes.key(), false),
+            AccountMeta::new(a.user_no.key(), false),
+            AccountMeta::new(a.dao_usdc.key(), false),
+            AccountMeta::new(a.creator_usdc.key(), false),
+            AccountMeta::new_readonly(a.token_program.key(), false),
+        ],
+        data,
+    };
+    invoke_signed(
+        &ix,
+        &[
+            a.signer.clone(),
+            a.market.clone(),
+            a.collateral_mint.clone(),
+            a.yes_mint.clone(),
+            a.no_mint.clone(),
+            a.vault.clone(),
+            a.user_collateral.clone(),
+            a.user_yes.clone(),
+            a.user_no.clone(),
+            a.dao_usdc.clone(),
+            a.creator_usdc.clone(),
+            a.token_program.clone(),
+            a.pm_amm_program.clone(),
+        ],
+        signer_seeds,
+    )?;
+    Ok(())
+}

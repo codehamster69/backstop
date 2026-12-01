@@ -86,6 +86,16 @@ export interface KeeperClient {
   /** Pm-AMM markets where the vault bought YES and has not collected yet. */
   fetchUncollectedPayouts(): Promise<PublicKey[]>;
   collectPayout(pmMarket: PublicKey): Promise<string>;
+  // keep me covered (HW04); optional so mocks and older adapters still type-check
+  /** Every cover plan (active or not). */
+  fetchPlans?(): Promise<import("@backstop/sdk").PlanView[]>;
+  /** Sizes, posts `priceUpdateBase64` and renews; null when no premium fits the plan's caps. */
+  /** `priceAccount` (an already-posted PriceUpdateV2) wins over posting `priceUpdateBase64`. */
+  renewPlan?(plan: import("@backstop/sdk").PlanView, market: TouchMarketView, priceUpdateBase64: string, priceAccount?: string): Promise<{ premiumUsd: number; signatures: string[] } | null>;
+  /** YES the plan holds in `markets`. */
+  fetchPlanHoldings?(plan: import("@backstop/sdk").PlanView, markets: TouchMarketView[]): Promise<{ market: TouchMarketView; tokens: number }[]>;
+  /** Pays `tokens` of the plan's touched YES to the plan owner. */
+  payoutPlan?(plan: import("@backstop/sdk").PlanView, pmMarket: PublicKey, tokens: number): Promise<string>;
   /** Optional: null when the vault has no allocation for this market. Absent until the SDK offers it. */
   fetchAllocation?(pmMarket: PublicKey): Promise<{ settled: boolean } | null>;
 }

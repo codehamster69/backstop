@@ -119,4 +119,45 @@ pub enum BackstopError {
     EndTsTooFar,
     #[msg("Barrier is inside the price's confidence band")]
     BarrierWithinConfidence,
+    // ---- cover plans (HW04) ----
+    #[msg("Plan is already active; use update_plan")]
+    PlanAlreadyActive,
+    #[msg("Plan is not active")]
+    PlanInactive,
+    #[msg("Plan distance must be 1..=5000 bps and the tolerance at most the distance")]
+    InvalidPlanDistance,
+    #[msg("Plan cover must be at least 1 USDC and the max premium above 0 and below the cover")]
+    InvalidPlanAmounts,
+    #[msg("Plan max price must be 100..=9900 bps")]
+    InvalidPlanPrice,
+    #[msg("Plan end must be in the future and at most 30 days ahead")]
+    InvalidPlanEnd,
+    #[msg("Only the plan owner may do this")]
+    NotPlanOwner,
+    #[msg("Market asset or side does not match the plan")]
+    PlanMarketMismatch,
+    #[msg("Market is already touched or resolved")]
+    MarketNotOpen,
+    #[msg("Market does not expire on the 08:00 UTC daily grid")]
+    NotDailyMarket,
+    #[msg("Market is not the next daily expiry")]
+    NotNextExpiry,
+    #[msg("Plan is already renewed for this expiry")]
+    AlreadyRenewed,
+    #[msg("Market expires after the plan's end")]
+    PlanEnded,
+    #[msg("Barrier distance from spot is outside the plan's band")]
+    BarrierOutOfRange,
+    #[msg("Renewal would spend more than the plan's max premium")]
+    PremiumCapExceeded,
+    #[msg("Owner's USDC is not delegated to PlanAuthority for this amount")]
+    PlanNotFunded,
+    #[msg("Owner's USDC balance is below the renewal amount")]
+    PlanInsufficientFunds,
+    #[msg("Average price per YES is above the plan's max price")]
+    PriceCapExceeded,
+    #[msg("Renewal buys more YES than the plan's cover")]
+    CoverTooLarge,
+    #[msg("Renewal buys less YES than the plan's cover without spending the full premium")]
+    CoverTooSmall,
 }

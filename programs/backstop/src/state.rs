@@ -107,3 +107,38 @@ pub struct PayoutLedger {
     pub collected: bool,
     pub bump: u8,
 }
+
+/// Seeds `["plan", owner, feed_id, [direction]]`. A trader's auto-renewing cover (HW04,
+/// SPEC 4.2b). Owns a USDC ATA (transit) and one YES ATA per market it bought.
+#[account]
+#[derive(InitSpace)]
+pub struct CoverPlan {
+    pub owner: Pubkey,
+    pub feed_id: [u8; 32],
+    /// Cover side: 0 Down (protects a long), 1 Up (protects a short).
+    pub direction: u8,
+    /// Target barrier distance from spot, bps.
+    pub distance_bps: u16,
+    /// Accepted band around `distance_bps`, bps.
+    pub distance_tol_bps: u16,
+    /// Raw YES to buy per renewal (the payout size).
+    pub cover_usdc: u64,
+    /// Raw USDC a renewal may spend at most.
+    pub max_premium_usdc: u64,
+    /// Cap on the all-in USDC paid per YES, bps of 1 USDC.
+    pub max_price_bps: u16,
+    /// No renewal buys a market that expires after this.
+    pub end_ts: i64,
+    pub active: bool,
+    pub last_market: Pubkey,
+    /// `end_ts` of the market bought by the last renewal (one renewal per expiry).
+    pub last_end_ts: i64,
+    pub renewals: u32,
+    /// Lifetime raw USDC spent on renewals.
+    pub total_premium: u64,
+    /// Lifetime raw YES bought by renewals.
+    pub total_cover: u64,
+    pub created_ts: i64,
+    pub bump: u8,
+    pub reserved: [u8; 64],
+}

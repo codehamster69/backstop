@@ -111,6 +111,8 @@ export interface DataLayer {
   getSpotPrices(): Promise<SpotPrices>;
   getUsdcBalance(owner: PublicKey | string): Promise<number>;
   getUsage(): Promise<ProofUsage>;
+  /** Live layer only: the SDK's BackstopClient (cover plans call the SDK directly). */
+  backstop?(): Promise<import("@backstop/sdk").BackstopClient>;
   /** Live layer only: USD of cover outstanding across open markets. */
   getCoversOutstanding?(): Promise<number>;
 }

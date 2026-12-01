@@ -18,6 +18,9 @@ export class LazyChainData implements DataLayer {
     return (this.inner ??= import("./chain").then((m) => new m.ChainData(this.owner, this.wallet)));
   }
 
+  backstop() {
+    return this.chain().then((c) => c.backstop());
+  }
   fetchTouchMarkets(filter?: { activeOnly?: boolean }): Promise<TouchMarketView[]> {
     return this.chain().then((c) => c.fetchTouchMarkets(filter));
   }

@@ -66,6 +66,11 @@ export class ChainData implements DataLayer {
     return this.client;
   }
 
+  /** The SDK client, for features that call the SDK directly (cover plans). */
+  backstop() {
+    return this.sdk();
+  }
+
   private requireWallet() {
     if (!this.wallet) throw new NotConnectedError();
   }
