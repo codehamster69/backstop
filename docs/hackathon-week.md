@@ -14,4 +14,4 @@ Rules for this file: one row per merged change, dates in UTC as they really happ
 | Date (UTC) | What was added | PR | On-chain link |
 |---|---|---|---|
 | Dec 1 | SDK reads accounts in batches of 100 keys so it works on the OrbitFlare RPC (first change after the opening) | #65 | none |
-| Dec 1 | This log, the `pre-hackathon` tag, split before/during stats (`scripts/stats.ts --since`), README section | HW01 PR | none |
+| Dec 1 | This log, the `pre-hackathon` tag, split before/during stats (`scripts/stats.ts --since`), README section | #69 | none |
