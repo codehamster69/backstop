@@ -39,7 +39,9 @@ export function adaptClient(client: BackstopClient): KeeperClient {
     fetchConfig: () => client.fetchConfig(),
     fetchTouchMarkets: () => client.fetchTouchMarkets(),
     fetchTouchMarket: (a) => client.fetchTouchMarket(a),
-    createTouchMarket: async ({ priceUpdateBase64, ...p }) => {
+    createTouchMarket: async ({ priceUpdateBase64, priceAccount, ...p }) => {
+      // On-chain fallback: the sponsored feed account is already posted and verified, so pass it straight in.
+      if (priceAccount) return client.createTouchMarket({ ...p, priceUpdate: new PublicKey(priceAccount) });
       const { touchMarket, pmMarket } = await postAndCreateTouchMarketNode(client, p, priceUpdateBase64);
       return { touchMarket, pmMarket };
     },

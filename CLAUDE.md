@@ -51,6 +51,7 @@ Architecture: see docs/ARCHITECTURE.md. The binding contract between packages is
 - Never commit keypairs, seed phrases or `.env`. The devnet program keypair lives at `/mnt/project-files/backstop/keys/backstop-devnet.json`.
 - Keeper extra env: `ASSETS`, `PCT_STEPS`, `EXPIRY_SCHEDULE`, `LIQUIDITY_PER_MARKET_USDC`, `LIQUIDITY_SOURCE=wallet|vault`, `DRY_RUN` (WP07).
 - Payout at the touch: the buy approves `PayoutAuthority` on the wallet's YES (opt-out revokes it); the keeper's `payoutTouched` pays delegated holders from the vault's liquid USDC, `collectPayouts` claims after resolution. `create_touch_market` needs a posted Pyth price, which the keeper's `listMarkets` posts in the same batch. `NEXT_PUBLIC_INSTANT_PAYOUT=1` switches the web wording and shows the opt-out.
+- Prices without a Hermes key (HW02): the keeper falls back to Pyth's sponsored on-chain `PriceUpdateV2` accounts (devnet: SOL fresh, BTC/ETH stale, so they pause). RPC failover via `RPC_URLS`. See ARCHITECTURE "Hosted keeper".
 - Env: `NEXT_PUBLIC_CLUSTER`, `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_MAINNET_RPC_URL`, `NEXT_PUBLIC_BACKSTOP_PROGRAM_ID`, `KEEPER_KEYPAIR` (keeper only), `HERMES_URL`.
 - Devnet only unless a work package says otherwise. Mainnet (WP13) needs Rohan's explicit approval.
 - pm-AMM `resolve_market` fails before `end_ts`: touches are latched in `TouchMarket` and applied at expiry.

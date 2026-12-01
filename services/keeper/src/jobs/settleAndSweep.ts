@@ -3,7 +3,10 @@ import { guarded, newResult, pk, short } from "../util.js";
 
 export const SWEEP_MIN_USDC = 1;
 /** Without `fetchAllocation`, only try settling markets resolved this recently. */
-export const SETTLE_LOOKBACK_SECS = 7 * 86_400;
+// HW02: was 7 days. The keeper was down Nov 16 to Dec 1, and six Nov 14 allocations fell out of the
+// window unsettled, which held $520 of vault value and left no room to fund new markets. Look back
+// further and remember settled markets in memory so the extra range costs one read per market per process.
+export const SETTLE_LOOKBACK_SECS = 45 * 86_400;
 
 /** settleAndSweep: settle resolved vault allocations, end the epoch when possible, sweep creator fees above 1 USDC. */
 export async function settleAndSweep(deps: KeeperDeps): Promise<JobResult> {
@@ -13,12 +16,14 @@ export async function settleAndSweep(deps: KeeperDeps): Promise<JobResult> {
 
   if (config.liquiditySource === "vault") {
     const markets = await client.fetchTouchMarkets();
-    const resolved = markets.filter((m) => m.resolved && now - m.endTs < SETTLE_LOOKBACK_SECS);
+    const done = (deps.state.settled ??= new Set<string>());
+    const resolved = markets.filter((m) => m.resolved && now - m.endTs < SETTLE_LOOKBACK_SECS && !done.has(m.pmMarket));
     for (const m of resolved) {
       await guarded(deps, res, "settle", m.pmMarket, async () => {
         if (client.fetchAllocation) {
           const a = await client.fetchAllocation(pk(m.pmMarket));
           if (!a || a.settled) {
+            done.add(m.pmMarket);
             res.skipped++;
             return;
           }

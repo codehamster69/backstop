@@ -61,7 +61,7 @@ describe("Hermes and Benchmarks clients", () => {
       return new Response(JSON.stringify({ binary: { data: ["QUJD"] }, parsed: [{ price: { price: "14950000000", expo: -8, publish_time: 1700 } }] }));
     }) as unknown as typeof fetch;
     const u = await new HermesPrices("https://h.example/", f).latest("SOL");
-    expect(u).toEqual({ base64: "QUJD", price: 149.5, publishTime: 1700 });
+    expect(u).toEqual({ base64: "QUJD", price: 149.5, publishTime: 1700, source: "hermes" });
   });
   it("returns null for a missing historical update", async () => {
     const f = (async () => new Response("", { status: 404 })) as unknown as typeof fetch;
