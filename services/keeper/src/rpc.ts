@@ -12,6 +12,8 @@ type Fetch = typeof fetch;
 
 export interface RpcState {
   urls: string[];
+  /** `${index}:${method}` pairs an endpoint refused (see METHOD_UNSUPPORTED); those skip it. */
+  unsupported: Set<string>;
   /** Index of the endpoint requests go to now. */
   current: number;
   /** Number of switches since start. */
@@ -38,13 +40,46 @@ export function rpcLabel(url: string): string {
 
 const RETRYABLE = (status: number) => status === 429 || status >= 500;
 
+/**
+ * JSON-RPC errors that mean "this endpoint will not serve this method", not "the request is wrong":
+ * OrbitFlare's free plan aborts every token-account scan (`getProgramAccounts` on the Token program,
+ * `getTokenLargestAccounts`) with -32012 "scan aborted" inside an HTTP 200. These route that method
+ * to the next endpoint without moving the other methods off the primary.
+ */
+const METHOD_UNSUPPORTED = new Set([-32012, -32010, -32601]);
+
+/** Account scans can legitimately take tens of seconds on a public RPC. */
+const SLOW_METHODS = new Set(["getProgramAccounts", "getTokenLargestAccounts", "getSignaturesForAddress"]);
+
+function methodOf(init?: RequestInit): string {
+  try {
+    const body = JSON.parse(String(init?.body ?? ""));
+    return String((Array.isArray(body) ? body[0] : body)?.method ?? "");
+  } catch {
+    return "";
+  }
+}
+
+async function unsupportedCode(res: Response): Promise<number | null> {
+  // Error bodies are tiny; do not clone and parse large results.
+  const len = Number(res.headers.get("content-length") ?? "0");
+  if (len > 4096) return null;
+  try {
+    const j = await res.clone().json();
+    const code = (Array.isArray(j) ? j[0] : j)?.error?.code;
+    return typeof code === "number" && METHOD_UNSUPPORTED.has(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 export function rpcFailover(urls: string[], opts: RpcFailoverOptions = {}): { fetch: Fetch; state: RpcState } {
   if (urls.length === 0) throw new Error("RPC_URLS is empty");
   const f = opts.fetchFn ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 15_000;
   const primaryRetrySecs = opts.primaryRetrySecs ?? 300;
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
-  const state: RpcState = { urls, current: 0, failovers: 0, lastSwitch: null };
+  const state: RpcState = { urls, unsupported: new Set(), current: 0, failovers: 0, lastSwitch: null };
 
   const switchTo = (next: number, reason: string) => {
     const from = rpcLabel(urls[state.current]!);
@@ -60,14 +95,30 @@ export function rpcFailover(urls: string[], opts: RpcFailoverOptions = {}): { fe
     if (state.current !== 0 && state.lastSwitch && now() - state.lastSwitch.at >= primaryRetrySecs) {
       switchTo(0, "retry primary");
     }
+    const method = methodOf(init);
+    // Methods an endpoint refused go straight to the first endpoint that has not refused them.
+    for (let k = 0; k < urls.length; k++) {
+      const i = (state.current + k) % urls.length;
+      if (state.unsupported.has(`${i}:${method}`)) continue;
+      if (k > 0) return send(i, method, init);
+      break;
+    }
     let lastErr: unknown;
     for (let tried = 0; tried < urls.length; tried++) {
       const i = state.current;
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), timeoutMs);
+      const timer = setTimeout(() => ctl.abort(), SLOW_METHODS.has(method) ? Math.max(timeoutMs, 60_000) : timeoutMs);
       let reason: string;
       try {
         const res = await f(urls[i]!, { ...init, signal: ctl.signal } as RequestInit);
+        if (method && urls.length > 1 && res.ok) {
+          const code = await unsupportedCode(res);
+          if (code !== null) {
+            state.unsupported.add(`${i}:${method}`);
+            opts.onSwitch?.({ from: rpcLabel(urls[i]!), to: rpcLabel(urls[(i + 1) % urls.length]!), reason: `${method} refused (${code}), routed elsewhere` });
+            return send((i + 1) % urls.length, method, init);
+          }
+        }
         if (!RETRYABLE(res.status)) return res;
         reason = `HTTP ${res.status}`;
         lastErr = new Error(`${rpcLabel(urls[i]!)} answered ${res.status}`);
@@ -82,6 +133,34 @@ export function rpcFailover(urls: string[], opts: RpcFailoverOptions = {}): { fe
     }
     throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
   }) as Fetch;
+
+  /** One request to endpoint `i` (no global switch), skipping endpoints that refused `method`. */
+  async function send(start: number, method: string, init?: RequestInit): Promise<Response> {
+    let last: Response | undefined;
+    let lastErr: unknown;
+    for (let k = 0; k < urls.length; k++) {
+      const i = (start + k) % urls.length;
+      if (state.unsupported.has(`${i}:${method}`)) continue;
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), SLOW_METHODS.has(method) ? Math.max(timeoutMs, 60_000) : timeoutMs);
+      try {
+        const res = await f(urls[i]!, { ...init, signal: ctl.signal } as RequestInit);
+        if (res.ok && (await unsupportedCode(res)) !== null) {
+          state.unsupported.add(`${i}:${method}`);
+          last = res;
+          continue;
+        }
+        if (!RETRYABLE(res.status)) return res;
+        last = res;
+      } catch (e) {
+        lastErr = e;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (last) return last;
+    throw lastErr instanceof Error ? lastErr : new Error(`no RPC serves ${method}`);
+  }
 
   return { fetch: wrapped, state };
 }

@@ -31,7 +31,7 @@ interface Health {
   };
   runway?: { sol: number; burnPerDay: number | null; runwayDays: number | null; emptyAt: number | null; measuredOverSecs: number } | null;
   sources?: {
-    rpc: { current: string; order: string[]; failovers: number; lastSwitch: { at: number; from: string; to: string; reason: string } | null };
+    rpc: { current: string; order: string[]; failovers: number; routed?: string[]; lastSwitch: { at: number; from: string; to: string; reason: string } | null };
     prices: Record<string, string | null>;
   };
 }

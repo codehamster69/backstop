@@ -37,7 +37,7 @@ export interface HealthSnapshot {
   uptime?: Omit<UptimeData, "sol"> & { persisted: boolean };
   runway?: SolRunway | null;
   sources?: {
-    rpc: { current: string; order: string[]; failovers: number; lastSwitch: { at: number; from: string; to: string; reason: string } | null };
+    rpc: { current: string; order: string[]; failovers: number; routed: string[]; lastSwitch: { at: number; from: string; to: string; reason: string } | null };
     prices: Record<string, string | null>;
     priceErrors: Record<string, string>;
   };
@@ -137,6 +137,10 @@ export async function snapshot(env: HealthEnv): Promise<HealthSnapshot> {
         current: rpcLabel(env.sources.rpc.urls[env.sources.rpc.current]!),
         order: env.sources.rpc.urls.map(rpcLabel),
         failovers: env.sources.rpc.failovers,
+        routed: [...env.sources.rpc.unsupported].map((k) => {
+          const [i, m] = k.split(":");
+          return `${m} avoids ${rpcLabel(env.sources!.rpc.urls[Number(i)]!)}`;
+        }),
         lastSwitch: env.sources.rpc.lastSwitch,
       },
       prices: env.sources.prices.servedBy as Record<string, string | null>,

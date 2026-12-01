@@ -71,6 +71,23 @@ describe("rpcFailover", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it("routes a method the primary refuses (scan aborted) to the fallback, leaving other methods on the primary", async () => {
+    const aborted = JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32012, message: "scan aborted" } });
+    const f = vi.fn(async (url: string, init: RequestInit) =>
+      url === A && String(init.body).includes("getProgramAccounts") ? new Response(aborted, { status: 200 }) : ok(`{"from":"${url === A ? "A" : "B"}"}`),
+    );
+    const rpc = rpcFailover([A, B], { fetchFn: f as never });
+    const gpa = { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getProgramAccounts", params: [] }) };
+    const bal = { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "getBalance", params: [] }) };
+    expect(await (await rpc.fetch("x", gpa)).text()).toBe('{"from":"B"}');
+    expect(rpc.state.current).toBe(0);
+    expect(await (await rpc.fetch("x", bal)).text()).toBe('{"from":"A"}');
+    // Next scan skips A entirely.
+    const calls = f.mock.calls.length;
+    expect(await (await rpc.fetch("x", gpa)).text()).toBe('{"from":"B"}');
+    expect(f.mock.calls.slice(calls).map((c) => c[0])).toEqual([B]);
+  });
+
   it("never exposes the query string (API key) in labels", () => {
     expect(rpcLabel(A)).toBe("primary.example");
     expect(rpcUrlsFromEnv({ RPC_URLS: `${A}, ${B}` })).toEqual([A, B]);
