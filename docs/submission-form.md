@@ -12,8 +12,8 @@ Legend: **NOT YET BUILT** = this week's item whose PR has not merged. Never subm
 |---|---|
 | Repository | https://github.com/codehamster69/backstop (must be public at submit; check Dec 7) |
 | Live demo | https://backstop.hokora.xyz (devnet, test funds; free test funds at /try) |
-| Pitch video (3 min) | **TO FILL by Rohan**: recording of [pitch-script.md](pitch-script.md) |
-| Technical video (5 min) | **TO FILL by Rohan**: recording of [walkthrough-script.md](walkthrough-script.md) |
+| Pitch video (3 min) | https://youtu.be/tiB_qwd3Qgc (title resolves publicly, Dec 2) |
+| Technical video (5 min) | https://youtu.be/exXWWJcE4Ak (title resolves publicly, Dec 2) |
 | Teammates | None: solo submission. Hackathon username: `rohanbanxal` |
 | Sponsor tracks | main track is automatic; sponsor pick: pm-AMM bounty (**confirmed by Rohan, Dec 2**) |
 
@@ -115,6 +115,6 @@ pm-AMM (MIT), Pyth, Jupiter Perps (read only), Metaplex Token Metadata, and Orbi
 
 ## What Rohan has to do (three things)
 
-1. Record, upload and paste the two video links (kit: [video-kit/](video-kit/shot-list.md), Dec 6 or 7).
+1. Make the repo public (GitHub, Settings, Danger Zone). Secret scan of all history was clean on Dec 2.
 2. Confirm the sponsor track pick (solo, username `rohanbanxal`, so no teammates to add).
 3. Press submit on Dec 8 by 12:00 UTC.
