@@ -6,11 +6,12 @@ import { catchUp } from "./jobs/catchUp.js";
 import { resolveExpired } from "./jobs/resolveExpired.js";
 import { settleAndSweep } from "./jobs/settleAndSweep.js";
 import { collectPayouts, payoutTouched } from "./jobs/payout.js";
+import { publishFeed } from "./jobs/publishFeed.js";
 import { payoutPlans, renewPlans } from "./jobs/renew.js";
 import { MAX_FAILED_TICKS } from "./health.js";
 import { msg } from "./util.js";
 
-export const JOBS = [listMarkets, renewPlans, demoLine, watchTouches, catchUp, payoutTouched, payoutPlans, resolveExpired, collectPayouts, settleAndSweep] as const;
+export const JOBS = [listMarkets, renewPlans, demoLine, watchTouches, catchUp, payoutTouched, payoutPlans, resolveExpired, collectPayouts, settleAndSweep, publishFeed] as const;
 
 /** Runs every job once, in order. A job that throws is logged and does not stop the others. */
 export async function tick(deps: KeeperDeps): Promise<JobResult[]> {
