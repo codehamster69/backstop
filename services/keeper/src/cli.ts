@@ -45,6 +45,7 @@ async function main() {
       now: deps.now,
       log: deps.log,
       sources: deps.sources,
+      alerts: deps.alerts,
     });
     deps.log.info("health endpoint listening", { port });
   }

@@ -8,6 +8,7 @@ const LINKS: { label: string; href: string; external?: boolean }[] = [
   { label: "Fees", href: "/fees" },
   { label: "Terms", href: "/terms" },
   { label: "Status", href: "/status" },
+  { label: "Alerts", href: "/alerts" },
   { label: "Security review", href: `${REPO}/blob/main/docs/SECURITY.md`, external: true },
   { label: "GitHub", href: REPO, external: true },
 ];

@@ -87,6 +87,8 @@ export interface KeeperClient {
   payout(pmMarket: PublicKey, tokens: number, holder: PublicKey): Promise<string>;
   /** Pm-AMM markets where the vault bought YES and has not collected yet. */
   fetchUncollectedPayouts(): Promise<PublicKey[]>;
+  /** YES positions a wallet holds (HW05 alerts). */
+  fetchCovers?(owner: PublicKey): Promise<{ market: TouchMarketView; tokens: number }[]>;
   collectPayout(pmMarket: PublicKey): Promise<string>;
   // keep me covered (HW04); optional so mocks and older adapters still type-check
   /** Every cover plan (active or not). */
@@ -169,6 +171,8 @@ export interface KeeperDeps {
   state: KeeperState;
   /** Optional public feed (Telegram channel); absent when TELEGRAM_* env is not set. */
   feed?: import("./feed.js").FeedSink | null;
+  /** Personal Telegram alerts; absent when TELEGRAM_BOT_TOKEN is not set. */
+  alerts?: import("./alerts/service.js").AlertsService | null;
   /** Keeper wallet address, shown by /health. */
   walletAddress?: string;
   /** Live RPC and price-source state, shown by /health (HW02). */
