@@ -6,6 +6,7 @@
 //   autopay: buy with "pays automatically" on, wait for the keeper to pay, expect a "Paid at touch" row in the portfolio.
 //   manual:  buy with it off, wait for the touch, press "Get paid now" in the portfolio.
 //   claim:   buy with it off, wait for resolution, press Claim in the portfolio. (A keeper must be running: `pnpm keeper run`.)
+//   plan:    MODE=plan opens a "Keep me covered" plan on /plan (ASSET, SIDE=long|short, COVER, DAYS) and checks it shows.
 //   WAIT_MIN (default 25) bounds the wait for the touch or resolution.
 // Env: THROW_DEVNET=1 makes the wallet throw when asked to sign for devnet (a wallet that lists but mishandles it). SITE (default https://backstop.hokora.xyz), CHAINS (comma list the shim reports, default solana:mainnet), AMOUNT (default 10), SHOT (screenshot path).
 import fs from "node:fs";
@@ -91,6 +92,24 @@ async function outcome(timeout = 90_000) {
 }
 
 const MODE = process.env.MODE ?? "trade";
+if (MODE === "plan") {
+  const q = new URLSearchParams({ asset: process.env.ASSET ?? "SOL", side: process.env.SIDE ?? "long", cover: process.env.COVER ?? "20" });
+  await page.goto(`${SITE}/plan?${q}`, { waitUntil: "networkidle" });
+  await page.getByTestId("plan-days").fill(process.env.DAYS ?? "2");
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="plan-budget"]')?.value) > 0, null, { timeout: 30_000 }).catch(() => {});
+  const budget = await page.getByTestId("plan-budget").inputValue();
+  check(Number(budget) > 0, `budget suggested: ${budget}`);
+  console.log("summary:", (await page.getByTestId("plan-summary").innerText()).replace(/\s+/g, " ").slice(0, 300));
+  await page.getByTestId("plan-submit").click();
+  const r = await outcome();
+  check(r.ok, `open plan: ${r.text.replace(/\s+/g, " ").slice(0, 200)}`);
+  await page.getByTestId("plan-list").waitFor({ timeout: 30_000 }).catch(() => {});
+  check(await page.getByTestId("plan-list").isVisible().catch(() => false), "plan listed under Your plans");
+  if (seen.errors.length) console.log("console:\n  " + seen.errors.slice(-6).join("\n  "));
+  await page.screenshot({ path: process.env.SHOT ?? "e2e-wallet-plan.png" });
+  await browser.close();
+  process.exit(failures ? 1 : 0);
+}
 if (MODE !== "trade") {
   const addrs = (process.argv[2] ?? "").split(",").filter(Boolean);
   const deadline = Date.now() + Number(process.env.WAIT_MIN ?? 25) * 60_000;
