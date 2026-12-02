@@ -146,7 +146,9 @@ async function retry<T>(f: () => Promise<T>): Promise<T> {
 }
 
 /** Transactions never change once confirmed, so facts can be kept on disk and a daily run only fetches new ones. */
+let autosaveFile: string | null = null;
 export function loadFactsCache(file: string): number {
+  autosaveFile = file; // saved every 25 new transactions, so a run killed by a rate limit or timeout keeps its progress
   if (!fs.existsSync(file)) return 0;
   const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, TxFacts | null>;
   for (const [k, v] of Object.entries(raw)) factsCache.set(k, v);
@@ -211,6 +213,7 @@ async function factsOf(i: UsageInput, sig: string): Promise<TxFacts | null> {
     }
   }
   factsCache.set(sig, facts);
+  if (autosaveFile && factsCache.size % 25 === 0) saveFactsCache(autosaveFile);
   return facts;
 }
 
