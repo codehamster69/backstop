@@ -1,10 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { clusterApiUrl } from "@solana/web3.js";
 import { ConnectionProvider, WalletProvider, useAnchorWallet, useWallet } from "@solana/wallet-adapter-react";
 import { WalletModalProvider, useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { CLUSTER, DATA_MODE, RPC_URL } from "@/lib/config";
+import { CLUSTER, DATA_MODE, rpcEndpoint, rpcWsEndpoint } from "@/lib/config";
 import { DEMO_WALLET } from "@/lib/constants";
 import { getData, type DataLayer } from "@/lib/data";
 import { chainAwareSigner, chainFor } from "@/lib/walletSign";
@@ -118,10 +117,10 @@ function AppState({ children }: { children: ReactNode }) {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const endpoint = RPC_URL || clusterApiUrl(CLUSTER === "mainnet-beta" ? "mainnet-beta" : "devnet");
+  const endpoint = rpcEndpoint();
   // Wallet Standard wallets (Phantom, Solflare, Backpack) register themselves.
   return (
-    <ConnectionProvider endpoint={endpoint}>
+    <ConnectionProvider endpoint={endpoint} config={{ commitment: "confirmed", wsEndpoint: rpcWsEndpoint() }}>
       <WalletProvider wallets={[]} autoConnect={DATA_MODE === "live"}>
         <WalletModalProvider>
           <AppState>{children}</AppState>

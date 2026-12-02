@@ -6,9 +6,11 @@ import { reducedMotion } from "@/components/EpochRing";
 import { StatsStrip } from "@/components/StatsStrip";
 import { useApp } from "@/components/Providers";
 import { ConnectPrompt, DevnetWalletNote, ErrorNote, ExplorerLink, PageTitle, Skeleton, Stamp, StatusChip, TxStatus } from "@/components/ui";
+import { CopyLink } from "@/components/ShareCoverLink";
 import { TxButton } from "@/components/TxButton";
 import { EmptyMark } from "@/components/EmptyMark";
 import { TransactionHistory } from "@/components/TransactionHistory";
+import { PlanSection } from "@/components/PlanSection";
 import { countdown, marketStatus, num, usd, type MarketStatus } from "@/lib/format";
 import type { CoverHolding, PaidCover, PayoutStatus } from "@/lib/data";
 import { INSTANT_PAYOUT } from "@/lib/instantPayout";
@@ -142,6 +144,7 @@ function Row({
             Sell cover
           </Link>
         ) : null}
+        {(st === "active" || st === "touched") && <CopyLink path={`/c/${market.address}`} />}
       </div>
       {/* Second line on small screens: amount and status, since the columns are hidden. */}
       <span className="md:hidden" />
@@ -313,6 +316,7 @@ export default function PortfolioPage() {
         </div>
       )}
       </div>
+      <PlanSection />
       <TransactionHistory />
     </div>
   );

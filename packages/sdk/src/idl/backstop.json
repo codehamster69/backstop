@@ -570,6 +570,36 @@
       ]
     },
     {
+      "name": "close_plan",
+      "docs": [
+        "Owner signs. Stops renewals; the app revokes the USDC delegation."
+      ],
+      "discriminator": [
+        45,
+        137,
+        184,
+        220,
+        162,
+        253,
+        161,
+        8
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "plan"
+          ]
+        },
+        {
+          "name": "plan",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "collect_payout",
       "docs": [
         "Permissionless. After pm-AMM resolves YES, claims the payout YES into the vault."
@@ -1855,6 +1885,182 @@
       ]
     },
     {
+      "name": "open_plan",
+      "docs": [
+        "Owner signs. Opens a cover plan (or reopens an inactive one) for one asset and side."
+      ],
+      "discriminator": [
+        61,
+        182,
+        105,
+        40,
+        217,
+        162,
+        28,
+        9
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "plan",
+          "writable": true
+        },
+        {
+          "name": "plan_usdc",
+          "docs": [
+            "Transit account for renewals: owner USDC -> here -> pm-AMM."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "plan"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "collateral_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "args": [
+        {
+          "name": "feed_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "direction",
+          "type": "u8"
+        },
+        {
+          "name": "terms",
+          "type": {
+            "defined": {
+              "name": "PlanTerms"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "payout",
       "docs": [
         "Permissionless. After a latched touch and before resolution, the vault buys `amount`",
@@ -2261,6 +2467,487 @@
       ]
     },
     {
+      "name": "payout_plan",
+      "docs": [
+        "Permissionless. Pays a plan's touched YES at the touch, to the plan owner."
+      ],
+      "discriminator": [
+        90,
+        123,
+        124,
+        53,
+        187,
+        198,
+        66,
+        8
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "plan"
+        },
+        {
+          "name": "owner"
+        },
+        {
+          "name": "plan_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "plan"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "yes_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "owner_usdc",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "collateral_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_usdc",
+          "writable": true
+        },
+        {
+          "name": "touch_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  111,
+                  117,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market"
+        },
+        {
+          "name": "yes_mint"
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "payout_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  121,
+                  111,
+                  117,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "payout_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "payout_authority"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "yes_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "payout_ledger",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  121,
+                  111,
+                  117,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "record_touch",
       "docs": [
         "Permissionless. Latches a touch proven by a fully verified Pyth `PriceUpdateV2`."
@@ -2304,6 +2991,775 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "release_cover",
+      "docs": [
+        "Owner signs. Moves the plan's YES of one market to the owner's wallet."
+      ],
+      "discriminator": [
+        242,
+        253,
+        149,
+        38,
+        158,
+        130,
+        69,
+        78
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "plan"
+          ]
+        },
+        {
+          "name": "plan"
+        },
+        {
+          "name": "yes_mint"
+        },
+        {
+          "name": "plan_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "plan"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "yes_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "owner_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "yes_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "renew_cover",
+      "docs": [
+        "Permissionless. Buys the plan's cover on the next daily market within its limits,",
+        "spending USDC the owner delegated to `PlanAuthority`."
+      ],
+      "discriminator": [
+        175,
+        34,
+        222,
+        86,
+        38,
+        87,
+        72,
+        101
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Pays the plan's YES (and transient NO) ATA rent. Anyone; the keeper in practice."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "plan",
+          "writable": true
+        },
+        {
+          "name": "owner_usdc",
+          "docs": [
+            "The owner's USDC account delegated to `PlanAuthority`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "plan_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  110,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "plan_usdc",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "plan"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "collateral_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "plan_yes",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "plan"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "yes_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "plan_no",
+          "docs": [
+            "pm-AMM's swap takes a NO account; created here and closed again when empty."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "plan"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "no_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "touch_market",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  111,
+                  117,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_market",
+          "writable": true
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "pm_vault",
+          "writable": true
+        },
+        {
+          "name": "dao_usdc",
+          "docs": [
+            "pm-AMM protocol DAO's USDC account (half the swap fee)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "market_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "creator_usdc",
+          "docs": [
+            "The market creator's USDC ATA (the other half of the swap fee, swept to the vault)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "market_authority"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "collateral_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "price_update",
+          "docs": [
+            "checked in the handler."
+          ]
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount_in",
+          "type": "u64"
+        }
+      ]
     },
     {
       "name": "resolve",
@@ -2921,6 +4377,45 @@
       "args": []
     },
     {
+      "name": "update_plan",
+      "docs": [
+        "Owner signs. Replaces the plan's limits and reactivates it."
+      ],
+      "discriminator": [
+        119,
+        112,
+        58,
+        60,
+        76,
+        205,
+        1,
+        100
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "plan"
+          ]
+        },
+        {
+          "name": "plan",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "terms",
+          "type": {
+            "defined": {
+              "name": "PlanTerms"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "withdraw",
       "docs": [
         "Open only. Burns shares for their pro-rata USDC."
@@ -3063,6 +4558,19 @@
       ]
     },
     {
+      "name": "CoverPlan",
+      "discriminator": [
+        104,
+        101,
+        147,
+        46,
+        252,
+        98,
+        9,
+        208
+      ]
+    },
+    {
       "name": "PayoutLedger",
       "discriminator": [
         164,
@@ -3182,6 +4690,32 @@
       ]
     },
     {
+      "name": "CoverReleased",
+      "discriminator": [
+        66,
+        74,
+        18,
+        70,
+        175,
+        241,
+        21,
+        16
+      ]
+    },
+    {
+      "name": "CoverRenewed",
+      "discriminator": [
+        123,
+        18,
+        116,
+        127,
+        158,
+        156,
+        220,
+        129
+      ]
+    },
+    {
       "name": "EpochEnded",
       "discriminator": [
         111,
@@ -3283,6 +4817,58 @@
         48,
         45,
         120
+      ]
+    },
+    {
+      "name": "PlanClosed",
+      "discriminator": [
+        244,
+        135,
+        44,
+        167,
+        104,
+        238,
+        207,
+        12
+      ]
+    },
+    {
+      "name": "PlanOpened",
+      "discriminator": [
+        180,
+        40,
+        139,
+        132,
+        248,
+        34,
+        213,
+        58
+      ]
+    },
+    {
+      "name": "PlanPaidOut",
+      "discriminator": [
+        89,
+        42,
+        114,
+        82,
+        172,
+        193,
+        91,
+        30
+      ]
+    },
+    {
+      "name": "PlanUpdated",
+      "discriminator": [
+        49,
+        51,
+        198,
+        31,
+        170,
+        70,
+        253,
+        195
       ]
     },
     {
@@ -3657,6 +5243,106 @@
       "code": 6055,
       "name": "BarrierWithinConfidence",
       "msg": "Barrier is inside the price's confidence band"
+    },
+    {
+      "code": 6056,
+      "name": "PlanAlreadyActive",
+      "msg": "Plan is already active; use update_plan"
+    },
+    {
+      "code": 6057,
+      "name": "PlanInactive",
+      "msg": "Plan is not active"
+    },
+    {
+      "code": 6058,
+      "name": "InvalidPlanDistance",
+      "msg": "Plan distance must be 1..=5000 bps and the tolerance at most the distance"
+    },
+    {
+      "code": 6059,
+      "name": "InvalidPlanAmounts",
+      "msg": "Plan cover must be at least 1 USDC and the max premium above 0 and below the cover"
+    },
+    {
+      "code": 6060,
+      "name": "InvalidPlanPrice",
+      "msg": "Plan max price must be 100..=9900 bps"
+    },
+    {
+      "code": 6061,
+      "name": "InvalidPlanEnd",
+      "msg": "Plan end must be in the future and at most 30 days ahead"
+    },
+    {
+      "code": 6062,
+      "name": "NotPlanOwner",
+      "msg": "Only the plan owner may do this"
+    },
+    {
+      "code": 6063,
+      "name": "PlanMarketMismatch",
+      "msg": "Market asset or side does not match the plan"
+    },
+    {
+      "code": 6064,
+      "name": "MarketNotOpen",
+      "msg": "Market is already touched or resolved"
+    },
+    {
+      "code": 6065,
+      "name": "NotDailyMarket",
+      "msg": "Market does not expire on the 08:00 UTC daily grid"
+    },
+    {
+      "code": 6066,
+      "name": "NotNextExpiry",
+      "msg": "Market is not the next daily expiry"
+    },
+    {
+      "code": 6067,
+      "name": "AlreadyRenewed",
+      "msg": "Plan is already renewed for this expiry"
+    },
+    {
+      "code": 6068,
+      "name": "PlanEnded",
+      "msg": "Market expires after the plan's end"
+    },
+    {
+      "code": 6069,
+      "name": "BarrierOutOfRange",
+      "msg": "Barrier distance from spot is outside the plan's band"
+    },
+    {
+      "code": 6070,
+      "name": "PremiumCapExceeded",
+      "msg": "Renewal would spend more than the plan's max premium"
+    },
+    {
+      "code": 6071,
+      "name": "PlanNotFunded",
+      "msg": "Owner's USDC is not delegated to PlanAuthority for this amount"
+    },
+    {
+      "code": 6072,
+      "name": "PlanInsufficientFunds",
+      "msg": "Owner's USDC balance is below the renewal amount"
+    },
+    {
+      "code": 6073,
+      "name": "PriceCapExceeded",
+      "msg": "Average price per YES is above the plan's max price"
+    },
+    {
+      "code": 6074,
+      "name": "CoverTooLarge",
+      "msg": "Renewal buys more YES than the plan's cover"
+    },
+    {
+      "code": 6075,
+      "name": "CoverTooSmall",
+      "msg": "Renewal buys less YES than the plan's cover without spending the full premium"
     }
   ],
   "types": [
@@ -3862,6 +5548,202 @@
           {
             "name": "grace_secs",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CoverPlan",
+      "docs": [
+        "Seeds `[\"plan\", owner, feed_id, [direction]]`. A trader's auto-renewing cover (HW04,",
+        "SPEC 4.2b). Owns a USDC ATA (transit) and one YES ATA per market it bought."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "docs": [
+              "Cover side: 0 Down (protects a long), 1 Up (protects a short)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "distance_bps",
+            "docs": [
+              "Target barrier distance from spot, bps."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "distance_tol_bps",
+            "docs": [
+              "Accepted band around `distance_bps`, bps."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "cover_usdc",
+            "docs": [
+              "Raw YES to buy per renewal (the payout size)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_premium_usdc",
+            "docs": [
+              "Raw USDC a renewal may spend at most."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_price_bps",
+            "docs": [
+              "Cap on the all-in USDC paid per YES, bps of 1 USDC."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "end_ts",
+            "docs": [
+              "No renewal buys a market that expires after this."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "last_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "last_end_ts",
+            "docs": [
+              "`end_ts` of the market bought by the last renewal (one renewal per expiry)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "renewals",
+            "type": "u32"
+          },
+          {
+            "name": "total_premium",
+            "docs": [
+              "Lifetime raw USDC spent on renewals."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_cover",
+            "docs": [
+              "Lifetime raw YES bought by renewals."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "created_ts",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "CoverReleased",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CoverRenewed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "caller",
+            "type": "pubkey"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "barrier_e8",
+            "type": "i64"
+          },
+          {
+            "name": "price_e8",
+            "type": "i64"
+          },
+          {
+            "name": "premium",
+            "type": "u64"
+          },
+          {
+            "name": "yes_bought",
+            "type": "u64"
+          },
+          {
+            "name": "renewals",
+            "type": "u32"
           }
         ]
       }
@@ -4090,6 +5972,193 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlanClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "renewals",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlanOpened",
+      "docs": [
+        "`open_plan`, for a new or a reopened plan."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "type": "u8"
+          },
+          {
+            "name": "distance_bps",
+            "type": "u16"
+          },
+          {
+            "name": "distance_tol_bps",
+            "type": "u16"
+          },
+          {
+            "name": "cover_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "max_premium_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "max_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlanPaidOut",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "pm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "caller",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "fee",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_paid",
+            "type": "u64"
+          },
+          {
+            "name": "payouts_outstanding",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlanTerms",
+      "docs": [
+        "Plan limits shared by `open_plan` and `update_plan` (SPEC 4.2b)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "distance_bps",
+            "type": "u16"
+          },
+          {
+            "name": "distance_tol_bps",
+            "type": "u16"
+          },
+          {
+            "name": "cover_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "max_premium_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "max_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlanUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "distance_bps",
+            "type": "u16"
+          },
+          {
+            "name": "distance_tol_bps",
+            "type": "u16"
+          },
+          {
+            "name": "cover_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "max_premium_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "max_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
           }
         ]
       }

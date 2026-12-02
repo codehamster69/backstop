@@ -268,6 +268,15 @@ export class BackstopClient {
    * The delegate can only sell those YES to the vault at 1 USDC each; it cannot move the USDC.
    */
   async buyCover(quote: CoverQuote, maxSlippageBps: number, opts: BuyCoverOptions = {}): Promise<string> {
+    return this.sendTx(await this.buyCoverInstructions(quote, maxSlippageBps, opts));
+  }
+
+  /**
+   * The instructions `buyCover` sends (compute budget, outcome ATAs, pm-AMM swap, payout approval),
+   * for the wallet this client was built with. The Solana Action route builds them with a
+   * read-only wallet for the buyer and returns them unsigned, so the site and the link buy the same thing.
+   */
+  async buyCoverInstructions(quote: CoverQuote, maxSlippageBps: number, opts: BuyCoverOptions = {}): Promise<TransactionInstruction[]> {
     const pm = await this.pm();
     const owner = this.wallet.publicKey;
     const market = new PublicKey(quote.market.pmMarket);
@@ -293,7 +302,7 @@ export class BackstopClient {
       // Opting out also withdraws an earlier opt-in on the same market, or the keeper would still pay it.
       ixs.push(createRevokeInstruction(yesAta, owner));
     }
-    return this.sendTx(ixs);
+    return ixs;
   }
 
   async sellCover(market: TouchMarketView, tokens: number, maxSlippageBps: number): Promise<string> {

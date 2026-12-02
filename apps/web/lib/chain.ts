@@ -4,7 +4,7 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, getAccount } from "@solana/spl-token";
 import type { Asset, CoverQuote, PerpPosition, TouchMarketView } from "@backstop/core";
-import { CLUSTER, RPC_URL } from "./config";
+import { CLUSTER, rpcEndpoint, rpcWsEndpoint } from "./config";
 import { NotConnectedError, type CoverHolding, type DataLayer, type PaidCover, type PayoutStatus, type ProofUsage, type SpotPrices, type VaultView } from "./data";
 
 export interface ChainWallet {
@@ -14,7 +14,6 @@ export interface ChainWallet {
 }
 
 const CACHE_MS = 14_000; // just under the 15s poll so every tick really refetches
-const DEFAULT_RPC = { devnet: "https://api.devnet.solana.com", "mainnet-beta": "https://api.mainnet-beta.solana.com" };
 
 type Sdk = typeof import("@backstop/sdk");
 let sdkPromise: Promise<Sdk> | null = null;
@@ -51,7 +50,7 @@ export class ChainData implements DataLayer {
     private readonly owner: string | null,
     private readonly wallet: ChainWallet | null,
   ) {
-    this.connection = new Connection(RPC_URL || DEFAULT_RPC[CLUSTER], "confirmed");
+    this.connection = new Connection(rpcEndpoint(), { commitment: "confirmed", wsEndpoint: rpcWsEndpoint() });
   }
 
   private async sdk() {
@@ -64,6 +63,11 @@ export class ChainData implements DataLayer {
       ),
     );
     return this.client;
+  }
+
+  /** The SDK client, for features that call the SDK directly (cover plans). */
+  backstop() {
+    return this.sdk();
   }
 
   private requireWallet() {

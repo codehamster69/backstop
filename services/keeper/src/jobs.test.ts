@@ -4,7 +4,7 @@ import { listMarkets, missingRungs } from "./jobs/listMarkets.js";
 import { resolveExpired } from "./jobs/resolveExpired.js";
 import { settleAndSweep } from "./jobs/settleAndSweep.js";
 import { watchTouches } from "./jobs/watchTouches.js";
-import { tick } from "./tick.js";
+import { JOBS, tick } from "./tick.js";
 import { NOW, market, mockDeps, update } from "./testkit.js";
 import { nextExpiry } from "./schedule.js";
 
@@ -334,7 +334,7 @@ describe("tick", () => {
     const m = mockDeps();
     m.client.fetchTouchMarkets.mockRejectedValueOnce(new Error("rpc down")); // listMarkets' first read
     const results = await tick(m.deps);
-    expect(results.map((r) => r.job)).toHaveLength(8);
+    expect(results.map((r) => r.job)).toHaveLength(JOBS.length);
     expect(results.some((r) => r.failed > 0)).toBe(true);
     expect(m.client.fetchConfig).toHaveBeenCalled(); // later jobs still ran
   });

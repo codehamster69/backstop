@@ -3,10 +3,9 @@
 // Nothing here is cached; see store.ts for the cache and useBackstopHistory.ts for the state.
 
 import { Connection, PublicKey } from "@solana/web3.js";
-import { CLUSTER, RPC_URL } from "../config";
+import { CLUSTER, rpcEndpoint } from "../config";
 import { parseTx, type HistoryRecord, type ParsableTx, type ParseContext } from "./parse";
 
-const DEFAULT_RPC = { devnet: "https://api.devnet.solana.com", "mainnet-beta": "https://api.mainnet-beta.solana.com" };
 export const PAGE = 100;
 const CONCURRENCY = 5;
 const MAX_NEWER_PAGES = 5;
@@ -35,7 +34,7 @@ export interface ScanOptions {
 }
 
 export function historyConnection(): Connection {
-  return new Connection(RPC_URL || DEFAULT_RPC[CLUSTER], "confirmed");
+  return new Connection(rpcEndpoint(), "confirmed");
 }
 
 async function context(connection: Connection, wallet: string): Promise<ParseContext> {

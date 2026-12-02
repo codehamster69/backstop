@@ -6,12 +6,19 @@
 import { BackstopClient, BACKSTOP_PROGRAM_ID, PM_AMM_PROGRAM_ID } from "@backstop/sdk";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import fs from "node:fs";
-import { scanUsage } from "../apps/web/lib/usage.js";
+import { scanUsage, summarizeEvents, type WindowUsage } from "../apps/web/lib/usage.js";
 
 const DEVNET_URL = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const MAINNET_URL = process.env.MAINNET_RPC_URL ?? "https://api.mainnet-beta.solana.com";
 const DEPLOY_JSON = `${process.env.DEPLOY_DIR ?? "/mnt/project-files/backstop/deploy"}/devnet.json`;
 const AS_JSON = process.argv.includes("--json");
+// Hackathon window opened Dec 1 2026 13:30 UTC. Override with --since <ISO time>; everything before it is "before", the rest "during".
+const DEFAULT_SINCE = "2026-12-01T13:30:00Z";
+const sinceArg = process.argv.indexOf("--since");
+const SINCE_ISO = sinceArg > 0 ? process.argv[sinceArg + 1]! : DEFAULT_SINCE;
+const SINCE_MS = Date.parse(SINCE_ISO);
+if (Number.isNaN(SINCE_MS)) throw new Error(`--since needs an ISO time, got "${SINCE_ISO}"`);
+const SINCE = Math.floor(SINCE_MS / 1000);
 const USDC = 1e6;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -24,6 +31,11 @@ async function retry<T>(f: () => Promise<T>): Promise<T> {
       await sleep(1500 * (i + 1));
     }
   }
+}
+
+interface Window extends WindowUsage {
+  markets: number;
+  touchesPaid: number;
 }
 
 interface Stats {
@@ -47,6 +59,7 @@ interface Stats {
   wallets?: Record<string, { swaps: number; buys: number; volumeUsd: number; ours: boolean }>;
   claims?: number;
   claimedUsd?: number;
+  split?: { since: string; before: Window; during: Window };
   vault?: { state: string; epoch: number; tvlUsd: number; sharePrice: number };
   asOf: string;
   notes: string[];
@@ -70,7 +83,7 @@ async function devnetStats(): Promise<Stats> {
   const selfFile = new URL("../docs/self-wallets.txt", import.meta.url);
   if (fs.existsSync(selfFile))
     for (const l of fs.readFileSync(selfFile, "utf8").split("\n")) {
-      const a = l.split("#")[0].trim();
+      const a = l.split("#")[0]!.trim();
       if (a) ours.add(a);
     }
   if (fs.existsSync(DEPLOY_JSON)) {
@@ -102,6 +115,14 @@ async function devnetStats(): Promise<Stats> {
     markets: markets.map((m) => ({ pmMarket: m.pmMarket, touchMarket: m.address, resolved: m.resolved, touched: m.touched })),
     ours,
   });
+  const ev = u.events ?? [];
+  const mk = (from: number | null, to: number | null): Window => {
+    const w = summarizeEvents(ev, ours, from, to);
+    // Markets by start time; touches paid = claims on touched markets in the window (the on-chain payout trace).
+    const n = markets.filter((m) => (from === null || m.startTs >= from) && (to === null || m.startTs < to)).length;
+    return { ...w, markets: n, touchesPaid: w.claims };
+  };
+  out.split = { since: SINCE_ISO, before: mk(null, SINCE), during: mk(SINCE, null) };
   Object.assign(out, {
     swaps: u.swaps, buys: u.buys, sells: u.sells, swapsExcludingOurs: u.outsideSwaps,
     volumeUsd: u.volumeUsd, feesUsd: u.feesUsd, creatorFeesUsd: u.creatorFeesUsd,
@@ -141,5 +162,16 @@ else
     console.log(`deployed: ${s.deployed ? "yes" : "no"}`);
     for (const [k, v] of Object.entries(s))
       if (!["cluster", "programId", "deployed", "asOf", "notes"].includes(k)) console.log(`${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`);
+    if (s.split) {
+      const row = (label: string, w: Window) =>
+        console.log(
+          `${label}: markets ${w.markets}, swaps ${w.swaps} (${w.buys} buys / ${w.sells} sells), volume $${w.volumeUsd}, fees $${w.feesUsd}, ` +
+            `wallets ${w.wallets} (ours ${w.ourWallets} / outside ${w.outsideWallets}), swaps by outside wallets ${w.swapsExcludingOurs}, touches paid ${w.touchesPaid} ($${w.claimedUsd})`,
+        );
+      console.log(`-- split at ${s.split.since} (the two blocks are never summed)`);
+      row("before", s.split.before);
+      row("during the hackathon", s.split.during);
+      console.log("note: keep docs/self-wallets.txt complete; wallets not listed there count as outside");
+    }
     for (const n of s.notes) console.log(`note: ${n}`);
   }
