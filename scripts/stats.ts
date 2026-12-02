@@ -28,7 +28,9 @@ const argOf = (f: string) => {
   const k = process.argv.indexOf(f);
   return k > 0 ? process.argv[k + 1] : undefined;
 };
-const BEFORE_FILE = argOf("--write-before") ?? argOf("--before-file") ?? new URL("../docs/stats-before.json", import.meta.url).pathname;
+// pnpm runs scripts from scripts/, so relative paths are resolved against where the command was typed (INIT_CWD).
+const fromCwd = (f: string) => (f.startsWith("/") ? f : `${process.env.INIT_CWD ?? process.cwd()}/${f}`);
+const BEFORE_FILE = fromCwd(argOf("--write-before") ?? argOf("--before-file") ?? new URL("../docs/stats-before.json", import.meta.url).pathname);
 const WRITE_BEFORE = process.argv.includes("--write-before");
 const CACHE_FILE = process.env.STATS_CACHE ?? new URL("./.stats-cache.json", import.meta.url).pathname;
 const USDC = 1e6;
