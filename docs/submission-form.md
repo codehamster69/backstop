@@ -93,7 +93,7 @@ Traction, reported in two separate parts and never summed:
 
 ## Tech stack
 
-Anchor 1.0.1, Solana 3.0.14, Rust, TypeScript, pnpm workspaces, Next.js, three.js, pm-AMM, Pyth pull oracle and Hermes, Jupiter Perps accounts, Metaplex Token Metadata, LiteSVM, OrbitFlare RPC.
+Anchor 1.0.1, Solana 3.0.14, Rust, TypeScript, pnpm workspaces, Next.js, three.js, pm-AMM, Pyth pull oracle and Hermes, Jupiter Perps accounts, Metaplex Token Metadata, LiteSVM, OrbitFlare and Helius RPC.
 
 ## Challenges
 
@@ -113,7 +113,7 @@ Anchor 1.0.1, Solana 3.0.14, Rust, TypeScript, pnpm workspaces, Next.js, three.j
 
 ## Credits
 
-pm-AMM (MIT), Pyth, Jupiter Perps (read only), Metaplex Token Metadata, and OrbitFlare, whose free hackathon RPC plan the keeper and server routes use.
+pm-AMM (MIT), Pyth, Jupiter Perps (read only), Metaplex Token Metadata, OrbitFlare (primary RPC, free hackathon plan) and Helius (failover RPC for the keeper and the site proxy, hackathon Developer plan, live Dec 2).
 
 ## What Rohan has to do (three things)
 
