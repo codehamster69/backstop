@@ -60,6 +60,13 @@ export async function listMarkets(deps: KeeperDeps): Promise<JobResult> {
         for (const rung of missing) {
           const p = touchProbability(spot, rung.barrier, sigma, days);
           const initialPriceBps = seedPriceBps(p);
+          // HW02: pools seeded this cheap fail pm-AMM's solvency guard after a few hours of decay
+          // (every buy rejected with InsufficientVault), so do not list them. Move PCT_STEPS closer instead.
+          if (initialPriceBps < config.minSeedPriceBps) {
+            log.warn("rung too far from spot for its expiry, not listed", { asset, barrier: rung.barrier, endTs, initialPriceBps, min: config.minSeedPriceBps });
+            res.skipped++;
+            continue;
+          }
           const name = marketName(asset, rung.direction, rung.barrier, endTs);
           if (config.dryRun) {
             log.info("dry run: would create market", { name, initialPriceBps, sigma });

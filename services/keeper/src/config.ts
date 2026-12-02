@@ -58,7 +58,10 @@ export function loadConfig(env: Record<string, string | undefined>): KeeperConfi
   if (!(demoLineCooldownMinutes >= 0 && demoLineCooldownMinutes <= 1440)) throw new Error("DEMO_LINE_COOLDOWN_MINUTES must be 0 to 1440");
   const demoLineUsdc = Number(env.DEMO_LINE_USDC || "20");
   if (!(demoLineUsdc > 0)) throw new Error("DEMO_LINE_USDC must be positive");
+  const minSeedPriceBps = Number(env.MIN_SEED_PRICE_BPS || "500");
+  if (!(minSeedPriceBps >= 0 && minSeedPriceBps <= 5000)) throw new Error("MIN_SEED_PRICE_BPS must be 0 to 5000");
   return {
+    minSeedPriceBps,
     demoLineMinutes,
     demoLineCooldownMinutes,
     demoLinePct,
