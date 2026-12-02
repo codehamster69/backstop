@@ -52,6 +52,13 @@ export async function payoutTouched(deps: KeeperDeps): Promise<JobResult> {
           signature: sig,
           market: m.address,
         });
+        await deps.alerts?.paid(h.owner.toBase58(), {
+          asset: m.asset,
+          barrier: m.barrier,
+          usdc: tokens,
+          seconds: m.touchTime !== undefined ? deps.now() - m.touchTime : undefined,
+          signature: sig,
+        });
         log.info("paid out at the touch", { market: short(m.pmMarket), holder: short(h.owner.toBase58()), usdc: tokens, signature: sig });
       }
     });

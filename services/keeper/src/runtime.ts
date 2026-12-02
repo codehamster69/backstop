@@ -5,6 +5,7 @@ import { loadConfig } from "./config.js";
 import { BenchmarksHistory, HermesPrices } from "./hermes.js";
 import { postAndRecordTouchNode } from "./post.js";
 import { feedFromEnv } from "./feed.js";
+import { alertsFromEnv } from "./alerts/service.js";
 import { consoleLogger } from "./log.js";
 import { FailoverPrices, OnChainPrices } from "./prices.js";
 import { rpcFailover, rpcLabel, rpcUrlsFromEnv } from "./rpc.js";
@@ -69,6 +70,7 @@ export function buildDeps(env: Record<string, string | undefined> = process.env)
     config,
     log,
     feed: feedFromEnv(env, log),
+    alerts: alertsFromEnv(env, log),
     postTouch: (touchMarket, updates, account) => postAndRecordTouchNode(sdk, touchMarket, updates, account),
     now,
     state: { scanned: new Map() },

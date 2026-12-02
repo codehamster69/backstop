@@ -1,3 +1,4 @@
+import { handleAlertRequest, statusFor } from "./alerts/link.js";
 import http from "node:http";
 import type { JobResult, KeeperClient, KeeperDeps, Logger } from "./types.js";
 import { rpcLabel } from "./rpc.js";
@@ -102,6 +103,7 @@ export interface HealthEnv {
   now(): number;
   log: Logger;
   sources?: KeeperDeps["sources"];
+  alerts?: KeeperDeps["alerts"];
 }
 
 export async function snapshot(env: HealthEnv): Promise<HealthSnapshot> {
@@ -153,6 +155,10 @@ export async function snapshot(env: HealthEnv): Promise<HealthSnapshot> {
 export function startHealthServer(port: number, env: HealthEnv): http.Server {
   let cache: { at: number; snap: HealthSnapshot } | null = null;
   const server = http.createServer(async (req, res) => {
+    if (env.alerts && req.url?.startsWith("/alerts")) {
+      await serveAlerts(env, req, res);
+      return;
+    }
     if (req.method !== "GET" || (req.url !== "/health" && req.url !== "/")) {
       res.writeHead(404).end();
       return;
@@ -168,4 +174,29 @@ export function startHealthServer(port: number, env: HealthEnv): http.Server {
   });
   server.listen(port, "0.0.0.0");
   return server;
+}
+
+/** Personal alerts API (called by the site's server route): POST /alerts with a signed body, GET /alerts?wallet=. */
+async function serveAlerts(env: HealthEnv, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const svc = env.alerts!;
+  const send = (status: number, body: unknown) => {
+    res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify(body));
+  };
+  try {
+    if (req.method === "GET") {
+      const wallet = new URL(req.url!, "http://x").searchParams.get("wallet") ?? "";
+      return send(200, { ...statusFor(svc.store, wallet), bot: svc.botName, persisted: svc.store.persisted });
+    }
+    if (req.method !== "POST") return send(405, { error: "method not allowed" });
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 4096) return send(413, { error: "too large" });
+    }
+    const out = handleAlertRequest(svc.store, JSON.parse(raw), env.now(), svc.botName);
+    return send(out.status, out.body);
+  } catch {
+    return send(400, { error: "bad request" });
+  }
 }

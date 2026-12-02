@@ -82,6 +82,7 @@ export function adaptClient(client: BackstopClient): KeeperClient {
     fetchDelegatedHolders: (pm) => client.fetchDelegatedHolders({ pmMarket: pm.toBase58() }),
     payout: (pm, tokens, holder) => client.payout({ pmMarket: pm.toBase58() }, tokens, holder),
     fetchUncollectedPayouts: () => client.fetchUncollectedPayouts(),
+    fetchCovers: (o) => client.fetchCovers(o),
     collectPayout: (pm) => client.collectPayout(pm),
     startEpoch: () => client.startEpoch(),
     allocate: (m, usdc) => client.allocate(m, usdc),
