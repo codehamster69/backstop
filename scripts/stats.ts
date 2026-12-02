@@ -6,7 +6,7 @@
 import { BackstopClient, BACKSTOP_PROGRAM_ID, PM_AMM_PROGRAM_ID } from "@backstop/sdk";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import fs from "node:fs";
-import { scanUsage, summarizeEvents, type WindowUsage } from "../apps/web/lib/usage.js";
+import { loadFactsCache, saveFactsCache, scanUsage, summarizeEvents, type WindowUsage } from "../apps/web/lib/usage.js";
 
 const DEVNET_URL = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const MAINNET_URL = process.env.MAINNET_RPC_URL ?? "https://api.mainnet-beta.solana.com";
@@ -19,6 +19,18 @@ const SINCE_ISO = sinceArg > 0 ? process.argv[sinceArg + 1]! : DEFAULT_SINCE;
 const SINCE_MS = Date.parse(SINCE_ISO);
 if (Number.isNaN(SINCE_MS)) throw new Error(`--since needs an ISO time, got "${SINCE_ISO}"`);
 const SINCE = Math.floor(SINCE_MS / 1000);
+// Incremental mode for daily runs: read only transactions from --since on and take the (final) "before" block from a file
+// written once by a full run with --write-before. Facts of every transaction read are cached on disk (STATS_CACHE).
+//   full run (once, slow):   stats --write-before docs/stats-before.json
+//   daily run (fast):        stats --during-only
+const DURING_ONLY = process.argv.includes("--during-only");
+const argOf = (f: string) => {
+  const k = process.argv.indexOf(f);
+  return k > 0 ? process.argv[k + 1] : undefined;
+};
+const BEFORE_FILE = argOf("--write-before") ?? argOf("--before-file") ?? new URL("../docs/stats-before.json", import.meta.url).pathname;
+const WRITE_BEFORE = process.argv.includes("--write-before");
+const CACHE_FILE = process.env.STATS_CACHE ?? new URL("./.stats-cache.json", import.meta.url).pathname;
 const USDC = 1e6;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -107,7 +119,10 @@ async function devnetStats(): Promise<Stats> {
 
   // Swaps and claims: walk every transaction that touched a market (shared with the site's proof panel).
   const cfg = await retry(() => client.fetchConfig());
+  const loaded = loadFactsCache(CACHE_FILE);
+  if (loaded) out.notes.push(`${loaded} transactions read from ${CACHE_FILE}`);
   const u = await scanUsage({
+    sinceTs: DURING_ONLY ? SINCE : undefined,
     conn,
     backstopProgram: BACKSTOP_PROGRAM_ID,
     pmAmmProgram: PM_AMM_PROGRAM_ID,
@@ -122,7 +137,21 @@ async function devnetStats(): Promise<Stats> {
     const n = markets.filter((m) => (from === null || m.startTs >= from) && (to === null || m.startTs < to)).length;
     return { ...w, markets: n, touchesPaid: w.claims };
   };
-  out.split = { since: SINCE_ISO, before: mk(null, SINCE), during: mk(SINCE, null) };
+  saveFactsCache(CACHE_FILE);
+  let before = mk(null, SINCE);
+  if (DURING_ONLY) {
+    // The scan skipped everything before --since, so the "before" block comes from the file a full run wrote.
+    if (!fs.existsSync(BEFORE_FILE)) throw new Error(`--during-only needs ${BEFORE_FILE}; run once with --write-before first`);
+    const saved = JSON.parse(fs.readFileSync(BEFORE_FILE, "utf8")) as { since: string; before: Window };
+    if (saved.since !== SINCE_ISO) throw new Error(`${BEFORE_FILE} was written for --since ${saved.since}, not ${SINCE_ISO}`);
+    before = { ...saved.before, markets: markets.filter((m) => m.startTs < SINCE).length };
+    out.notes.push(`"before" block read from ${BEFORE_FILE} (a full run, final because the window is closed)`);
+  } else if (WRITE_BEFORE) {
+    fs.writeFileSync(BEFORE_FILE, JSON.stringify({ since: SINCE_ISO, writtenAt: new Date().toISOString(), before }, null, 2) + "\n");
+    out.notes.push(`wrote the "before" block to ${BEFORE_FILE}`);
+  }
+  if (DURING_ONLY) out.notes.push("--during-only: the top-level totals above cover only transactions since --since");
+  out.split = { since: SINCE_ISO, before, during: mk(SINCE, null) };
   Object.assign(out, {
     swaps: u.swaps, buys: u.buys, sells: u.sells, swapsExcludingOurs: u.outsideSwaps,
     volumeUsd: u.volumeUsd, feesUsd: u.feesUsd, creatorFeesUsd: u.creatorFeesUsd,

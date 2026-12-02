@@ -6,6 +6,8 @@ Counting rule: a wallet is **outside** only if it is not in `docs/self-wallets.t
 
 **Hackathon split (from Dec 1):** the hackathon opened Dec 1 2026, 13:30 UTC and only activity after that counts as built during it. From Dec 1 on, log two numbers per row: before and during (`pnpm --filter @backstop/scripts stats` prints both blocks, split at `--since`, default 2026-12-01T13:30:00Z). Rows up to Nov 13 are all "before". Never sum the two into one headline.
 
+Daily snapshots, fast: `pnpm --filter @backstop/scripts stats --during-only` reads only transactions from `--since` on (cached on disk in `scripts/.stats-cache.json`, retries with backoff on 429) and takes the "before" block from `docs/stats-before.json`. That file is written once, by a slow full run: `pnpm --filter @backstop/scripts stats --write-before docs/stats-before.json`. Do not hand-write it. Wallets not in `docs/self-wallets.txt` count as outside, so confirm any new one before quoting it.
+
 Targets by Dec 2 (goals, not promises): 25 outside wallets that bought cover, 100 swaps, 1 outside underwriter deposit.
 
 | Date (UTC) | Markets | Swaps | Volume | Fees | Wallets (ours / unattributed / outside) | Touches paid (claims) | Vault TVL | Keeper SOL |
