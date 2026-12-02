@@ -4,7 +4,7 @@ Hackathon: Solana "Perps and Prediction Markets", https://hackathons.solana.com/
 
 Live page read Dec 1, 2026. The form needs at least one link; every field is optional. Fields: **GitHub repository, live demo, pitch video (3 min max), technical video (5 min max), teammates (by username), up to 3 sponsor tracks.** One submission per team. Re-read the page on Dec 7 for changes.
 
-Legend: **NOT YET BUILT** = this week's item whose PR has not merged. Never submit a line still marked so. **FINAL PASS** = number to fill from HW06's Dec 7 snapshot. Every number comes from `scripts/stats.ts` or the chain.
+Legend: every item in the "built during the hackathon" table is merged (checked Dec 2). **FINAL PASS** = number to fill from HW06's Dec 7 snapshot. Every number comes from `scripts/stats.ts` or the chain.
 
 ## Form fields
 
@@ -42,21 +42,23 @@ Backstop is liquidation insurance for perp positions: pay a premium, and if the 
 
 ## Built during the hackathon (answer to "what did you add")
 
-**What existed on Dec 1 13:30 UTC (baseline).** The core protocol was built in November, before the hackathon: the Anchor program (oracle and vault modules, two security reviews), the SDK, Jupiter Perps reader, keeper, the Next.js app, pay-at-touch, the test-money trial and the landing proof panel. On-chain devnet activity before Dec 1 (59 swaps, about $468 of mock volume, no confirmed outside wallets) carries November timestamps. The exact baseline is the git tag `pre-hackathon` (commit `94e1179`, Nov 13), pushed to GitHub (checked Dec 2); judges can run `git diff pre-hackathon..main`.
+**What existed on Dec 1 13:30 UTC (baseline).** The core protocol was built in November, before the hackathon: the Anchor program (oracle and vault modules, two security reviews), the SDK, Jupiter Perps reader, keeper, the Next.js app, pay-at-touch, the test-money trial and the landing proof panel. On-chain devnet activity before Dec 1 (66 to 68 swaps, about $538 of mock volume, no confirmed outside wallets) carries November timestamps. The exact baseline is the git tag `pre-hackathon` (commit `94e1179`, Nov 13), pushed to GitHub (checked Dec 2); judges can run `git diff pre-hackathon..main`.
 
 **What we added Dec 1 to Dec 8** (each line needs a merged PR or a transaction link; remove any that did not ship):
 
-| Item | Status | Link |
-|---|---|---|
-| Keeper moved to OrbitFlare RPC, with RPC and Hermes fallbacks, daily market stock, public uptime since Dec 1 (HW02) | **NOT YET BUILT** | PR **TO FILL** |
-| Hackathon log, baseline tag, window-split stats (`stats --since`) (HW01) | **NOT YET BUILT** | PR **TO FILL** |
-| Cover links: a Solana Action (Blink) that buys a cover in one tap from a shared link, plus share pages (HW03) | **NOT YET BUILT** | PR **TO FILL** |
-| Keep me covered: `CoverPlan` program feature, the program renews your daily cover within a budget you set (HW04) | **NOT YET BUILT** | PR and devnet upgrade tx **TO FILL** |
-| Wick alerts: Telegram alerts and a public touch and payout feed (HW05) | **NOT YET BUILT** | PR **TO FILL** |
-| Traction push and outside-user feedback fixes (HW06) | **NOT YET BUILT** | PR **TO FILL** |
-| Submission pack and videos (HW07) | in progress | this PR |
+| Item | PRs (all merged) |
+|---|---|
+| Keeper moved to OrbitFlare RPC with RPC and price failover, uptime and SOL runway on /status, every live line kept buyable (HW02) | [#71](https://github.com/codehamster69/backstop/pull/71), [#78](https://github.com/codehamster69/backstop/pull/78) |
+| Site reads devnet through a same-site `/api/rpc` proxy on OrbitFlare | [#76](https://github.com/codehamster69/backstop/pull/76) |
+| SDK account lookups batched at 100 keys for OrbitFlare | [#65](https://github.com/codehamster69/backstop/pull/65) |
+| Hackathon log, `pre-hackathon` tag, before/during stats (`stats --since`), incremental stats (HW01) | [#69](https://github.com/codehamster69/backstop/pull/69), [#75](https://github.com/codehamster69/backstop/pull/75) |
+| Cover links: a Solana Action (Blink) that buys a cover in one tap, plus share pages (HW03) | [#70](https://github.com/codehamster69/backstop/pull/70) |
+| Keep me covered: new `plan` program module, cover plans that renew daily inside a budget and price cap, paid at the touch; program upgraded on devnet (HW04) | [#72](https://github.com/codehamster69/backstop/pull/72), [#77](https://github.com/codehamster69/backstop/pull/77) |
+| Wick alerts: public Telegram touch and payout feed, personal alerts and `/alerts` page (HW05) | [#67](https://github.com/codehamster69/backstop/pull/67), [#81](https://github.com/codehamster69/backstop/pull/81) |
+| Traction baseline and outreach wave 1 (HW06) | [#73](https://github.com/codehamster69/backstop/pull/73) |
+| Submission pack, videos (HW07) | [#66](https://github.com/codehamster69/backstop/pull/66) and follow-ups |
 
-Fallback wording if HW04 is not live on devnet by Dec 6 12:00 UTC: "Keep me covered is in progress (PR link), not live."
+Transaction links for each item (program upgrade, first plan, first keeper renewal, first Action buy) are in [hackathon-week.md](hackathon-week.md). Full diff: `git diff pre-hackathon..main`. Dec 7 final pass re-checks this list against `main` and the live site.
 
 ## Short description (about 100 words)
 
@@ -80,8 +82,8 @@ A cover is a pm-AMM YES token on a market created and resolved by the Backstop p
 See [why-pm-amm.md](why-pm-amm.md). A time-decaying pm-AMM pool quotes a touch cover at any barrier and expiry without a market maker; Backstop adds trustless oracle resolution and routes the creator half of swap fees to a vault, and pays at the touch around pm-AMM's no-early-resolution rule.
 
 Traction, reported in two separate parts and never summed:
-- **Before the window (to Dec 1 13:30 UTC):** 59 swaps, about $468 volume, 0 confirmed outside wallets.
-- **During the window (Dec 1 13:30 to Dec 7 UTC):** **FINAL PASS** from HW06's snapshot, outside wallets counted only with confirmation (`docs/self-wallets.txt` excludes ours), plus the five moments with explorer links.
+- **Before the window (to Dec 1 13:30 UTC):** 66 to 68 swaps, about $538 volume, 0 confirmed outside wallets (4 unattributed wallets, not counted). Source: [traction-log.md](traction-log.md), Dec 1 18:04 snapshot.
+- **During the window (Dec 1 13:30 to Dec 2 UTC, Dec 1 18:04 snapshot):** 1 to 3 swaps, $10 to $25, 0 confirmed outside wallets (2 unattributed). **FINAL PASS Dec 7:** refresh from HW06's latest snapshot, outside wallets counted only with confirmation (`docs/self-wallets.txt` excludes ours), plus the five moments with explorer links.
 
 ## What is built
 
@@ -98,7 +100,7 @@ Anchor 1.0.1, Solana 3.0.14, Rust, TypeScript, pnpm workspaces, Next.js, three.j
 - pm-AMM cannot resolve before expiry, so touches are latched and applied at expiry; the vault buys the certain YES from a reserve to pay at the touch.
 - pm-AMM's `withdraw_liquidity` returns tokens, not USDC, so the vault exits only through settlement.
 - Vault fee sniping and inflation attacks, found in review and fixed.
-- RPC limits: our first RPC key ran out in November and the keeper went down for two weeks. This week we moved to OrbitFlare and added fallbacks. **FINAL PASS:** confirm HW02's outcome before keeping this line.
+- RPC limits: our first RPC key ran out in November and the keeper was down Nov 16 to Dec 1. This week we moved to OrbitFlare and added failover (#71, #78).
 
 ## Limits we state up front
 
