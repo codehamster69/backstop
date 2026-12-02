@@ -15,7 +15,7 @@ Legend: **NOT YET BUILT** = this week's item whose PR has not merged. Never subm
 | Pitch video (3 min) | **TO FILL by Rohan**: recording of [pitch-script.md](pitch-script.md) |
 | Technical video (5 min) | **TO FILL by Rohan**: recording of [walkthrough-script.md](walkthrough-script.md) |
 | Teammates | None: solo submission. Hackathon username: `rohanbanxal` |
-| Sponsor tracks | main track is automatic; proposed sponsor pick: pm-AMM bounty (**not yet confirmed by Rohan**) |
+| Sponsor tracks | main track is automatic; sponsor pick: pm-AMM bounty (**confirmed by Rohan, Dec 2**) |
 
 ## Sponsor tracks (live page, Dec 1)
 
@@ -27,7 +27,7 @@ Legend: **NOT YET BUILT** = this week's item whose PR has not merged. Never subm
 
 **Yes, we are in the main track.** The live page says the main track is "judged across every submission", so submitting at all enters it; nothing to tick. The form's "up to 3 sponsor tracks" picker is for sponsor bounties on top (pm-AMM, OrbitFlare). The submit page needs sign-in, so the exact picker could not be read on Dec 1: **Rohan, when you open the form, tell me if the main track is listed as its own option and tick it if so.**
 
-Proposal: pick the pm-AMM bounty as the one sponsor track. Not confirmed by Rohan yet, so treat it as a proposal until he says so. Picking "up to 3" does not require using all three.
+Decision (Rohan, Dec 2): compete for the main track and the pm-AMM bounty. Pick the pm-AMM bounty as the one sponsor track. Picking "up to 3" does not require using all three.
 
 ## Basics
 
@@ -42,7 +42,7 @@ Backstop is liquidation insurance for perp positions: pay a premium, and if the 
 
 ## Built during the hackathon (answer to "what did you add")
 
-**What existed on Dec 1 13:30 UTC (baseline).** The core protocol was built in November, before the hackathon: the Anchor program (oracle and vault modules, two security reviews), the SDK, Jupiter Perps reader, keeper, the Next.js app, pay-at-touch, the test-money trial and the landing proof panel. On-chain devnet activity before Dec 1 (59 swaps, about $468 of mock volume, no confirmed outside wallets) carries November timestamps. The exact baseline is the git tag `pre-hackathon` (commit `94e1179`, Nov 13) **NOT YET BUILT: HW01 creates the tag**; judges can run `git diff pre-hackathon..main`.
+**What existed on Dec 1 13:30 UTC (baseline).** The core protocol was built in November, before the hackathon: the Anchor program (oracle and vault modules, two security reviews), the SDK, Jupiter Perps reader, keeper, the Next.js app, pay-at-touch, the test-money trial and the landing proof panel. On-chain devnet activity before Dec 1 (59 swaps, about $468 of mock volume, no confirmed outside wallets) carries November timestamps. The exact baseline is the git tag `pre-hackathon` (commit `94e1179`, Nov 13), pushed to GitHub (checked Dec 2); judges can run `git diff pre-hackathon..main`.
 
 **What we added Dec 1 to Dec 8** (each line needs a merged PR or a transaction link; remove any that did not ship):
 
