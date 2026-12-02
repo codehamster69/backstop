@@ -23,6 +23,7 @@ export const baseConfig: KeeperConfig = {
   demoLineUsdc: 20,
   musdcFaucetUrl: "",
   minLeadSecs: 6 * 3600,
+  minSeedPriceBps: 0,
   minFundLeadSecs: 900,
 };
 

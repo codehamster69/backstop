@@ -1,5 +1,5 @@
-import { ComputeBudgetProgram, PublicKey } from "@solana/web3.js";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { ComputeBudgetProgram, PublicKey, Transaction } from "@solana/web3.js";
+import { createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { createRequire } from "node:module";
 import {
   allocationPda,
@@ -19,7 +19,9 @@ import { postAndCreateTouchMarketNode } from "./post.js";
 import type { KeeperClient } from "./types.js";
 
 const USDC_UNIT = 1_000_000;
-const CU_DEPOSIT = 1_400_000; // pm-AMM deposit needs well over the 200k default
+const CU_DEPOSIT = 1_400_000;
+/** Size of the simulated buy in keepBuyable (YES tokens = USDC of cover). */
+const BUY_CHECK_TOKENS = 5; // pm-AMM deposit needs well over the 200k default
 
 /**
  * Wraps the SDK's `BackstopClient` into the keeper's narrower `KeeperClient`. Adds the three things
@@ -101,6 +103,27 @@ export function adaptClient(client: BackstopClient): KeeperClient {
     },
     fetchPlanHoldings: (plan, markets) => fetchPlanHoldings(client, new PublicKey(plan.address), markets),
     payoutPlan: (plan, pm, tokens) => payoutPlan(client, plan, pm, BigInt(Math.round(tokens * USDC_UNIT))),
+    buyCheck: async (pmMarket) => {
+      const market = (await client.fetchTouchMarkets()).find((m) => m.pmMarket === pmMarket.toBase58());
+      if (!market) return "other";
+      let ixs;
+      try {
+        ixs = await client.buyCoverInstructions(await client.quoteCover(market, BUY_CHECK_TOKENS), 500, { autoPayout: false });
+      } catch {
+        return "other"; // no quote (no liquidity): nothing a top-up can fix
+      }
+      const { blockhash } = await client.connection.getLatestBlockhash("confirmed");
+      const tx = new Transaction({ feePayer: client.wallet.publicKey, blockhash, lastValidBlockHeight: 0 }).add(...ixs);
+      const sim = await client.connection.simulateTransaction(await client.wallet.signTransaction(tx));
+      if (!sim.value.err) return "ok";
+      return (sim.value.logs ?? []).some((l) => l.includes("InsufficientVault")) ? "insolvent" : "other";
+    },
+    topUpPool: async (pmMarket, usdc) => {
+      const pm = await client.pm();
+      const { collateralMint } = await client.fetchConfig();
+      const from = getAssociatedTokenAddressSync(collateralMint, client.wallet.publicKey);
+      return client.sendTx([createTransferInstruction(from, pm.marketVault(pmMarket), client.wallet.publicKey, Math.round(usdc * USDC_UNIT))]);
+    },
     // The SDK has no allocation read, so decode the `["alloc", pm_market]` PDA here.
     fetchAllocation: async (pmMarket) => {
       const info = await client.connection.getAccountInfo(allocationPda(pmMarket, client.programId), "confirmed");

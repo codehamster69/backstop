@@ -33,6 +33,8 @@ export interface KeeperConfig {
   demoLineUsdc: number;
   /** pm-AMM devnet mUSDC faucet (1,000 per wallet per hour). When set, the keeper tops itself up before seeding a demo line. */
   musdcFaucetUrl: string;
+  /** Rungs whose fair seed price is below this (bps) are not listed (HW02). 0 = no floor. */
+  minSeedPriceBps: number;
   /** Smallest time-to-expiry (seconds) a new ladder may have. */
   minLeadSecs: number;
   /** Do not top up markets that expire sooner than this. */
@@ -96,6 +98,10 @@ export interface KeeperClient {
   fetchPlanHoldings?(plan: import("@backstop/sdk").PlanView, markets: TouchMarketView[]): Promise<{ market: TouchMarketView; tokens: number }[]>;
   /** Pays `tokens` of the plan's touched YES to the plan owner. */
   payoutPlan?(plan: import("@backstop/sdk").PlanView, pmMarket: PublicKey, tokens: number): Promise<string>;
+  /** HW02: simulates a small cover buy from the keeper wallet; "insolvent" when pm-AMM's solvency guard rejects it. */
+  buyCheck?(pmMarket: PublicKey): Promise<"ok" | "insolvent" | "other">;
+  /** HW02: transfers `usdc` from the keeper wallet into the pm-AMM market's vault (solvency cushion). */
+  topUpPool?(pmMarket: PublicKey, usdc: number): Promise<string>;
   /** Optional: null when the vault has no allocation for this market. Absent until the SDK offers it. */
   fetchAllocation?(pmMarket: PublicKey): Promise<{ settled: boolean } | null>;
 }
@@ -139,6 +145,8 @@ export interface Logger {
 export interface KeeperState {
   /** TouchMarket address -> last scanned unix second, for `catchUp`. */
   scanned: Map<string, number>;
+  /** Unix seconds of the last keepBuyable sweep (memory only). */
+  lastBuyableCheck?: number;
   /** Resolved markets whose vault allocation is settled or absent (memory only). */
   settled?: Set<string>;
   /** Unix seconds of the last faucet request (memory only). */
