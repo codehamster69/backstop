@@ -1,0 +1,19 @@
+{
+  "since": "2026-12-01T13:30:00Z",
+  "writtenAt": "2026-12-02T20:18:11.438Z",
+  "before": {
+    "swaps": 67,
+    "buys": 51,
+    "sells": 16,
+    "volumeUsd": 543.29,
+    "feesUsd": 10.87,
+    "wallets": 12,
+    "ourWallets": 8,
+    "outsideWallets": 4,
+    "swapsExcludingOurs": 11,
+    "claims": 2,
+    "claimedUsd": 23,
+    "markets": 184,
+    "touchesPaid": 2
+  }
+}
