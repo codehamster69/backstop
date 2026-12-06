@@ -2,7 +2,7 @@
 // Set NEXT_PUBLIC_RPC_URL=/api/rpc; upstreams are PROOF_RPC_URL (comma list), then the public devnet RPC.
 import { devnetRpcUrls } from "@/lib/priceFallback";
 import { CLUSTER } from "@/lib/config";
-import { allowed } from "@/lib/rpcProxy";
+import { allowed, lacksHistory } from "@/lib/rpcProxy";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +19,22 @@ export async function POST(req: Request): Promise<Response> {
   }
   if (!allowed(body)) return Response.json({ error: "method not allowed" }, { status: 403 });
   let last: Response | null = null;
+  let fallback: string | null = null;
   for (const url of devnetRpcUrls()) {
     try {
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: text, cache: "no-store" });
-      if (r.ok) return new Response(await r.text(), { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      if (r.ok) {
+        const out = await r.text();
+        // FN01: a node without transaction history answers 200 with a JSON-RPC error; try the next upstream instead.
+        if (!lacksHistory(out)) return new Response(out, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+        fallback ??= out;
+        continue;
+      }
       last = r;
     } catch {
       // next upstream
     }
   }
+  if (fallback) return new Response(fallback, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   return Response.json({ error: "all upstream RPCs failed" }, { status: last?.status === 429 ? 429 : 502 });
 }
