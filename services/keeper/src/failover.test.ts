@@ -88,6 +88,21 @@ describe("rpcFailover", () => {
     expect(f.mock.calls.slice(calls).map((c) => c[0])).toEqual([B]);
   });
 
+  it("hands back an unread body after checking it, so the caller can read it once (FN02 'Body already been read')", async () => {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, result: { value: 5 } });
+    const f = vi.fn(async () => new Response(body, { status: 200, headers: { "content-type": "application/json" } }));
+    const rpc = rpcFailover([A, B], { fetchFn: f as never });
+    const res = await rpc.fetch("x", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [] }) });
+    expect(res.bodyUsed).toBe(false);
+    expect(await res.json()).toEqual({ jsonrpc: "2.0", id: 1, result: { value: 5 } });
+    // A large result and a body-less status pass through as well.
+    const big = "x".repeat(10_000);
+    const g = vi.fn(async (_u: string, init: RequestInit) => (String(init.body).includes("big") ? new Response(big, { status: 200 }) : new Response(null, { status: 204 })));
+    const rpc2 = rpcFailover([A, B], { fetchFn: g as never });
+    expect(await (await rpc2.fetch("x", { method: "POST", body: '{"method":"big"}' })).text()).toBe(big);
+    expect((await rpc2.fetch("x", { method: "POST", body: '{"method":"none"}' })).status).toBe(204);
+  });
+
   it("never exposes the query string (API key) in labels", () => {
     expect(rpcLabel(A)).toBe("primary.example");
     expect(rpcUrlsFromEnv({ RPC_URLS: `${A}, ${B}` })).toEqual([A, B]);

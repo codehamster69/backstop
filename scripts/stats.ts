@@ -6,7 +6,7 @@
 import { BackstopClient, BACKSTOP_PROGRAM_ID, PM_AMM_PROGRAM_ID } from "@backstop/sdk";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import fs from "node:fs";
-import { loadFactsCache, saveFactsCache, scanUsage, summarizeEvents, type WindowUsage } from "../apps/web/lib/usage.js";
+import { loadFactsCache, saveFactsCache, scanUsage, summarizeEvents, type WindowUsage } from "@backstop/sdk/usage";
 
 const DEVNET_URL = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const MAINNET_URL = process.env.MAINNET_RPC_URL ?? "https://api.mainnet-beta.solana.com";

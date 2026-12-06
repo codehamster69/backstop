@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeEvents, type UsageEvent } from "./usage";
+import { summarizeActivity, summarizeEvents, type ActivityEvent, type UsageEvent } from "./usage";
 
 const SINCE = Date.parse("2026-12-01T13:30:00Z") / 1000;
 const swap = (at: number | null, signer: string, usdc: number, buy = true): UsageEvent => ({ sig: `${signer}${at}`, at, signer, kind: "swap", usdcLeg: usdc * 1e6, buy, claimUsd: 0 });
@@ -35,5 +35,23 @@ describe("summarizeEvents time split", () => {
   });
   it("unbounded window counts everything including events without a time", () => {
     expect(summarizeEvents(events, ours, null, null).swaps).toBe(5);
+  });
+});
+
+describe("summarizeActivity", () => {
+  const act = (at: number | null, name: ActivityEvent["name"], amountUsd = 0): ActivityEvent => ({ sig: `${name}${at}`, at, signer: "k", name, amountUsd });
+  it("counts plans, renewals, touches and instant payouts inside the window only", () => {
+    const evs = [
+      act(SINCE - 1, "open_plan"),
+      act(SINCE, "open_plan"),
+      act(SINCE + 5, "renew_cover"),
+      act(SINCE + 6, "renew_cover"),
+      act(SINCE + 7, "record_touch"),
+      act(SINCE + 8, "payout", 12.5),
+      act(SINCE + 9, "payout_plan", 7.25),
+      act(null, "renew_cover"), // no block time: never "during"
+      act(SINCE + 10, "collect_payout"), // not a counted kind
+    ];
+    expect(summarizeActivity(evs, SINCE, null)).toEqual({ plansOpened: 1, renewals: 2, touchesRecorded: 1, instantPayouts: 2, instantPayoutUsd: 19.75 });
   });
 });

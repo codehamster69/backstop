@@ -39,3 +39,4 @@ Rules for this file: one row per merged change, dates in UTC as they really happ
 ## HW05: public Telegram touch feed, built Dec 1, 2026
 
 Keeper job `publishFeed` and a payout hook (`services/keeper/src/feed.ts`) post each touch, payout and resolution to a public channel. Off until `TELEGRAM_BOT_TOKEN` and `TELEGRAM_FEED_CHANNEL` are set. PR #67.
+- FN02 (Dec 6): live proof page. The keeper counts the hackathon window every 30 minutes (`snapshotStats`, served at its `GET /stats`) and the site shows it at `/proof`, split before and during, with an explorer link per action and the asset feed status. Also fixes the `renewPlans: Body is unusable` error (the RPC failover wrapper now reads each response once). Counting code moved to `@backstop/sdk/usage`, shared with `scripts/stats.ts`.

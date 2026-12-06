@@ -9,7 +9,7 @@ import { defineConfig } from "tsup";
 //   rewritten to a default import plus destructuring.
 export default defineConfig([
   {
-    entry: ["src/index.ts"],
+    entry: { index: "src/index.ts", usage: "src/usage.ts" },
     format: ["cjs"],
     dts: true,
     sourcemap: true,
@@ -18,7 +18,7 @@ export default defineConfig([
     outExtension: () => ({ js: ".cjs" }),
   },
   {
-    entry: ["src/index.ts"],
+    entry: { index: "src/index.ts", usage: "src/usage.ts" },
     format: ["esm"],
     dts: true,
     sourcemap: true,

@@ -60,16 +60,23 @@ function methodOf(init?: RequestInit): string {
   }
 }
 
-async function unsupportedCode(res: Response): Promise<number | null> {
-  // Error bodies are tiny; do not clone and parse large results.
-  const len = Number(res.headers.get("content-length") ?? "0");
-  if (len > 4096) return null;
+/**
+ * Reads the body once and hands back a fresh, unread Response with the same content plus the JSON-RPC error
+ * code, if any. The caller returns the new Response to web3.js, so nothing ever reads or clones the same body
+ * twice (FN02: "Body is unusable: Body has already been read" came from the clone-and-read-both approach).
+ */
+async function inspect(res: Response): Promise<{ res: Response; code: number | null }> {
+  const noBody = res.status === 204 || res.status === 205 || res.status === 304;
+  const text = noBody ? "" : await res.text();
+  const fresh = new Response(noBody ? null : text, { status: res.status, statusText: res.statusText, headers: res.headers });
+  // Error bodies are tiny; do not parse large results.
+  if (text.length > 4096) return { res: fresh, code: null };
   try {
-    const j = await res.clone().json();
+    const j = JSON.parse(text);
     const code = (Array.isArray(j) ? j[0] : j)?.error?.code;
-    return typeof code === "number" && METHOD_UNSUPPORTED.has(code) ? code : null;
+    return { res: fresh, code: typeof code === "number" && METHOD_UNSUPPORTED.has(code) ? code : null };
   } catch {
-    return null;
+    return { res: fresh, code: null };
   }
 }
 
@@ -110,9 +117,11 @@ export function rpcFailover(urls: string[], opts: RpcFailoverOptions = {}): { fe
       const timer = setTimeout(() => ctl.abort(), SLOW_METHODS.has(method) ? Math.max(timeoutMs, 60_000) : timeoutMs);
       let reason: string;
       try {
-        const res = await f(urls[i]!, { ...init, signal: ctl.signal } as RequestInit);
+        let res = await f(urls[i]!, { ...init, signal: ctl.signal } as RequestInit);
         if (method && urls.length > 1 && res.ok) {
-          const code = await unsupportedCode(res);
+          const seen = await inspect(res);
+          res = seen.res;
+          const code = seen.code;
           if (code !== null) {
             state.unsupported.add(`${i}:${method}`);
             opts.onSwitch?.({ from: rpcLabel(urls[i]!), to: rpcLabel(urls[(i + 1) % urls.length]!), reason: `${method} refused (${code}), routed elsewhere` });
@@ -144,11 +153,15 @@ export function rpcFailover(urls: string[], opts: RpcFailoverOptions = {}): { fe
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), SLOW_METHODS.has(method) ? Math.max(timeoutMs, 60_000) : timeoutMs);
       try {
-        const res = await f(urls[i]!, { ...init, signal: ctl.signal } as RequestInit);
-        if (res.ok && (await unsupportedCode(res)) !== null) {
-          state.unsupported.add(`${i}:${method}`);
-          last = res;
-          continue;
+        let res = await f(urls[i]!, { ...init, signal: ctl.signal } as RequestInit);
+        if (res.ok) {
+          const seen = await inspect(res);
+          res = seen.res;
+          if (seen.code !== null) {
+            state.unsupported.add(`${i}:${method}`);
+            last = res;
+            continue;
+          }
         }
         if (!RETRYABLE(res.status)) return res;
         last = res;

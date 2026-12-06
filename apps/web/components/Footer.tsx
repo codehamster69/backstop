@@ -7,6 +7,7 @@ const LINKS: { label: string; href: string; external?: boolean }[] = [
   { label: "Risks", href: "/risks" },
   { label: "Fees", href: "/fees" },
   { label: "Terms", href: "/terms" },
+  { label: "Live proof", href: "/proof" },
   { label: "Status", href: "/status" },
   { label: "Alerts", href: "/alerts" },
   { label: "Security review", href: `${REPO}/blob/main/docs/SECURITY.md`, external: true },
