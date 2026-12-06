@@ -15,6 +15,15 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 | Vault / share mint | `FqQ6tWA3m2tJFpnoogNGC6zDFGk7TrkuXajHnviudFcb` / `DiU7HsgdQLdrpKbSyTrocQfojws8489L2mtUvEA3KNcS` |
 | Devnet collateral | pm-AMM's mock USDC `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` (test money) |
 
+## For judges
+
+- **Live site (devnet, test money):** https://backstop.hokora.xyz. **Try in one tap:** https://backstop.hokora.xyz/try (free test funds) or a cover link such as `/c/sol-daily-10x-long`.
+- **Live numbers:** `/proof` (**NOT YET BUILT**, FN02; remove this line if it does not ship). Otherwise `pnpm --filter @backstop/scripts stats`.
+- **Baseline:** the base protocol predates the hackathon. Tag `pre-hackathon` (commit `94e1179`, Nov 13); see `git diff pre-hackathon..main`.
+- **New Dec 1 to 8:** Keep me covered plans (program upgrade), cover links (Solana Actions), public Telegram feed, keeper failover on OrbitFlare, traction work. Dated list with PRs and transactions: [docs/hackathon-week.md](docs/hackathon-week.md).
+- **Assets:** SOL live; BTC when Pyth's sponsored devnet feed is fresh; ETH paused (Pyth's public Hermes needs a paid key).
+- **Devnet only.** No mainnet claim. Videos were recorded Dec 2; later features are listed above.
+
 ## Built during the hackathon
 
 Backstop existed before the hackathon: the program, SDK, keeper, web app, trial faucet and payout at the touch were built in November 2026 (everything up to git tag [`pre-hackathon`](https://github.com/codehamster69/backstop/tree/pre-hackathon), commit `94e1179`). Only work added from Dec 1 2026, 13:30 UTC is claimed here; see it with `git diff pre-hackathon..main`.
