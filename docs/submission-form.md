@@ -4,7 +4,7 @@ Hackathon: Solana "Perps and Prediction Markets", https://hackathons.solana.com/
 
 Live page read Dec 1, 2026. The form needs at least one link; every field is optional. Fields: **GitHub repository, live demo, pitch video (3 min max), technical video (5 min max), teammates (by username), up to 3 sponsor tracks.** One submission per team. Re-read the page on Dec 7 for changes.
 
-Legend: every item in the "built during the hackathon" table is merged (checked Dec 2). **FINAL PASS** = number to fill from HW06's Dec 7 snapshot. Every number comes from `scripts/stats.ts` or the chain.
+Legend: every item in the "built during the hackathon" table is merged (checked Dec 2; FN rows are **NOT YET BUILT** until their PR merges, and a row still marked so is never pasted). **FINAL PASS** = number to fill from HW06's Dec 7 snapshot. Every number comes from `scripts/stats.ts` or the chain.
 
 ## Form fields
 
@@ -60,6 +60,18 @@ Backstop is liquidation insurance for perp positions: pay a premium, and if the 
 
 Transaction links for each item (program upgrade, first plan, first keeper renewal, first Action buy) are in [hackathon-week.md](hackathon-week.md). Full diff: `git diff pre-hackathon..main`. Dec 7 final pass re-checks this list against `main` and the live site.
 
+## Description to paste (leads with the week; first pass Dec 6, final pass Dec 8 by 12:00 UTC)
+
+**Paragraph 1 (paste as is).** Backstop is liquidation insurance for perp traders: a cover pays at the moment a Pyth price touches your liquidation line, and every cover is a pm-AMM prediction market. **The base protocol was built in November, before the hackathon opened** (everything up to git tag `pre-hackathon`, commit `94e1179`; check with `git diff pre-hackathon..main`). What we added from Dec 1, 13:30 UTC to Dec 8, each with a PR or transaction link: "Keep me covered" auto-renewing plans (new on-chain `plan` module, upgraded on devnet), cover links that buy a cover in one tap from a post (Solana Actions), a public Telegram feed of touches and payouts, a keeper moved to OrbitFlare with RPC and price failover, and the traction and proof work below. NOT YET BUILT, include only if merged: live `/proof` page (FN02), "Cover my perp" Blink (FN03).
+
+**Paragraph 2: live numbers.** During the window only, split from before and never summed, straight from chain on [/proof](https://backstop.hokora.xyz/proof) (**NOT YET BUILT**; until it ships use `scripts/stats.ts --during-only`). **FINAL PASS Dec 8:** swaps ___, volume $___, fees $___, wallets confirmed outside ___ (our wallets excluded via `docs/self-wallets.txt`), plans ___, renewals ___, touches paid ___. Devnet, test money, by choice.
+
+**Paragraph 3: the protocol.** Use the "Short description" below.
+
+**Assets, said plainly (add under the protocol paragraph).** SOL covers are live. BTC runs whenever Pyth's sponsored devnet feed is fresh. ETH is paused: Pyth's public Hermes now requires a paid key, and there is no free Pyth source we could add safely without a program change this late. Prices come from Pyth only. RPC: OrbitFlare (primary) and Helius (failover).
+
+**Videos (paste under the links).** "Both videos were recorded Dec 2. Features shipped after that, and the live numbers, are linked in this description and on the site; they are not in the videos." The videos show: Keep me covered, cover links, the Telegram feed, keeper failover, and the November pay-at-touch footage (labelled base). They do not show `/proof` or the Cover my perp Blink.
+
 ## Short description (about 100 words)
 
 A 20x SOL long was wicked to liquidation on 28 of the last 180 days, and on 13 of them the price was back within an hour. Nothing sells protection against that. Backstop does. A cover is the YES token of a binary pm-AMM market that pays 1 USDC if a Pyth price touches a barrier near your liquidation price before expiry. Our program creates the market, is its only resolver, and resolves it from a verified Pyth price. The touch is latched, so the vault pays holders at the touch from a liquid reserve. Underwriters fund markets through a vault. Devnet only, test money, by choice. Extends a November base; the hackathon additions are listed above.
@@ -81,9 +93,9 @@ A cover is a pm-AMM YES token on a market created and resolved by the Backstop p
 
 See [why-pm-amm.md](why-pm-amm.md). A time-decaying pm-AMM pool quotes a touch cover at any barrier and expiry without a market maker; Backstop adds trustless oracle resolution and routes the creator half of swap fees to a vault, and pays at the touch around pm-AMM's no-early-resolution rule.
 
-Traction, reported in two separate parts and never summed:
-- **Before the window (to Dec 1 13:30 UTC):** 66 to 68 swaps, about $538 volume, 0 confirmed outside wallets (4 unattributed wallets, not counted). Source: [traction-log.md](traction-log.md), Dec 1 18:04 snapshot.
-- **During the window (Dec 1 13:30 to Dec 2 UTC, Dec 1 18:04 snapshot):** 1 to 3 swaps, $10 to $25, 0 confirmed outside wallets (2 unattributed). **FINAL PASS Dec 7:** refresh from HW06's latest snapshot, outside wallets counted only with confirmation (`docs/self-wallets.txt` excludes ours), plus the five moments with explorer links.
+Traction, **during the window first**, reported in two separate parts and never summed:
+- **During the window (Dec 1 13:30 UTC to Dec 8):** Dec 1 18:04 snapshot was 1 to 3 swaps, $10 to $25, 0 confirmed outside wallets (2 unattributed). **FINAL PASS Dec 8:** replace with the latest from `/proof` or `stats --during-only` and FN01's snapshot (outside wallets counted only with confirmation; ours excluded by `docs/self-wallets.txt`), plus the five moments with explorer links.
+- **Before the window (to Dec 1 13:30 UTC, November work):** 66 to 68 swaps, about $538 volume, 0 confirmed outside wallets (4 unattributed, not counted). Source: [traction-log.md](traction-log.md).
 
 ## What is built
 
@@ -113,7 +125,7 @@ Anchor 1.0.1, Solana 3.0.14, Rust, TypeScript, pnpm workspaces, Next.js, three.j
 
 ## Credits
 
-pm-AMM (MIT), Pyth, Jupiter Perps (read only), Metaplex Token Metadata, OrbitFlare (primary RPC, free hackathon plan) and Helius (failover RPC for the keeper and the site proxy, hackathon Developer plan, live Dec 2).
+pm-AMM (MIT), Pyth, Jupiter Perps (read only), Metaplex Token Metadata, OrbitFlare (primary RPC, free hackathon plan; thank you) and Helius (failover RPC for the keeper and the site proxy, hackathon Developer plan, live Dec 2).
 
 ## What Rohan has to do (three things)
 
