@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { marketName } from "@backstop/core";
 import type { TouchMarketView } from "@backstop/core";
 import { useApp } from "@/components/Providers";
@@ -199,6 +200,10 @@ export default function StatusPage() {
         )}
         {markets.error && <div className="mt-4"><ErrorNote message={markets.error} /></div>}
       </section>
+
+      <p className="text-mist">
+        Want the numbers behind the submission? <Link href="/proof" className="underline underline-offset-[3px] hover:text-bone">Live proof</Link> counts swaps, plans, renewals and payouts straight from the chain.
+      </p>
     </div>
   );
 }

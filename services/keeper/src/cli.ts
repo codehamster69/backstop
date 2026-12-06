@@ -2,6 +2,7 @@
 import { buildDeps } from "./runtime.js";
 import { tick } from "./tick.js";
 import { HealthTracker, LOW_SOL, startHealthServer } from "./health.js";
+import { statsFromEnv } from "./stats.js";
 import { DEFAULT_UPTIME_SINCE, UptimeLog } from "./uptime.js";
 
 const LOOP_MS = 20_000;
@@ -34,6 +35,7 @@ async function main() {
   const uptime = new UptimeLog(Number(process.env.UPTIME_SINCE || DEFAULT_UPTIME_SINCE), uptimeFile);
   const tracker = new HealthTracker(deps.now(), uptime, !!uptimeFile);
   deps.state.health = tracker;
+  deps.stats = statsFromEnv(process.env, { prices: deps.prices, assets: deps.config.assets, walletAddress: deps.walletAddress, now: deps.now, log: deps.log });
   const port = Number(process.env.PORT || process.env.HEALTH_PORT || 0);
   if (port) {
     startHealthServer(port, {
@@ -46,6 +48,7 @@ async function main() {
       log: deps.log,
       sources: deps.sources,
       alerts: deps.alerts,
+      stats: deps.stats,
     });
     deps.log.info("health endpoint listening", { port });
   }

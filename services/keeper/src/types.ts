@@ -173,6 +173,8 @@ export interface KeeperDeps {
   feed?: import("./feed.js").FeedSink | null;
   /** Personal Telegram alerts; absent when TELEGRAM_BOT_TOKEN is not set. */
   alerts?: import("./alerts/service.js").AlertsService | null;
+  /** FN02: hackathon-window numbers behind the site's /proof page; absent for one-off ticks and when STATS_ENABLED=0. */
+  stats?: import("./stats.js").StatsService | null;
   /** Keeper wallet address, shown by /health. */
   walletAddress?: string;
   /** Live RPC and price-source state, shown by /health (HW02). */

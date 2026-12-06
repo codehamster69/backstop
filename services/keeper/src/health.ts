@@ -104,6 +104,8 @@ export interface HealthEnv {
   log: Logger;
   sources?: KeeperDeps["sources"];
   alerts?: KeeperDeps["alerts"];
+  /** FN02: serves GET /stats. */
+  stats?: KeeperDeps["stats"];
 }
 
 export async function snapshot(env: HealthEnv): Promise<HealthSnapshot> {
@@ -157,6 +159,17 @@ export function startHealthServer(port: number, env: HealthEnv): http.Server {
   const server = http.createServer(async (req, res) => {
     if (env.alerts && req.url?.startsWith("/alerts")) {
       await serveAlerts(env, req, res);
+      return;
+    }
+    if (env.stats && req.url?.split("?")[0] === "/stats") {
+      // Public, read-only numbers: any origin may read them.
+      const headers = { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" };
+      if (req.method === "OPTIONS") res.writeHead(204, { ...headers, "access-control-allow-methods": "GET" }).end();
+      else if (req.method !== "GET") res.writeHead(405, headers).end();
+      else {
+        const r = env.stats.latest();
+        res.writeHead(r ? 200 : 503, headers).end(JSON.stringify(r ?? { error: "stats not ready yet" }));
+      }
       return;
     }
     if (req.method !== "GET" || (req.url !== "/health" && req.url !== "/")) {
