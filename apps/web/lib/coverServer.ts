@@ -5,11 +5,14 @@ import type { TouchMarketView } from "@backstop/core";
 import { CLUSTER } from "./config";
 import { PYTH_FEEDS } from "./pythFeeds";
 import { parseDailySlug, resolveDaily } from "./coverAction";
+import { devnetRpcUrls } from "./priceFallback";
 
 const DEFAULT_RPC = { devnet: "https://api.devnet.solana.com", "mainnet-beta": "https://api.mainnet-beta.solana.com" };
 
 export function serverConnection(): Connection {
-  return new Connection(process.env.PROOF_RPC_URL || process.env.NEXT_PUBLIC_RPC_URL || DEFAULT_RPC[CLUSTER], "confirmed");
+  // FN01: PROOF_RPC_URL may be a comma list (HW02); the raw value is not a URL, which made every cover link answer 502.
+  if (CLUSTER === "devnet") return new Connection(devnetRpcUrls()[0]!, "confirmed");
+  return new Connection(process.env.PROOF_RPC_URL?.split(",")[0]?.trim() || process.env.NEXT_PUBLIC_RPC_URL || DEFAULT_RPC[CLUSTER], "confirmed");
 }
 
 export function clientFor(conn: Connection, owner: PublicKey) {
