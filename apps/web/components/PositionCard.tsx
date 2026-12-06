@@ -199,7 +199,7 @@ export function PositionCard({
   const fresh = quote != null && quote.tokens === tokens;
   const dist = liqDistance(pos, spot);
   const barrierGap = market ? Math.abs(distanceFrac(market.barrier, pos.liqPrice)) : 0;
-  const sideLabel = `${pos.side === "long" ? "Long" : "Short"} ${pos.leverage}x`;
+  const sideLabel = `${pos.side === "long" ? "Long" : "Short"} ${Math.round(pos.leverage * 10) / 10}x`;
   const sliderId = `cov-${pos.entryPrice}-${pos.liqPrice}`;
 
   async function protect() {
