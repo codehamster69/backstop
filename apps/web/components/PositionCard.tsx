@@ -13,6 +13,7 @@ import { useTickClass } from "./feedback";
 import { AutoPayoutOption, PAYOUT_FOOTNOTE } from "./AutoPayout";
 import { INSTANT_PAYOUT } from "@/lib/instantPayout";
 import { TxButton } from "./TxButton";
+import { CopyLink } from "./ShareCoverLink";
 import { useApp } from "./Providers";
 import { AssetIcon, ErrorNote, ExplorerLink, SlippageControl, Spinner, TxStatus, DevnetWalletNote } from "./ui";
 
@@ -129,11 +130,14 @@ export function PositionCard({
   markets,
   spot,
   onRemove,
+  wallet,
 }: {
   pos: PerpPosition;
   markets: TouchMarketView[];
   spot: number;
   onRemove?: () => void;
+  /** Owner of a Jupiter position; shows a "Share cover-my-perp link" (the Blink at /perp/<wallet>). */
+  wallet?: string;
 }) {
   const { account, data, slippageBps } = useApp();
   const now = useNow(1000);
@@ -250,6 +254,12 @@ export function PositionCard({
             </div>
           ))}
         </div>
+
+        {pos.venue === "jupiter" && wallet && (
+          <div className="-mt-2 mb-4">
+            <CopyLink path={`/perp/${wallet}`} label="Share cover-my-perp link" />
+          </div>
+        )}
 
         <PriceRail pos={pos} spot={spot} barrier={market?.barrier ?? null} coveragePct={coveragePct} />
         {dist <= 0 && (

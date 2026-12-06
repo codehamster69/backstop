@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import type { PerpPosition } from "@backstop/core";
 import { ManualForm } from "@/components/ManualForm";
@@ -50,8 +50,18 @@ export default function ProtectPage() {
     { poll: false },
   );
 
-  async function loadPasted() {
-    const a = pasteInput.trim();
+  // `/?wallet=<address>` (from a cover-my-perp link) opens the paste tab on that wallet.
+  useEffect(() => {
+    const w = new URLSearchParams(window.location.search).get("wallet")?.trim();
+    if (w && validAddress(w)) {
+      setTab("paste");
+      setPasteInput(w);
+      void loadPasted(w);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function loadPasted(input?: string) {
+    const a = (input ?? pasteInput).trim();
     setPasteError(null);
     setPasted(null);
     if (!validAddress(a)) return setPasteError("That does not look like a Solana address. Paste a base58 wallet address.");
@@ -82,7 +92,7 @@ export default function ProtectPage() {
     </button>
   );
 
-  function cards(list: PerpPosition[], removable?: boolean) {
+  function cards(list: PerpPosition[], removable?: boolean, wallet?: string) {
     if (!ready) return <Skeleton className="h-[420px]" />;
     return (
       <div className="space-y-4">
@@ -92,6 +102,7 @@ export default function ProtectPage() {
             pos={p}
             markets={markets.data!}
             spot={spots.data![p.asset]}
+            wallet={wallet}
             onRemove={removable ? () => setManual((m) => m.filter((_, j) => j !== i)) : undefined}
           />
         ))}
@@ -152,7 +163,7 @@ export default function ProtectPage() {
           ) : (walletPositions.data ?? []).length === 0 ? (
             <EmptyPositions onManual={() => setTab("manual")} />
           ) : (
-            cards(walletPositions.data!)
+            cards(walletPositions.data!, false, account.address ?? undefined)
           )}
         </section>
       )}
@@ -172,7 +183,7 @@ export default function ProtectPage() {
                 spellCheck={false}
                 data-testid="paste-input"
               />
-              <button className="btn-primary shrink-0" onClick={loadPasted} disabled={pasteBusy || !pasteInput.trim()} data-testid="paste-load">
+              <button className="btn-primary shrink-0" onClick={() => loadPasted()} disabled={pasteBusy || !pasteInput.trim()} data-testid="paste-load">
                 {pasteBusy && <Spinner />} Load positions
               </button>
             </div>
@@ -184,7 +195,7 @@ export default function ProtectPage() {
             </p>
             {pasteError && <ErrorNote message={pasteError} />}
           </div>
-          {pasted && (pasted.positions.length === 0 ? <EmptyPositions onManual={() => setTab("manual")} address={pasted.address} /> : cards(pasted.positions))}
+          {pasted && (pasted.positions.length === 0 ? <EmptyPositions onManual={() => setTab("manual")} address={pasted.address} /> : cards(pasted.positions, false, pasted.address))}
         </section>
       )}
 
