@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { CLUSTER } from "@/lib/config";
 import { DEFAULT_LIMITS, FAUCET_WINDOW_SECS, REFUSAL_TEXT, claimMemo, decide, parseClaim, waitText, type Claim } from "@/lib/faucet";
-import { devnetRpcUrls } from "@/lib/priceFallback";
+import { devnetRpcUrls, withRpcFailover } from "@/lib/priceFallback";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -49,8 +49,10 @@ function ipHashOf(req: Request): string {
   return createHash("sha256").update(`${process.env.FAUCET_SALT ?? "backstop"}:${ip}`).digest("hex").slice(0, 10);
 }
 
-async function history(conn: Connection, key: PublicKey, now: number): Promise<Claim[]> {
-  const sigs = await conn.getSignaturesForAddress(key, { limit: 1000 }, "confirmed");
+// FN01: the first RPC (OrbitFlare) has no transaction history, so reading claims from the memos failed and /try was down.
+// History reads go through the failover list (history-capable public devnet RPC last).
+async function history(_conn: Connection, key: PublicKey, now: number): Promise<Claim[]> {
+  const sigs = await withRpcFailover(devnetRpcUrls(), (c) => c.getSignaturesForAddress(key, { limit: 1000 }, "confirmed"));
   const out: Claim[] = [];
   for (const s of sigs) {
     if (s.err || !s.blockTime || now - s.blockTime >= FAUCET_WINDOW_SECS) continue;
