@@ -113,7 +113,7 @@ function Report({ r, now }: { r: StatsReport; now: number }) {
           <div>
             <h2 className="t-title" style={{ fontSize: 26 }}>Price feeds</h2>
             <ul className="mt-3">{r.assets.length ? r.assets.map((a) => <AssetRow key={a.asset} a={a} />) : <li className="text-mist">Not read at the last count.</li>}</ul>
-            <p className="mt-2 text-[13px] text-mist">Pyth now needs a paid key for its public price service, so the keeper uses Pyth&rsquo;s free sponsored feeds on devnet. A paused asset lists no new markets until its feed is fresh again.</p>
+            <p className="mt-2 text-[13px] text-mist">Pyth now needs a paid key for its public price service, so the keeper uses Pyth&rsquo;s free sponsored feeds on devnet. &ldquo;Live&rdquo; means the feed updated within the last 5 minutes; the keeper lists new markets only while it is under 75 seconds old, so a feed can be live here and briefly skip a listing.</p>
           </div>
         </div>
       </section>

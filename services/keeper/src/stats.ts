@@ -20,6 +20,7 @@ import {
   type WindowUsage,
 } from "@backstop/sdk/usage";
 import { isUnavailable } from "./hermes.js";
+import { OnChainPrices } from "./prices.js";
 import type { Asset, Logger, PriceSource } from "./types.js";
 
 const TREASURY = "AQyooiXua88P6PH1VhLm1FVfpzgUTBTFS3RZmSER8yZj"; // trial faucet treasury
@@ -267,6 +268,15 @@ export function statsFromEnv(
     cacheDir: dataDir,
     now: deps.now,
     log: deps.log,
-    assets: assetStatuses(deps.prices, deps.assets, deps.now),
+    // The page shows the sponsored feed's real age: "live" up to 5 minutes, not the keeper's stricter 75 s market-creation limit,
+    // which flickers when the feed updates about once a minute.
+    assets: assetStatuses(
+      new OnChainPrices(async (k) => {
+        const info = await conn.getAccountInfo(k, "confirmed");
+        return info && { owner: info.owner, data: info.data };
+      }, deps.now, 300),
+      deps.assets,
+      deps.now,
+    ),
   });
 }
