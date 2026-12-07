@@ -17,7 +17,7 @@ Paste your wallet, get a cover offer on the line just inside your liquidation pr
 ## 3. No new feature version (fallback)
 Day 7 of the hackathon. Yesterday: [N] new swaps, [N] outside wallets, and what people told me: [one quote, exactly as written]. Still looking for people to buy one test cover: https://backstop.hokora.xyz/try (devnet, test money).
 
-## 4. Telegram groups (pm-AMM / Spark, Superteam, a dev group)
+## 4. Telegram groups and X replies (pm-AMM / Spark chat; the Telegram and Reddit links on https://solana.com/community; Superteam is no longer on Discord)
 > Last call for feedback before submissions close tomorrow: I would like five more people to buy one test cover on today's SOL line (devnet, test money, one tap): https://backstop.hokora.xyz/try. Every touch and payout posts to https://t.me/backstopsol. If something breaks, tell me what you saw and I fix it today.
 
 ## 5. Pin in @backstopsol (you are admin)
