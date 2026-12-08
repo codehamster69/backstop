@@ -18,10 +18,10 @@ Built for the Solana "Perps and Prediction Markets" hackathon (main track and th
 ## For judges
 
 - **Live site (devnet, test money):** https://backstop.hokora.xyz. **Try in one tap:** https://backstop.hokora.xyz/try (free test funds) or a cover link such as `/c/sol-daily-10x-long`.
-- **Live numbers:** `/proof` (**NOT YET BUILT**, FN02; remove this line if it does not ship). Otherwise `pnpm --filter @backstop/scripts stats`.
+- **Live numbers:** https://backstop.hokora.xyz/proof (counted from chain, before and during split, an explorer link per action).
 - **Baseline:** the base protocol predates the hackathon. Tag `pre-hackathon` (commit `94e1179`, Nov 13); see `git diff pre-hackathon..main`.
-- **New Dec 1 to 8:** Keep me covered plans (program upgrade), cover links (Solana Actions), public Telegram feed, keeper failover on OrbitFlare, traction work. Dated list with PRs and transactions: [docs/hackathon-week.md](docs/hackathon-week.md).
-- **Assets:** SOL live; BTC when Pyth's sponsored devnet feed is fresh; ETH paused (Pyth's public Hermes needs a paid key).
+- **New Dec 1 to 8:** Keep me covered plans (program upgrade), cover links and a Cover my perp Blink (Solana Actions), public Telegram feed, keeper failover on OrbitFlare, the /proof page. Dated list with PRs and transactions: [docs/hackathon-week.md](docs/hackathon-week.md).
+- **Assets:** SOL, BTC and ETH price live from Pyth's sponsored devnet feeds (public Hermes needs a paid key); a stale feed pauses listing.
 - **Devnet only.** No mainnet claim. Videos were recorded Dec 2; later features are listed above.
 
 ## Built during the hackathon
@@ -30,7 +30,6 @@ Backstop existed before the hackathon: the program, SDK, keeper, web app, trial 
 
 - Full dated list with PRs and on-chain links: [docs/hackathon-week.md](docs/hackathon-week.md)
 - Traction is reported in two blocks, before and during the hackathon, by `pnpm --filter @backstop/scripts stats` (never summed).
-- <!-- HW07 fills this list on Dec 7 with what was actually built and merged. Do not list unbuilt work. -->
 
 ## The pitch
 

@@ -4,7 +4,7 @@ Backstop sells a cover that pays 1 USDC if a Pyth price touches a barrier before
 
 ## 1. Traction
 
-**During the hackathon window (Dec 1 13:30 UTC onward) comes first and is never summed with the November figures below.** FINAL PASS Dec 8: fill from `/proof` or `stats --during-only` (see [submission-form.md](submission-form.md)). The table below is the November baseline.
+**During the hackathon window (Dec 1 13:30 UTC onward) comes first and is never summed with the November figures below.** From [/proof](https://backstop.hokora.xyz/proof), Dec 8 06:38 UTC: 21 swaps, $69.26 volume, $1.39 fees (creator half about $0.70), 8 swaps from 6 wallets not in our project list (unverified, not claimed as independent users), 1 payout at the touch ($49.99). The table below is the November baseline.
 
 Baseline facts as of Nov 11, 2026 (snapshot: [stats-snapshot.txt](stats-snapshot.txt), from `scripts/stats.ts`):
 
