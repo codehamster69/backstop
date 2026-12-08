@@ -17,3 +17,13 @@ describe("browser RPC proxy", () => {
     expect(rpcWsEndpoint("https://rpc.example")).toBeUndefined();
   });
 });
+
+import { lacksHistory } from "./rpcProxy";
+describe("lacksHistory", () => {
+  it("detects the no-history error, single and batch", () => {
+    expect(lacksHistory('{"jsonrpc":"2.0","error":{"code":-32011,"message":"x"},"id":1}')).toBe(true);
+    expect(lacksHistory('[{"result":1},{"error":{"code":-32011}}]')).toBe(true);
+    expect(lacksHistory('{"result":[]}')).toBe(false);
+    expect(lacksHistory("nope")).toBe(false);
+  });
+});
