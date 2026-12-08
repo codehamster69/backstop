@@ -4,13 +4,13 @@ Hackathon: Solana "Perps and Prediction Markets", https://hackathons.solana.com/
 
 Live page read Dec 1, 2026. The form needs at least one link; every field is optional. Fields: **GitHub repository, live demo, pitch video (3 min max), technical video (5 min max), teammates (by username), up to 3 sponsor tracks.** One submission per team. Re-read the page on Dec 7 for changes.
 
-Legend: every item in the "built during the hackathon" table is merged (checked Dec 2; FN rows are **NOT YET BUILT** until their PR merges, and a row still marked so is never pasted). **FINAL PASS** = number to fill from HW06's Dec 7 snapshot. Every number comes from `scripts/stats.ts` or the chain.
+Legend: every item in the "built during the hackathon" table is merged (checked Dec 2; FN items are merged and live, checked Dec 8). **FINAL PASS** = number to fill from HW06's Dec 7 snapshot. Every number comes from `scripts/stats.ts` or the chain.
 
 ## Form fields
 
 | Field | Answer |
 |---|---|
-| Repository | https://github.com/codehamster69/backstop (must be public at submit; check Dec 7) |
+| Repository | https://github.com/codehamster69/backstop (public, checked Dec 8) |
 | Live demo | https://backstop.hokora.xyz (devnet, test funds; free test funds at /try) |
 | Pitch video (3 min) | https://youtu.be/tiB_qwd3Qgc (title resolves publicly, Dec 2) |
 | Technical video (5 min) | https://youtu.be/exXWWJcE4Ak (title resolves publicly, Dec 2) |
@@ -55,22 +55,27 @@ Backstop is liquidation insurance for perp positions: pay a premium, and if the 
 | Cover links: a Solana Action (Blink) that buys a cover in one tap, plus share pages (HW03) | [#70](https://github.com/codehamster69/backstop/pull/70) |
 | Keep me covered: new `plan` program module, cover plans that renew daily inside a budget and price cap, paid at the touch; program upgraded on devnet (HW04) | [#72](https://github.com/codehamster69/backstop/pull/72), [#77](https://github.com/codehamster69/backstop/pull/77) |
 | Wick alerts: public Telegram touch and payout feed, personal alerts and `/alerts` page (HW05) | [#67](https://github.com/codehamster69/backstop/pull/67), [#81](https://github.com/codehamster69/backstop/pull/81) |
+| Live proof page `/proof` and keeper stats job (FN02) | [#90](https://github.com/codehamster69/backstop/pull/90), [#94](https://github.com/codehamster69/backstop/pull/94) |
+| "Cover my perp" Blink (FN03) | [#88](https://github.com/codehamster69/backstop/pull/88) |
+| Fixes found by the funnel check: /try faucet and cover links outage, RPC proxy failover (FN01) | [#89](https://github.com/codehamster69/backstop/pull/89), [#92](https://github.com/codehamster69/backstop/pull/92) |
 | Traction baseline and outreach wave 1 (HW06) | [#73](https://github.com/codehamster69/backstop/pull/73) |
 | Submission pack, videos (HW07) | [#66](https://github.com/codehamster69/backstop/pull/66) and follow-ups |
 
 Transaction links for each item (program upgrade, first plan, first keeper renewal, first Action buy) are in [hackathon-week.md](hackathon-week.md). Full diff: `git diff pre-hackathon..main`. Dec 7 final pass re-checks this list against `main` and the live site.
 
-## Description to paste (leads with the week; first pass Dec 6, final pass Dec 8 by 12:00 UTC)
+## Description to paste (FINAL, Dec 8; numbers from /proof read 06:38 UTC, refresh at paste time)
 
-**Paragraph 1 (paste as is).** Backstop is liquidation insurance for perp traders: a cover pays at the moment a Pyth price touches your liquidation line, and every cover is a pm-AMM prediction market. **The base protocol was built in November, before the hackathon opened** (everything up to git tag `pre-hackathon`, commit `94e1179`; check with `git diff pre-hackathon..main`). What we added from Dec 1, 13:30 UTC to Dec 8, each with a PR or transaction link: "Keep me covered" auto-renewing plans (new on-chain `plan` module, upgraded on devnet), cover links that buy a cover in one tap from a post (Solana Actions), a public Telegram feed of touches and payouts, a keeper moved to OrbitFlare with RPC and price failover, and the traction and proof work below. NOT YET BUILT, include only if merged: live `/proof` page (FN02), "Cover my perp" Blink (FN03).
+**Paragraph 1.** Backstop is liquidation insurance for perp traders: a cover pays at the moment a Pyth price touches your liquidation line, and every cover is a pm-AMM prediction market. **The base protocol was built in November, before the hackathon opened** (everything up to git tag `pre-hackathon`, commit `94e1179`; check with `git diff pre-hackathon..main`). What we added from Dec 1, 13:30 UTC to Dec 8, each with a PR or transaction link in [hackathon-week.md](https://github.com/codehamster69/backstop/blob/main/docs/hackathon-week.md): "Keep me covered" auto-renewing plans (new on-chain `plan` module, upgraded on devnet, #72, #77), cover links that buy a cover in one tap from a post (Solana Actions, #70), a "Cover my perp" Blink that reads a wallet's Jupiter Perps positions and offers cover just inside each liquidation price (#88), a public Telegram feed of touches and payouts (#67, @backstopsol), a keeper moved to OrbitFlare with RPC and price failover (#71, #78), and a live proof page that counts everything from chain (#90).
 
-**Paragraph 2: live numbers.** During the window only, split from before and never summed, straight from chain on [/proof](https://backstop.hokora.xyz/proof) (**NOT YET BUILT**; until it ships use `scripts/stats.ts --during-only`). **FINAL PASS Dec 8:** swaps ___, volume $___, fees $___, wallets confirmed outside ___ (our wallets excluded via `docs/self-wallets.txt`), plans ___, renewals ___, touches paid ___. Devnet, test money, by choice.
+**Paragraph 2: live numbers** ([backstop.hokora.xyz/proof](https://backstop.hokora.xyz/proof), counted from chain by the keeper, split at Dec 1 13:30 UTC and never summed). During the hackathon: 21 swaps (16 buys, 5 sells), $69.26 mock volume, $1.39 swap fees, 2 cover plans opened, 3 plan renewals, 33 touches recorded, 1 instant payout at the touch ($49.99). 8 of those swaps came from 6 wallets that are not in our published list of project wallets; these are unverified devnet wallets, and we do **not** claim them as confirmed independent users. Before the hackathon (November base): 67 swaps, $543.29 volume. Devnet, test money, by choice.
 
-**Paragraph 3: the protocol.** Use the "Short description" below.
+**Paragraph 3: the protocol.** A cover is the YES token of a binary pm-AMM market that pays 1 USDC if a Pyth price touches a barrier near your liquidation price before expiry. Our program creates the market, is its only resolver, and resolves it from a verified Pyth price. The touch is latched, so the vault pays holders at the touch from a liquid reserve. Underwriters fund markets through a vault. See the short description below.
 
-**Assets, said plainly (add under the protocol paragraph).** SOL covers are live. BTC runs whenever Pyth's sponsored devnet feed is fresh. ETH is paused: Pyth's public Hermes now requires a paid key, and there is no free Pyth source we could add safely without a program change this late. Prices come from Pyth only. RPC: OrbitFlare (primary) and Helius (failover).
+**Assets and infrastructure, said plainly.** SOL, BTC and ETH covers all price live on devnet from Pyth's free sponsored on-chain feeds (Pyth's public Hermes service now needs a paid key, so we do not use it); `/proof` shows each feed's age, and a feed that goes stale pauses listing rather than guessing. RPC: OrbitFlare (primary, free hackathon plan) and Helius (failover); thank you to both.
 
-**Videos (paste under the links).** "Both videos were recorded Dec 2. Features shipped after that, and the live numbers, are linked in this description and on the site; they are not in the videos." The videos show: Keep me covered, cover links, the Telegram feed, keeper failover, and the November pay-at-touch footage (labelled base). They do not show `/proof` or the Cover my perp Blink.
+**Videos (paste under the links).** "Both videos were recorded Dec 2. They show Keep me covered, cover links, the Telegram feed, keeper failover and the November pay-at-touch footage (the base). Features and numbers after Dec 2, including the Cover my perp Blink and the /proof page, are linked in this description and on the site; they are not in the videos."
+
+**Checked Dec 8 06:45 UTC:** `/proof`, `/try`, `/status`, `/plan`, `/alerts`, `/c/sol-daily-10x-long`, `/actions.json`, the cover Action endpoint, the `pre-hackathon` tag, https://t.me/backstopsol and the repo (public) all answer 200; both YouTube titles resolve (oEmbed). Keeper `/health` ok.
 
 ## Short description (about 100 words)
 
@@ -94,7 +99,7 @@ A cover is a pm-AMM YES token on a market created and resolved by the Backstop p
 See [why-pm-amm.md](why-pm-amm.md). A time-decaying pm-AMM pool quotes a touch cover at any barrier and expiry without a market maker; Backstop adds trustless oracle resolution and routes the creator half of swap fees to a vault, and pays at the touch around pm-AMM's no-early-resolution rule.
 
 Traction, **during the window first**, reported in two separate parts and never summed:
-- **During the window (Dec 1 13:30 UTC to Dec 8):** Dec 1 18:04 snapshot was 1 to 3 swaps, $10 to $25, 0 confirmed outside wallets (2 unattributed). **FINAL PASS Dec 8:** replace with the latest from `/proof` or `stats --during-only` and FN01's snapshot (outside wallets counted only with confirmation; ours excluded by `docs/self-wallets.txt`), plus the five moments with explorer links.
+- **During the window (Dec 1 13:30 UTC to Dec 8):** 21 swaps, $69.26 volume, $1.39 fees, 8 swaps from 6 wallets not in our project list (unverified, **0 confirmed independent users**). Source: [/proof](https://backstop.hokora.xyz/proof) (read Dec 8 06:38 UTC).
 - **Before the window (to Dec 1 13:30 UTC, November work):** 66 to 68 swaps, about $538 volume, 0 confirmed outside wallets (4 unattributed, not counted). Source: [traction-log.md](traction-log.md).
 
 ## What is built
@@ -118,7 +123,7 @@ Anchor 1.0.1, Solana 3.0.14, Rust, TypeScript, pnpm workspaces, Next.js, three.j
 
 - Devnet only. No real money has moved. No mainnet claim.
 - Payout at the touch depends on the vault reserve; when empty, cover pays at expiry.
-- The keeper was down Nov 16 to Dec 1; uptime is public on /status only from the fix. **FINAL PASS:** state uptime since fix.
+- The keeper was down Nov 16 to Dec 1; uptime is public on /status only from the fix; since Dec 1 it has run on OrbitFlare with failover (about 1.4% of ticks failed on RPC rate limits as of Dec 2; current numbers on /status).
 - A stolen keeper key is the largest open risk (bounded by creation guards and allocation caps).
 - pm-AMM is unaudited and upgradeable by one key we do not control.
 - The 3D hero is not confirmed on a laptop GPU.
