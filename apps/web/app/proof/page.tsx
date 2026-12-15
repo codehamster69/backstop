@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/ui";
 import { explorerTxUrl } from "@/lib/config";
-import { STALE_AFTER_SECS, loadStats, type AssetStatus, type RecentItem, type StatsReport, type Window } from "@/lib/proofStats";
+import { STALE_AFTER_SECS, loadStats, loadSnapshot, type AssetStatus, type RecentItem, type StatsReport, type Window } from "@/lib/proofStats";
 
 export const metadata: Metadata = { title: "Live proof | Backstop", description: "Every number we quote, counted from the chain by the keeper, split before and during the hackathon." };
 export const revalidate = 300;
@@ -19,8 +19,8 @@ function rows(w: Window | null): [string, string][] {
     ["Swaps (buys / sells)", w.swaps === undefined ? "n/a" : `${n(w.swaps)} (${n(w.buys)} / ${n(w.sells)})`],
     ["Volume, mock USDC", usd(w.volumeUsd)],
     ["Swap fees, mock USDC", usd(w.feesUsd)],
-    ["Wallets not ours (all wallets)", pair(w.outsideWallets, w.wallets)],
-    ["Swaps by wallets not ours", n(w.swapsExcludingOurs)],
+    ["Unattributed wallets (all wallets)", pair(w.outsideWallets, w.wallets)],
+    ["Swaps by unattributed wallets", n(w.swapsExcludingOurs)],
     ["Markets listed", n(w.markets)],
     ["Cover plans opened", n(w.plansOpened)],
     ["Plan renewals", n(w.renewals)],
@@ -62,7 +62,7 @@ function Recent({ title, items }: { title: string; items: RecentItem[] }) {
               </a>
               <span className="text-mist">
                 {i.usd !== undefined ? `${usd(i.usd)} · ` : ""}
-                {i.ours ? "ours" : "not ours"} {i.wallet}
+                {i.ours ? "ours" : "unattributed"} {i.wallet}
               </span>
             </li>
           ))}
@@ -83,15 +83,20 @@ function AssetRow({ a }: { a: AssetStatus }) {
   );
 }
 
-function Report({ r, now }: { r: StatsReport; now: number }) {
+function Report({ r, now, offline }: { r: StatsReport; now: number; offline?: boolean }) {
   const age = now - r.asOf;
   const stale = age > STALE_AFTER_SECS;
   return (
     <>
       <p className="num text-[13px] text-mist" data-testid="proof-asof">
-        Counted from the chain by the keeper at {utc(r.asOf)} ({age < 90 ? "just now" : age < 5400 ? `${Math.round(age / 60)} min ago` : `${Math.round(age / 3600)} h ago`}). Refreshed about every 30 minutes; this page reloads its copy every 5.
+        Counted from the chain by the keeper at {utc(r.asOf)} ({age < 90 ? "just now" : age < 5400 ? `${Math.round(age / 60)} min ago` : `${Math.round(age / 3600)} h ago`}). {offline ? "A fixed snapshot." : "Refreshed about every 30 minutes; this page reloads its copy every 5."}
       </p>
-      {stale && (
+      {offline && (
+        <p role="alert" className="rounded-panel border border-seam2 p-4 text-bone" data-testid="proof-snapshot">
+          The keeper&apos;s live stats feed is offline, so these are the numbers from the last full count, taken at the time above from the same chain history. Every transaction below links to the explorer. The <Link className="underline underline-offset-[3px]" href="/status">status page</Link> shows the keeper&apos;s latest on-chain activity.
+        </p>
+      )}
+      {stale && !offline && (
         <p role="alert" className="rounded-panel border border-seam2 p-4 text-bone" data-testid="proof-stale">
           These numbers are more than 2 hours old: the keeper has stopped refreshing them. Treat them as a snapshot from the time above, not as live.
         </p>
@@ -101,7 +106,7 @@ function Report({ r, now }: { r: StatsReport; now: number }) {
         <Block title={`Before ${SPLIT}`} sub={`The base built in November. A fixed count written on ${r.beforeWrittenAt ? r.beforeWrittenAt.slice(0, 10) : "Dec 2"}, never recomputed. Items marked n/a were not counted then.`} w={r.before} testId="proof-before" />
         <Block title="During the hackathon" sub={`Everything since ${SPLIT}, counted by the keeper from transaction history.`} w={r.during} testId="proof-during" />
       </div>
-      <p className="max-w-[72ch] text-[13px] text-mist">The two blocks are never added together. Wallets are labeled &ldquo;not ours&rdquo; when they are not in our published list of project wallets; devnet wallets are unverified people, and wallets funded by our free trial faucet count as not ours.</p>
+      <p className="max-w-[72ch] text-[13px] text-mist">The two blocks are never added together. Wallets are labeled &ldquo;unattributed&rdquo; when they are not in our published list of project wallets. They are not confirmed users: devnet wallets are anonymous, and wallets funded by our free trial faucet count as unattributed.</p>
 
       <section className="rounded-panel border border-seam p-6" aria-label="Vault and prices">
         <div className="grid gap-8 md:grid-cols-2">
@@ -145,11 +150,14 @@ function Report({ r, now }: { r: StatsReport; now: number }) {
 
 export default async function ProofPage() {
   const res = await loadStats();
+  const snap = res.ok ? null : loadSnapshot();
   return (
     <div className="page">
       <PageTitle title="Live proof" sub="Every figure we quote, counted from the chain, split into what existed before the hackathon and what was built during it." />
       {res.ok ? (
         <Report r={res.report} now={Math.floor(Date.now() / 1000)} />
+      ) : snap ? (
+        <Report r={snap} now={Math.floor(Date.now() / 1000)} offline />
       ) : (
         <p role="alert" className="rounded-panel border border-seam2 p-4 text-bone" data-testid="proof-unreachable">
           {res.reason} No numbers are shown rather than old ones. The <Link className="underline underline-offset-[3px]" href="/status">status page</Link> shows whether the keeper is running.

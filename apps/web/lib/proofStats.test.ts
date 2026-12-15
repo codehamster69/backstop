@@ -18,3 +18,14 @@ describe("loadStats", () => {
     expect((await loadStats(undefined)).ok).toBe(false);
   });
 });
+
+describe("loadSnapshot", () => {
+  it("returns the committed chain count with its asOf time and no live price claims", async () => {
+    const { loadSnapshot } = await import("./proofStats");
+    const s = loadSnapshot();
+    expect(s).not.toBeNull();
+    expect(typeof s!.asOf).toBe("number");
+    expect(s!.during.swaps).toBeGreaterThan(0);
+    expect(s!.assets).toEqual([]);
+  });
+});

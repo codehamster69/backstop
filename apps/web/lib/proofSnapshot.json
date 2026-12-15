@@ -1,0 +1,233 @@
+{
+ "asOf": 1797346125,
+ "since": "2026-12-01T13:30:00Z",
+ "before": {
+  "swaps": 67,
+  "buys": 51,
+  "sells": 16,
+  "volumeUsd": 543.29,
+  "feesUsd": 10.87,
+  "wallets": 12,
+  "ourWallets": 8,
+  "outsideWallets": 4,
+  "swapsExcludingOurs": 11,
+  "claims": 2,
+  "claimedUsd": 23,
+  "markets": 184,
+  "touchesPaid": 2
+ },
+ "beforeWrittenAt": "2026-12-02T20:18:11.438Z",
+ "during": {
+  "swaps": 21,
+  "buys": 16,
+  "sells": 5,
+  "volumeUsd": 69.26,
+  "feesUsd": 1.39,
+  "wallets": 8,
+  "ourWallets": 2,
+  "outsideWallets": 6,
+  "swapsExcludingOurs": 8,
+  "claims": 0,
+  "claimedUsd": 0,
+  "plansOpened": 2,
+  "renewals": 3,
+  "touchesRecorded": 53,
+  "instantPayouts": 1,
+  "instantPayoutUsd": 49.99,
+  "markets": 131,
+  "touchesPaid": 0
+ },
+ "vault": {
+  "tvlUsd": 733.17,
+  "state": "live",
+  "epoch": 19
+ },
+ "recent": {
+  "swaps": [
+   {
+    "sig": "3WB6MYyMjXqhvBuzK47smDug24QRutGkyjRWKxpP3AitHQrp1hUfVvX6HxQKw7aUsL4EH8gzGwxCpvqDzFT3zH3K",
+    "at": 1796609554,
+    "wallet": "CHCs\u2026qr4T",
+    "ours": false,
+    "usd": 5
+   },
+   {
+    "sig": "oxfZ16fisJahZuMqKyD7wgmPik4NUJqgawYGwRAji3QPW89KJv991LiMiyrnNqpMUjCJDk982pG8mCdrGgT6m4e",
+    "at": 1796567293,
+    "wallet": "A492\u2026r7pw",
+    "ours": false,
+    "usd": 13.1
+   },
+   {
+    "sig": "5tTWFuopi3Rv4SUF6n87AyuTKV8rhqRoKPkydUKFdbVaFVeX4b6Q7WyKXupsPnEvpYJ8PbUyE2mw4YkW2wjQMQE7",
+    "at": 1796547643,
+    "wallet": "AFdP\u2026hsMt",
+    "ours": true,
+    "usd": 0
+   },
+   {
+    "sig": "3GM82sPx7g6uwLDtorsTmv5kfeSHo9aFoDQTpWX3Y3383Gs1XdgtX3AGeak8hAsE12Tn3knGVFrJTNS2WW3B5BFq",
+    "at": 1796547639,
+    "wallet": "AFdP\u2026hsMt",
+    "ours": true,
+    "usd": 0.56
+   },
+   {
+    "sig": "3W7GVQuUqrfPHsFvTqVSNwfLNJaiYZn66oWBhFxnL4pNxoXSK3hb2bJr6oB3JpxWdn5iHEBrCZm8zfVWvLjcGzTS",
+    "at": 1796547571,
+    "wallet": "6YXx\u2026XjC9",
+    "ours": true,
+    "usd": 0.54
+   },
+   {
+    "sig": "39d6zgNnYVBQ8wYm6ehJ39E9XjYr6R4XvBt558HTWX4UwkiePSw6Wjq49g7eTL5Vw6L3LHDDwbwqcbxnbLbHZdNu",
+    "at": 1796546874,
+    "wallet": "AFdP\u2026hsMt",
+    "ours": true,
+    "usd": 0
+   },
+   {
+    "sig": "2eGFFwr9FMFdUH5VnDZ8taBLBXDbKH7uq96Qu9uCxdkPF4LSxGv4DG1aqks2BQkofvfGUJH7zre6AsRM5QPY3pRz",
+    "at": 1796546869,
+    "wallet": "AFdP\u2026hsMt",
+    "ours": true,
+    "usd": 0.54
+   },
+   {
+    "sig": "2rzP665uXfroVMyGSzi443yoX6Hm2cBJH86UbPZwmsMw3nQHS9MhZ6QXcUtxJmbQ28AGwcod8AJ2vF9h4ucKammx",
+    "at": 1796546757,
+    "wallet": "AFdP\u2026hsMt",
+    "ours": true,
+    "usd": 0
+   },
+   {
+    "sig": "VDHCJ8L3sJZN5egqRYqbRqeehQcHiYqJYxsWLEjxMSFkZ34JDy3ctPhocck6Q5Gg7zWywtDNe8aR5rsh9KDHaua",
+    "at": 1796546753,
+    "wallet": "AFdP\u2026hsMt",
+    "ours": true,
+    "usd": 1.32
+   },
+   {
+    "sig": "4hqJoxw2j322UfFFE6JGRWQbrZ3ebT9UAFTyPc82rqLjxzbKwnkJCGrKPoN9oge7B6X2sK3UQCq96kvEp3xEyvp4",
+    "at": 1796546695,
+    "wallet": "AFdP\u2026hsMt",
+    "ours": true,
+    "usd": 0
+   }
+  ],
+  "claims": [],
+  "plans": [
+   {
+    "sig": "3ZucNUBtsFz4NChhhK4TUjntUu81XdbfhRWEbNkiCoc8g2yRjSWqmzYAQcTWLYxdLce129T9fM6drqexkitfWg5V",
+    "at": 1796205727,
+    "wallet": "6YXx\u2026XjC9",
+    "ours": true
+   },
+   {
+    "sig": "5WRjMc8SibAgQyy1nPQaSEeMya3oLvizSsF68N4r5jKRZENp1siQApuZr9CjzNDkrhr5oT4guJPUkzAXRdsXH8sJ",
+    "at": 1796154375,
+    "wallet": "6YXx\u2026XjC9",
+    "ours": true
+   }
+  ],
+  "renewals": [
+   {
+    "sig": "4R1ozKBJkBvu3TkiDFi7K7xEsxDSah5DaXsys9P7T75CwkxbN1xeeZaJdF9LWs3zpKhTMrPprHAh79YBMuXf6XgE",
+    "at": 1796206813,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "o4Ly7JeDFn7z7R14XaKx9L7pxcX83TQkYibQAVaS19cKA42YkwbMMnHhkcqigwqGjDSbX6S2Rq1rvf4qsqSEskm",
+    "at": 1796206812,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "3gUYcBUTj1joVPTE7yZHBYDVBt9s3Tv9LMcrhwAsi72F5jBqFFZmrDm73yyFNZFdBLA35ELEDxf1hobfLP7xiSqJ",
+    "at": 1796166087,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   }
+  ],
+  "touches": [
+   {
+    "sig": "5AxogdNZRbvxwAig6Bki4VwE3Vqirrx98FBzTq7D2E2EN3yLciBXrVTjLfXFRHkLL3rvohqn5dBKaTKpPDrbMw7v",
+    "at": 1797272469,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "66svfwUziydj41sgJsbsDEWGtWUwq317apwrBW4fxGY3vxPvnJ7Axh8cMhUyqj9txixZh1vX7Bv9hyjAs3SktQP5",
+    "at": 1797079022,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "BW2n5pnHEU2Jn7fLLkaHQ4WsuGYixKksGc4Nny9NBi2un3kxrdAYCYzut3Q15RBcRYmQw3sNS23qKvCexqgvrEy",
+    "at": 1797064300,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "2VMdZxZMq56uugwb7te6hsr7i4uRspW1E7yPkGKxN8RhUwiazZHCLdh5a1hf27doN5y1vzLzhxeLicKZbU6pZ6it",
+    "at": 1797034237,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "Ec1XsokhyoUeZjkvuLEpM1zbZdjsJ16R7H8W5vUJMQMQUA6RGU4bE53hvBYhk1zemLZcojGL2JcouAinX6M3yGM",
+    "at": 1797012814,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "2iwUxKdRBZH1TPxxwqQnPnthTeFRZE85utbxNjGccaQ1PQN3wD39Mhp2E1EbCeLWJrdppxhmxyqk6V6xwPU4yckJ",
+    "at": 1796992378,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "3aiVCZspcStB4hLLPsycdsGFLwbzAaY3b7Q9qmbCCzbHhFwEKWprxQ5HVv3AAbHQVMYqsrekwg2qBziauScubngn",
+    "at": 1796974483,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "57WueZBYRE3zAfytUx7iAgwfUsi1YGffmiAduuuHRLAcVDrYvKyDUfQi3cTp6wZmqj9KMYN8L4mv7heApzUWVV6e",
+    "at": 1796947951,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "sKJvFEV1eTsE7pye2cpK8HFksNHLzmXzTGqtMYx98YN6EVsZis9PKkytF9jf4VuV7cumXhpd2dNe6UGiCbHmQVT",
+    "at": 1796928023,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   },
+   {
+    "sig": "4yHBjWP4T83CzgSsUgNk8AsXqYHAYyVoCT2Vj7tWH6BFgEbBy9DER8QUxuuFqhP96K9VPFkCKvv1eYtE1FXzqXxJ",
+    "at": 1796909502,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true
+   }
+  ],
+  "payouts": [
+   {
+    "sig": "2bgGG1uWf1yaVbT96jDS2werF97k3EQckibAajEpmzDZWRp3L23jZmym5HKsVA7cf747FANpRoNmCinnyZz4sbCh",
+    "at": 1796618777,
+    "wallet": "DR1x\u2026sgyE",
+    "ours": true,
+    "usd": 49.994518
+   }
+  ]
+ },
+ "assets": [],
+ "cluster": "devnet",
+ "programId": "DCBKZGTSiPreLRLfoeqUbph1ExzMJTfeM5ah3kzNqxTa",
+ "notes": [
+  "Devnet collateral is mock USDC: every dollar figure is test money.",
+  "\"Before\" is a fixed block written by a full run on Dec 2; it is never recomputed and never added to \"during\".",
+  "\"Not ours\" means a wallet that is not listed in docs/self-wallets.txt; devnet wallets are unverified people."
+ ]
+}

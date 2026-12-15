@@ -8,34 +8,7 @@ import { ErrorNote, PageTitle, Skeleton } from "@/components/ui";
 import { CLUSTER, explorerTxUrl } from "@/lib/config";
 import { countdown, shortAddr, usd } from "@/lib/format";
 import { useAsync, useNow } from "@/lib/hooks";
-
-interface Health {
-  status: "ok" | "degraded";
-  alerts: string[];
-  version: string;
-  now: number;
-  lastTickAt: number | null;
-  lastError: { at: number; message: string } | null;
-  ticks: number;
-  lastTouch: { market: string; at: number; signature?: string } | null;
-  lastResolution: { market: string; at: number; signature?: string; detail?: string } | null;
-  wallet: { address: string; sol: number | null; usdc: number | null };
-  dryRun: boolean;
-  uptime?: {
-    since: number;
-    ticks: number;
-    failedTicks: number;
-    firstTickAt: number | null;
-    lastTickAt: number | null;
-    longestGap: { secs: number; from: number; to: number } | null;
-    persisted: boolean;
-  };
-  runway?: { sol: number; burnPerDay: number | null; runwayDays: number | null; emptyAt: number | null; measuredOverSecs: number } | null;
-  sources?: {
-    rpc: { current: string; order: string[]; failovers: number; routed?: string[]; lastSwitch: { at: number; from: string; to: string; reason: string } | null };
-    prices: Record<string, string | null>;
-  };
-}
+import { normalizeStatus, type KeeperStatus } from "@/lib/keeperHealth";
 
 /** "3 h 12 min", "45 min", "20 s". */
 function span(sec: number): string {
@@ -85,15 +58,16 @@ function MarketLink({ m }: { m: TouchMarketView }) {
 export default function StatusPage() {
   const { data } = useApp();
   const now = useNow(1000);
-  const keeper = useAsync<Health>(async () => {
+  const keeper = useAsync<KeeperStatus>(async () => {
     const res = await fetch("/api/keeper", { cache: "no-store" });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.error === "keeper unreachable" ? "The keeper did not answer." : "The keeper's address is not configured on this site.");
-    return body as Health;
+    const status = normalizeStatus(await res.json().catch(() => null));
+    if (!status) throw new Error("The keeper's status could not be read right now.");
+    return status;
   }, []);
   const markets = useAsync(() => data.fetchTouchMarkets(), [data]);
 
-  const k = keeper.data;
+  const k = keeper.data?.source === "health" ? keeper.data.health : undefined;
+  const chain = keeper.data?.source === "chain" ? keeper.data.chain : undefined;
   const all = markets.data ?? [];
   const live = all.filter((m) => !m.resolved && m.endTs > now);
   const touched = all.filter((m) => m.touchTime).sort((a, b) => b.touchTime! - a.touchTime!)[0];
@@ -101,7 +75,13 @@ export default function StatusPage() {
   const furthest = live.reduce((t, m) => Math.max(t, m.endTs), 0);
   const unfunded = live.filter((m) => m.liquidityUsd === 0).length;
   const lag = k?.lastTickAt != null ? now - k.lastTickAt : null;
-  const healthy = !!k && k.status === "ok" && lag !== null && lag < 120;
+  // Expired markets still waiting to be resolved: the clearest on-chain sign the keeper has stopped.
+  const overdue = all.filter((m) => !m.resolved && m.endTs < now - 1800).length;
+  const chainLag = chain?.lastTxAt != null ? now - chain.lastTxAt : null;
+  // The keeper only sends a transaction when there is work, and the daily roll at 08:00 UTC always is.
+  const chainHealthy = !!chain && chainLag !== null && chainLag < 26 * 3600 && overdue === 0 && !markets.loading;
+  const healthy = k ? k.status === "ok" && lag !== null && lag < 120 : chainHealthy;
+  const known = !!k || !!chain;
 
   return (
     <div className="page">
@@ -112,13 +92,33 @@ export default function StatusPage() {
           <span
             aria-hidden
             className="inline-block h-3 w-3 rounded-full"
-            style={{ background: !k ? "#8a97a8" : healthy ? "#3ddc97" : "#ff5c4a" }}
+            style={{ background: !known ? "#8a97a8" : healthy ? "#3ddc97" : "#ff5c4a" }}
           />
           <h2 className="t-label" style={{ fontSize: 16 }}>
-            {keeper.loading && !k ? "Checking the keeper…" : !k ? "Keeper not reachable" : healthy ? "Keeper is running" : "Keeper needs attention"}
+            {keeper.loading && !known ? "Checking the keeper…" : !known ? "Keeper status unavailable" : healthy ? "Keeper is running" : "Keeper needs attention"}
           </h2>
         </div>
-        {keeper.error && !k && <div className="mt-4"><ErrorNote message={keeper.error} onRetry={undefined} /></div>}
+        {keeper.error && !known && <div className="mt-4"><ErrorNote message={keeper.error} onRetry={undefined} /></div>}
+        {chain && (
+          <div className="mt-4">
+            <p className="t-fine mb-2">Read from the keeper wallet&apos;s transactions on {CLUSTER}.</p>
+            <Row label="Last keeper transaction">
+              {chain.lastTxAt !== null ? ago(now - chain.lastTxAt) : "none found"}
+              {chain.lastTxSignature && (
+                <> · <a className="underline" href={explorerTxUrl(chain.lastTxSignature)} target="_blank" rel="noreferrer">tx</a></>
+              )}
+            </Row>
+            <Row label="Transactions in the last day">
+              {chain.txLastDay}
+              {chain.failedLastDay > 0 && ` · ${chain.failedLastDay} failed`}
+            </Row>
+            <Row label="Expired markets waiting to resolve">{markets.loading && !markets.data ? "checking" : overdue}</Row>
+            <Row label="Wallet">
+              {chain.sol !== null ? `${chain.sol.toFixed(2)} SOL` : "–"}{" "}
+              <a className="t-fine underline" href={addrUrl(chain.wallet)} target="_blank" rel="noreferrer">{shortAddr(chain.wallet)}</a>
+            </Row>
+          </div>
+        )}
         {k && (
           <div className="mt-4">
             <Row label="Last seen">{lag !== null ? ago(lag) : "starting"}</Row>

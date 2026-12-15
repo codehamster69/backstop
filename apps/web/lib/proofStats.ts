@@ -1,3 +1,5 @@
+import snapshot from "./proofSnapshot.json";
+
 // Shape of the keeper's GET /stats (services/keeper/src/stats.ts). Kept here as plain types: the site only reads it.
 export interface RecentItem {
   sig: string;
@@ -56,6 +58,15 @@ export type StatsResult = { ok: true; report: StatsReport } | { ok: false; reaso
 export const STALE_AFTER_SECS = 2 * 3600;
 
 /** Fetches the keeper's stats on the server. Never returns a cached "fresh" look: the page shows `asOf` and the error state. */
+/**
+ * The last full count, written from the chain by the keeper's own stats code (services/keeper snapshot) and committed
+ * to proofSnapshot.json. Shown, with its asOf time and a banner, only when the live keeper feed is unreachable.
+ */
+export function loadSnapshot(): StatsReport | null {
+  const r = snapshot as unknown as StatsReport | null;
+  return r && typeof r.asOf === "number" && r.during ? r : null;
+}
+
 export async function loadStats(base = process.env.KEEPER_HEALTH_URL, f: typeof fetch = fetch): Promise<StatsResult> {
   if (!base) return { ok: false, reason: "The keeper address is not configured on this site." };
   try {
