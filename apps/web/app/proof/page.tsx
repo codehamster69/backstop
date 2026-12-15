@@ -19,8 +19,8 @@ function rows(w: Window | null): [string, string][] {
     ["Swaps (buys / sells)", w.swaps === undefined ? "n/a" : `${n(w.swaps)} (${n(w.buys)} / ${n(w.sells)})`],
     ["Volume, mock USDC", usd(w.volumeUsd)],
     ["Swap fees, mock USDC", usd(w.feesUsd)],
-    ["Wallets not ours (all wallets)", pair(w.outsideWallets, w.wallets)],
-    ["Swaps by wallets not ours", n(w.swapsExcludingOurs)],
+    ["Unattributed wallets (all wallets)", pair(w.outsideWallets, w.wallets)],
+    ["Swaps by unattributed wallets", n(w.swapsExcludingOurs)],
     ["Markets listed", n(w.markets)],
     ["Cover plans opened", n(w.plansOpened)],
     ["Plan renewals", n(w.renewals)],
@@ -62,7 +62,7 @@ function Recent({ title, items }: { title: string; items: RecentItem[] }) {
               </a>
               <span className="text-mist">
                 {i.usd !== undefined ? `${usd(i.usd)} · ` : ""}
-                {i.ours ? "ours" : "not ours"} {i.wallet}
+                {i.ours ? "ours" : "unattributed"} {i.wallet}
               </span>
             </li>
           ))}
@@ -106,7 +106,7 @@ function Report({ r, now, offline }: { r: StatsReport; now: number; offline?: bo
         <Block title={`Before ${SPLIT}`} sub={`The base built in November. A fixed count written on ${r.beforeWrittenAt ? r.beforeWrittenAt.slice(0, 10) : "Dec 2"}, never recomputed. Items marked n/a were not counted then.`} w={r.before} testId="proof-before" />
         <Block title="During the hackathon" sub={`Everything since ${SPLIT}, counted by the keeper from transaction history.`} w={r.during} testId="proof-during" />
       </div>
-      <p className="max-w-[72ch] text-[13px] text-mist">The two blocks are never added together. Wallets are labeled &ldquo;not ours&rdquo; when they are not in our published list of project wallets; devnet wallets are unverified people, and wallets funded by our free trial faucet count as not ours.</p>
+      <p className="max-w-[72ch] text-[13px] text-mist">The two blocks are never added together. Wallets are labeled &ldquo;unattributed&rdquo; when they are not in our published list of project wallets. They are not confirmed users: devnet wallets are anonymous, and wallets funded by our free trial faucet count as unattributed.</p>
 
       <section className="rounded-panel border border-seam p-6" aria-label="Vault and prices">
         <div className="grid gap-8 md:grid-cols-2">
