@@ -18,3 +18,4 @@ keys/
 test-results/
 playwright-report/
 scripts/.stats-cache.json
+services/keeper/.snap/
